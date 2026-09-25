@@ -1,0 +1,41 @@
+# Ajey — Own the meme market.
+
+A synthwave Solana index application with redeemable basket receipts, isolated lending, and live Meteora pool discovery.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173. Next.js 16 / React 19 / TypeScript / Anchor 0.31.1. Vercel project root: `ajey` in the parent repository.
+
+## Implemented
+
+- Six sample indexes, searchable/paginated constituents, 1,040-token composition, dynamic selection rules and deduplicated allocations.
+- Clearly labeled paper portfolio and lending simulator, including collateral, borrow limits, repayment and stress scenarios.
+- Live Meteora DLMM discovery; a separate official-SDK adapter for unsigned, slippage-limited swap construction.
+- A real Solana program for atomic in-kind receipt mint/redemption, nested receipt baskets, isolated lending supply shares, interest, collateral, repayment and liquidation.
+- **On-chain** interface using wallet signatures, actual account balances, BigInt amounts, simulation, network/account checks, saved transaction signatures and confirmation recovery.
+- Fixed devnet faucet/NAV templates with a separate operator; repeatable deployment/bootstrap scripts, CI, deployment cost estimates and an internal security review.
+
+The registry at `config/devnet.json` reports whether public devnet deployment is complete. Transactions fail closed until deployed and enabled. Catalog/paper data remain samples even after the separate devnet market goes live.
+
+**Mainnet deposits are disabled.** Index receipts are liquid index tokens, not LSTs: no staking strategy is included. On-chain baskets have immutable quantities and at most eight direct components; dynamic thousand-token rebalancing, production NAV pricing, automatic Meteora basket purchases, liquidation operations and independent auditing remain required for a real-money launch.
+
+## Validate
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+cargo test --locked --manifest-path protocol/Cargo.toml
+cargo-build-sbf --manifest-path protocol/programs/ajey/Cargo.toml
+```
+
+See [deployment instructions](docs/DEPLOYMENT.md) for validator integration checks and devnet setup. The separate Meteora adapter is in `integrations/meteora` with its own package/lockfile.
+
+- [Architecture and exact product boundaries](docs/ARCHITECTURE.md)
+- [Internal security review and unresolved findings](docs/AUDIT.md)
+- [Measured deployment costs](docs/COSTS.md)
+- [Validation evidence](docs/VALIDATION.md)

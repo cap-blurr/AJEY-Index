@@ -1,0 +1,1393 @@
+"use client";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import Onchain from "@/components/onchain";
+import type { Transaction } from "@solana/web3.js";
+import Lending from "@/components/lending";
+import {
+  parseLending,
+  type LendingState,
+  initialLending,
+} from "@/lib/lending-engine";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  Wallet,
+  Search,
+  SlidersHorizontal,
+  Plus,
+  X,
+  Layers,
+  ExternalLink,
+  Check,
+  ChevronRight,
+  Globe,
+  Activity,
+  Info,
+  RefreshCw,
+  Download,
+  BookOpen,
+} from "lucide-react";
+import {
+  indexes,
+  compose,
+  allocateCents,
+  sparkline,
+  validatePositions,
+  type Index,
+  type Position,
+  type Holding,
+} from "@/lib/index-engine";
+
+type View =
+  | "Explore"
+  | "On-chain"
+  | "My portfolio"
+  | "Compose"
+  | "Meteora"
+  | "Lend & borrow";
+type Provider = {
+  signTransaction?: (transaction: Transaction) => Promise<Transaction>;
+  publicKey?: { toString(): string };
+  connect: () => Promise<{ publicKey: { toString(): string } }>;
+  disconnect?: () => Promise<void>;
+  on?: (event: string, cb: (key?: { toString(): string }) => void) => void;
+  removeListener?: (
+    event: string,
+    cb: (key?: { toString(): string }) => void,
+  ) => void;
+};
+declare global {
+  interface Window {
+    phantom?: { solana?: Provider };
+    solflare?: Provider;
+    solana?: Provider;
+  }
+}
+type Pool = {
+  address: string;
+  name: string;
+  tvl: number;
+  volume: number;
+  fee: number;
+  tokenX: string;
+  tokenY: string;
+};
+const money = (v: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2,
+  }).format(v);
+const compact = (v: number) =>
+  new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(v);
+function Line({
+  seed = 0,
+  color = "#a293ff",
+  large = false,
+}: {
+  seed?: number;
+  color?: string;
+  large?: boolean;
+}) {
+  const values = sparkline(seed, large ? 90 : 48);
+  const min = Math.min(...values) - 3,
+    max = Math.max(...values) + 3;
+  const d = values
+    .map(
+      (v, i) =>
+        `${(i * 300) / (values.length - 1)},${75 - ((v - min) / (max - min)) * 65}`,
+    )
+    .join(" ");
+  return (
+    <svg
+      className={large ? "chart large" : "chart"}
+      viewBox="0 0 300 85"
+      preserveAspectRatio="none"
+      aria-label="Illustrative sample performance"
+    >
+      <defs>
+        <linearGradient
+          id={`fade-${seed}-${large}`}
+          x1="0"
+          x2="0"
+          y1="0"
+          y2="1"
+        >
+          <stop offset="0" stopColor={color} stopOpacity=".17" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path
+        d={`M0,85 L${d.replaceAll(" ", " L")} L300,85Z`}
+        fill={`url(#fade-${seed}-${large})`}
+      />
+      <polyline
+        points={d}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.6"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+function Logo() {
+  return (
+    <span className="logo">
+      AJEY<span>INDEX</span>
+    </span>
+  );
+}
+function Avatars({ holdings }: { holdings: Holding[] }) {
+  return (
+    <div className="avatars">
+      {holdings.slice(0, 4).map((h) => (
+        <span
+          key={h.token.id}
+          style={{ background: h.token.color }}
+          title={h.token.name}
+        >
+          {h.token.emoji}
+        </span>
+      ))}
+      <span className="more">+{Math.max(0, holdings.length - 4)}</span>
+    </div>
+  );
+}
+function Modal({
+  children,
+  onClose,
+  label,
+}: {
+  children: React.ReactNode;
+  onClose: () => void;
+  label: string;
+}) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="ajey-dialog" aria-describedby={undefined}>
+        <DialogTitle className="sr-only">{label}</DialogTitle>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function Home() {
+  const [view, setView] = useState<View>("Explore"),
+    [category, setCategory] = useState("All indexes"),
+    [query, setQuery] = useState(""),
+    [sort, setSort] = useState("featured"),
+    [selected, setSelected] = useState<Index | null>(null),
+    [walletModal, setWalletModal] = useState(false),
+    [method, setMethod] = useState(false),
+    [address, setAddress] = useState(""),
+    [walletError, setWalletError] = useState(""),
+    [connecting, setConnecting] = useState(false),
+    [positions, setPositions] = useState<Position[]>([]),
+    [loaded, setLoaded] = useState(false),
+    [toast, setToast] = useState(""),
+    [amount, setAmount] = useState("100"),
+    [orderError, setOrderError] = useState(""),
+    [tab, setTab] = useState<"Overview" | "Holdings" | "Methodology">(
+      "Overview",
+    ),
+    [holdingQuery, setHoldingQuery] = useState(""),
+    [page, setPage] = useState(1),
+    [range, setRange] = useState("1W"),
+    [weights, setWeights] = useState([50, 30, 20]),
+    [composerName, setComposerName] = useState("My Internet Index"),
+    [parts, setParts] = useState(["ajey500", "bluechip", "fresh"]),
+    [pools, setPools] = useState<Pool[]>([]),
+    [poolState, setPoolState] = useState("idle"),
+    [poolError, setPoolError] = useState(""),
+    [poolPage, setPoolPage] = useState(1),
+    [poolTotal, setPoolTotal] = useState(0),
+    [poolTime, setPoolTime] = useState("");
+  const [lending, setLending] = useState<LendingState>(initialLending);
+  useEffect(() => {
+    try {
+      setLending(
+        parseLending(
+          JSON.parse(localStorage.getItem("ajey-lending-v1") || "null"),
+        ),
+      );
+    } catch {}
+  }, []);
+  const provider = useRef<Provider | undefined>(undefined);
+  useEffect(() => {
+    try {
+      setPositions(
+        validatePositions(
+          JSON.parse(localStorage.getItem("ajey-paper-v1") || "[]"),
+        ),
+      );
+    } catch {
+      setToast("Saved simulation could not be read. Start a new position.");
+    }
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem("ajey-paper-v1", JSON.stringify(positions));
+    } catch {
+      setToast(
+        "Browser storage is full or unavailable. This session’s positions will not persist.",
+      );
+    }
+  }, [positions, loaded]);
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => setToast(""), 5000);
+      return () => clearTimeout(t);
+    }
+  }, [toast]);
+  useEffect(() => {
+    const p = provider.current;
+    if (!p) return;
+    const update = (key?: { toString(): string }) =>
+      setAddress(key?.toString() ?? "");
+    p.on?.("accountChanged", update);
+    p.on?.("disconnect", update);
+    return () => {
+      p.removeListener?.("accountChanged", update);
+      p.removeListener?.("disconnect", update);
+    };
+  }, [address]);
+  const filtered = useMemo(
+    () =>
+      indexes
+        .filter(
+          (i) =>
+            (category === "All indexes" || i.category === category) &&
+            (i.name + " " + i.ticker)
+              .toLowerCase()
+              .includes(query.toLowerCase()),
+        )
+        .sort((a, b) =>
+          sort === "count"
+            ? b.count - a.count
+            : sort === "performance"
+              ? b.change - a.change
+              : 0,
+        ),
+    [category, query, sort],
+  );
+  const composition = useMemo(() => {
+    try {
+      return compose(
+        parts.map((id, i) => ({
+          holdings: indexes.find((x) => x.id === id)!.holdings,
+          weight: weights[i] / 100,
+        })),
+      );
+    } catch {
+      return [];
+    }
+  }, [parts, weights]);
+  const custom: Index = {
+    id: "custom",
+    name: composerName.trim() || "My Internet Index",
+    ticker: "CUSTOM",
+    description: "Your corner of the internet, in one basket.",
+    category: "Composed",
+    color: "#82dedc",
+    icon: "◉",
+    count: composition.length,
+    change: 0,
+    risk: "Very high",
+    rule:
+      parts
+        .map(
+          (p, i) => `${weights[i]}% ${indexes.find((x) => x.id === p)!.name}`,
+        )
+        .join(" + ") + ". Overlapping tokens are merged by weighted exposure.",
+    holdings: composition,
+  };
+  function open(i: Index) {
+    setSelected(i);
+    setTab("Overview");
+    setAmount("100");
+    setOrderError("");
+    setHoldingQuery("");
+    setPage(1);
+  }
+  async function connect(kind: string) {
+    setWalletError("");
+    const p =
+      kind === "Phantom"
+        ? (window.phantom?.solana ?? window.solana)
+        : window.solflare;
+    if (!p) {
+      setWalletError(
+        `${kind} isn’t available in this browser. Open Ajey in a browser with the ${kind} extension, or explore without connecting.`,
+      );
+      return;
+    }
+    setConnecting(true);
+    try {
+      const result = await p.connect();
+      provider.current = p;
+      setAddress(result.publicKey.toString());
+      setWalletModal(false);
+      setToast(
+        "Wallet connected. Devnet transactions require a separate wallet approval.",
+      );
+    } catch {
+      setWalletError(
+        "Connection was declined or interrupted. You can try again.",
+      );
+    } finally {
+      setConnecting(false);
+    }
+  }
+  function simulate() {
+    if (!selected) return;
+    try {
+      if (!/^\d+(\.\d{1,2})?$/.test(amount))
+        throw new Error("Use a dollar amount with up to two decimal places.");
+      const cents = Math.round(Number(amount) * 100);
+      allocateCents(cents, selected.holdings);
+      setPositions((p) => [
+        ...p,
+        {
+          id: crypto.randomUUID(),
+          indexId: selected.id,
+          name: selected.name,
+          amount: cents,
+          date: new Date().toISOString(),
+          holdings: selected.holdings,
+        },
+      ]);
+      setSelected(null);
+      setView("My portfolio");
+      setToast("Simulation added. No funds moved.");
+    } catch (e) {
+      setOrderError((e as Error).message);
+    }
+  }
+  async function fetchPools(p = poolPage) {
+    setPoolState("loading");
+    setPoolError("");
+    try {
+      const res = await fetch(`/api/pools?page=${p}`);
+      const data = (await res.json()) as {
+        error?: string;
+        pools: Pool[];
+        total: number;
+        fetchedAt: string;
+      };
+      if (!res.ok)
+        throw new Error(data.error || "Meteora is temporarily unavailable.");
+      setPools(data.pools);
+      setPoolTotal(data.total);
+      setPoolTime(data.fetchedAt);
+      setPoolPage(p);
+      setPoolState("ready");
+    } catch (e) {
+      setPoolState("error");
+      setPoolError((e as Error).message);
+    }
+  }
+  useEffect(() => {
+    if (view === "Meteora" && poolState === "idle") void fetchPools(1);
+    // Load once when this view opens; manual refresh and pagination own subsequent loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+  function exportBasket() {
+    const blob = new Blob(
+      [
+        JSON.stringify(
+          {
+            name: custom.name,
+            mode: "sample",
+            methodology: custom.rule,
+            holdings: composition.map((h) => ({
+              id: h.token.id,
+              symbol: h.token.symbol,
+              weight: h.weight,
+            })),
+          },
+          null,
+          2,
+        ),
+      ],
+      { type: "application/json" },
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ajey-index.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    setToast("Basket recipe exported.");
+  }
+  const total = positions.reduce((s, p) => s + p.amount, 0) / 100;
+  const holdingRows =
+    selected?.holdings.filter((h) =>
+      (h.token.symbol + " " + h.token.name)
+        .toLowerCase()
+        .includes(holdingQuery.toLowerCase()),
+    ) ?? [];
+  return (
+    <>
+      <header className="header">
+        <button
+          className="brand-button"
+          aria-label="Ajey home"
+          onClick={() => setView("Explore")}
+        >
+          <Logo />
+        </button>
+        <nav aria-label="Main navigation">
+          {(
+            [
+              "Explore",
+              "On-chain",
+              "My portfolio",
+              "Lend & borrow",
+              "Compose",
+            ] as View[]
+          ).map((v) => (
+            <button
+              key={v}
+              className={view === v ? "active" : ""}
+              onClick={() => setView(v)}
+            >
+              {v}
+              {v === "Compose" && <span className="nav-new">NEW</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="header-right">
+          <span className="network">
+            <i /> Solana
+          </span>
+          <button
+            className="wallet-button"
+            onClick={() => setWalletModal(true)}
+          >
+            <Wallet size={15} />
+            {address
+              ? `${address.slice(0, 4)}…${address.slice(-4)}`
+              : "Connect wallet"}
+          </button>
+        </div>
+      </header>
+      <main>
+        {view === "Explore" && (
+          <>
+            <section className="hero">
+              <div className="hero-content">
+                <div className="eyebrow">
+                  <span className="tiny-star">✳</span> THE INTERNET HAS AN
+                  INDEX.
+                </div>
+                <h1>
+                  Less picking.
+                  <br />
+                  <span>More memeing.</span>
+                </h1>
+                <p>
+                  One basket. A whole lot of culture.
+                  <br />
+                  Find your exposure to the Solana meme market.
+                </p>
+                <div className="hero-buttons">
+                  <a className="primary" href="#indexes">
+                    Explore indexes <ArrowUpRight size={17} />
+                  </a>
+                  <button
+                    className="text-button"
+                    onClick={() => setMethod(true)}
+                  >
+                    How Ajey works <ArrowRight size={16} />
+                  </button>
+                </div>
+                <div className="hero-powered">
+                  <span>
+                    BUILT ON <b className="solana-logo">≋</b> <b>Solana</b>
+                  </span>
+                  <span className="powered-divider" />
+                  <span>
+                    LIQUIDITY BY <b className="meteora-logo">▰</b>{" "}
+                    <b>Meteora</b>
+                  </span>
+                </div>
+              </div>
+              <div className="hero-art" aria-hidden="true">
+                <div className="star s1">✦</div>
+                <div className="star s2">+</div>
+                <div className="star s3">✧</div>
+                <div className="orbit orbit-one" />
+                <div className="orbit orbit-two" />
+                <div className="sun" />
+                <div className="grid-floor" />
+                <div className="art-logo">AJEY</div>
+                <div className="art-sub">OWN THE MEME MARKET</div>
+                <div className="float-token token-one">🐕</div>
+                <div className="float-token token-two">😺</div>
+                <div className="float-token token-three">🐸</div>
+                <div className="art-coordinate">
+                  SOLANA / INTERNET CULTURE / ∞
+                </div>
+              </div>
+            </section>
+            <section className="info-strip" aria-label="Index features">
+              <div>
+                <Layers size={18} />
+                <p>
+                  <b>1,000+ memes</b>
+                  <span>One composable universe</span>
+                </p>
+              </div>
+              <div>
+                <RefreshCw size={18} />
+                <p>
+                  <b>Rules over impulse</b>
+                  <span>Dynamic selection criteria</span>
+                </p>
+              </div>
+              <div>
+                <Globe size={18} />
+                <p>
+                  <b>Stack your exposure</b>
+                  <span>Indexes made of indexes</span>
+                </p>
+              </div>
+              <button onClick={() => setView("Meteora")}>
+                <span className="live-dot" />
+                <p>
+                  <b>Meteora liquidity</b>
+                  <span>
+                    Explore live pools <ArrowUpRight size={12} />
+                  </span>
+                </p>
+                <ChevronRight size={16} />
+              </button>
+            </section>
+            <section id="indexes" className="index-section">
+              <div className="section-heading">
+                <div>
+                  <div className="eyebrow muted">
+                    PICK YOUR SIDE OF THE INTERNET
+                  </div>
+                  <h2>
+                    Find your index
+                    <span className="count">{indexes.length}</span>
+                  </h2>
+                </div>
+                <div className="sample-label">
+                  <span /> Sample indexes{" "}
+                  <button
+                    className="icon-button"
+                    aria-label="About sample data"
+                    onClick={() => setMethod(true)}
+                  >
+                    <Info size={14} />
+                  </button>
+                </div>
+              </div>
+              <div className="filter-row">
+                <div className="filters" aria-label="Index categories">
+                  {[
+                    "All indexes",
+                    "Large cap",
+                    "Mid cap",
+                    "New graduates",
+                    "Culture",
+                    "Broad market",
+                  ].map((c) => (
+                    <button
+                      key={c}
+                      aria-pressed={category === c}
+                      className={category === c ? "selected" : ""}
+                      onClick={() => setCategory(c)}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+                <div className="search-sort">
+                  <label className="search">
+                    <Search size={15} />
+                    <input
+                      aria-label="Search indexes"
+                      placeholder="Search indexes"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  <label className="sort">
+                    <SlidersHorizontal size={16} />
+                    <select
+                      aria-label="Sort indexes"
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value)}
+                    >
+                      <option value="featured">Featured</option>
+                      <option value="count">Most memes</option>
+                      <option value="performance">Sample return</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              <div className="index-grid">
+                {filtered.map((i, n) => (
+                  <button
+                    className="index-card"
+                    key={i.id}
+                    onClick={() => open(i)}
+                    style={{ "--accent": i.color } as React.CSSProperties}
+                  >
+                    <div className="card-top">
+                      <span className="index-icon">{i.icon}</span>
+                      <span className="category-pill">{i.category}</span>
+                      <ArrowUpRight className="card-arrow" size={18} />
+                    </div>
+                    <h3>
+                      {i.name}
+                      <span>{i.ticker}</span>
+                    </h3>
+                    <p>{i.description}</p>
+                    <div className="card-performance">
+                      <b className={i.change < 0 ? "negative" : "positive"}>
+                        {i.change > 0 ? "+" : ""}
+                        {i.change.toFixed(2)}%{" "}
+                        <span>{i.change > 0 ? "↗" : "↘"}</span>
+                      </b>
+                      <span>7D · SAMPLE</span>
+                    </div>
+                    <Line
+                      seed={n + 1}
+                      color={i.change < 0 ? "#db85a5" : i.color}
+                    />
+                    <div className="card-bottom">
+                      <Avatars holdings={i.holdings} />
+                      <span>
+                        <b>{i.count.toLocaleString()}</b> memes
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              {filtered.length === 0 && (
+                <div className="empty">
+                  <Search />
+                  <h3>No indexes match.</h3>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      setQuery("");
+                      setCategory("All indexes");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              )}
+            </section>
+            <section className="compose-banner">
+              <div className="stacked-icon">
+                <Layers size={28} />
+              </div>
+              <div>
+                <span className="eyebrow">
+                  YOUR CONVICTION. YOUR COMPOSITION.
+                </span>
+                <h3>The whole market. Or your own little corner.</h3>
+                <p>Mix indexes, set your weights, make it yours.</p>
+              </div>
+              <button className="secondary" onClick={() => setView("Compose")}>
+                Build an index <Plus size={16} />
+              </button>
+            </section>
+          </>
+        )}
+        {view === "On-chain" && (
+          <Onchain
+            address={address}
+            connect={() => setWalletModal(true)}
+            sign={async (tx) => {
+              if (!provider.current?.signTransaction)
+                throw new Error(
+                  "Your wallet does not support Solana transaction signing.",
+                );
+              return provider.current.signTransaction(tx);
+            }}
+          />
+        )}
+        {view === "My portfolio" && (
+          <section className="workspace-section">
+            <div className="eyebrow">YOUR CORNER OF THE INTERNET</div>
+            <div className="section-heading">
+              <h1>My portfolio</h1>
+              <span className="sample-label">
+                Paper portfolio · saved on this device
+              </span>
+            </div>
+            <div className="portfolio-summary">
+              <div>
+                <span>Simulated allocation</span>
+                <strong>{money(total)}</strong>
+              </div>
+              <div>
+                <span>Positions</span>
+                <strong>{positions.length}</strong>
+              </div>
+              <div>
+                <span>Unique memes</span>
+                <strong>
+                  {new Set(
+                    positions.flatMap((p) => p.holdings.map((h) => h.token.id)),
+                  ).size.toLocaleString()}
+                </strong>
+              </div>
+            </div>
+            <p className="notice">
+              <Info size={16} /> This is a paper portfolio at entry value. It
+              does not track live returns or hold real assets.
+            </p>
+            {!positions.length ? (
+              <div className="empty portfolio-empty">
+                <Layers size={44} />
+                <h2>Your first basket is waiting.</h2>
+                <p>Try an allocation and see how your exposure stacks up.</p>
+                <button className="primary" onClick={() => setView("Explore")}>
+                  Find an index <ArrowUpRight size={16} />
+                </button>
+              </div>
+            ) : (
+              <div className="position-list">
+                {positions.map((p) => (
+                  <div className="position" key={p.id}>
+                    <div className="index-icon">◈</div>
+                    <div>
+                      <h3>{p.name}</h3>
+                      <p>
+                        {(p.amount / 100).toFixed(2)} index receipts ·{" "}
+                        {p.holdings.length.toLocaleString()} memes ·{" "}
+                        {new Date(p.date).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <b>{money(p.amount / 100)}</b>
+                    <button
+                      className="icon-button"
+                      aria-label={`Remove ${p.name} simulation`}
+                      onClick={() => {
+                        const remaining = positions
+                          .filter(
+                            (x) => x.id !== p.id && x.indexId === p.indexId,
+                          )
+                          .reduce((s, x) => s + x.amount / 100, 0);
+                        if (remaining < (lending.collateral[p.indexId] ?? 0)) {
+                          setToast(
+                            "Release this index’s lending collateral before removing the simulation.",
+                          );
+                          return;
+                        }
+                        setPositions(positions.filter((x) => x.id !== p.id));
+                        setToast("Simulation removed.");
+                      }}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  className="secondary"
+                  onClick={() => setView("Explore")}
+                >
+                  <Plus size={16} /> Add a basket
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+        {view === "Compose" && (
+          <section className="workspace-section">
+            <div className="eyebrow">A LITTLE OF THIS. A LITTLE OF THAT.</div>
+            <h1>Stack your conviction.</h1>
+            <p className="workspace-intro">
+              Mix indexes into one basket. We merge overlapping memes so you can
+              see your actual exposure.
+            </p>
+            <div className="composer-grid">
+              <div className="panel">
+                <label className="field-label" htmlFor="index-name">
+                  Your index name
+                </label>
+                <input
+                  id="index-name"
+                  className="text-input"
+                  maxLength={40}
+                  value={composerName}
+                  onChange={(e) => setComposerName(e.target.value)}
+                />
+                <div className="panel-heading">
+                  <h3>Build your blend</h3>
+                  <span>{weights.reduce((s, w) => s + w, 0)}% / 100%</span>
+                </div>
+                {parts.map((p, n) => (
+                  <div className="blend-row" key={n}>
+                    <span
+                      className="index-icon"
+                      style={{ color: indexes.find((i) => i.id === p)?.color }}
+                    >
+                      {indexes.find((i) => i.id === p)?.icon}
+                    </span>
+                    <select
+                      aria-label={`Index ${n + 1}`}
+                      value={p}
+                      onChange={(e) =>
+                        setParts(
+                          parts.map((v, i) => (i === n ? e.target.value : v)),
+                        )
+                      }
+                    >
+                      {indexes.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.name}
+                        </option>
+                      ))}
+                    </select>
+                    <label>
+                      <input
+                        aria-label={`Weight ${n + 1}`}
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        value={weights[n]}
+                        onChange={(e) =>
+                          setWeights(
+                            weights.map((v, i) =>
+                              i === n
+                                ? Math.max(
+                                    0,
+                                    Math.min(100, Number(e.target.value)),
+                                  )
+                                : v,
+                            ),
+                          )
+                        }
+                      />
+                      %
+                    </label>
+                  </div>
+                ))}
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    const n = parts.length;
+                    setWeights(
+                      parts.map(
+                        (_, i) => Math.floor(100 / n) + (i < 100 % n ? 1 : 0),
+                      ),
+                    );
+                  }}
+                >
+                  Equal weights <RefreshCw size={14} />
+                </button>
+                <div className="allocation-bar">
+                  {parts.map((p, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        width: `${weights[i]}%`,
+                        background: indexes.find((x) => x.id === p)?.color,
+                      }}
+                    />
+                  ))}
+                </div>
+                {!composition.length && (
+                  <p className="error" role="alert">
+                    Your allocations must add up to 100%.
+                  </p>
+                )}
+                <p className="subtle">
+                  Sample baskets only. A recipe is not an on-chain token.
+                </p>
+              </div>
+              <div className="panel composition-preview">
+                <div className="eyebrow">LOOK THROUGH THE LAYERS</div>
+                <h2>{custom.name}</h2>
+                <div className="big-count">
+                  {composition.length.toLocaleString()}
+                  <span>unique memes</span>
+                </div>
+                <p>
+                  {composition.length
+                    ? `${parts.reduce((s, p, i) => s + (weights[i] > 0 ? indexes.find((x) => x.id === p)!.count : 0), 0) - composition.length} overlapping positions merged.`
+                    : "Set your weights to reveal your basket."}
+                </p>
+                <div className="exposure-list">
+                  {composition.slice(0, 5).map((h) => (
+                    <div key={h.token.id}>
+                      <span>
+                        {h.token.emoji} {h.token.symbol}
+                      </span>
+                      <div>
+                        <i
+                          style={{
+                            width: `${Math.max(1, h.weight * 1000)}%`,
+                            background: h.token.color,
+                          }}
+                        />
+                      </div>
+                      <b>{(h.weight * 100).toFixed(2)}%</b>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  className="primary full"
+                  disabled={!composition.length}
+                  onClick={() => open(custom)}
+                >
+                  Simulate this index <ArrowUpRight size={16} />
+                </button>
+                <button
+                  className="text-button full"
+                  disabled={!composition.length}
+                  onClick={exportBasket}
+                >
+                  <Download size={15} /> Export basket recipe
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+        {view === "Lend & borrow" && (
+          <Lending
+            positions={positions}
+            onExplore={() => setView("Explore")}
+            onUpdate={setLending}
+          />
+        )}
+        {view === "Meteora" && (
+          <section className="workspace-section">
+            <div className="eyebrow">THE LIQUIDITY LAYER</div>
+            <div className="section-heading">
+              <h1>Inside Meteora.</h1>
+              <button
+                className="secondary"
+                disabled={poolState === "loading"}
+                onClick={() => fetchPools()}
+              >
+                <RefreshCw
+                  size={15}
+                  className={poolState === "loading" ? "spin" : ""}
+                />{" "}
+                Refresh pools
+              </button>
+            </div>
+            <p className="workspace-intro">
+              Live Solana DLMM pools from Meteora’s public API. These are
+              liquidity pools, not Ajey index constituents.
+            </p>
+            <div className="live-caption">
+              <span className="live-dot" />
+              {poolState === "ready"
+                ? `${poolTotal.toLocaleString()} pools · retrieved ${new Date(poolTime).toLocaleTimeString()}`
+                : "Meteora DLMM · mainnet data"}
+            </div>
+            {poolState === "loading" && (
+              <div className="empty" role="status">
+                <RefreshCw className="spin" />
+                <p>Finding liquidity across the internet…</p>
+              </div>
+            )}
+            {poolState === "error" && (
+              <div className="empty">
+                <Activity />
+                <h3>Pool data is taking a break.</h3>
+                <p className="error">{poolError}</p>
+                <button className="secondary" onClick={() => fetchPools()}>
+                  Try again
+                </button>
+              </div>
+            )}
+            {poolState === "ready" && (
+              <>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Pool</th>
+                        <th>Liquidity</th>
+                        <th>24h volume</th>
+                        <th>Base fee</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pools.map((p) => (
+                        <tr key={p.address}>
+                          <td>
+                            <b>{p.name}</b>
+                            <small>
+                              {p.address.slice(0, 6)}…{p.address.slice(-6)}
+                            </small>
+                          </td>
+                          <td>${compact(p.tvl)}</td>
+                          <td>${compact(p.volume)}</td>
+                          <td>{p.fee.toFixed(2)}%</td>
+                          <td>
+                            <a
+                              href={`https://app.meteora.ag/dlmm/${p.address}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`Open ${p.name} on Meteora`}
+                            >
+                              <ArrowUpRight size={18} />
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="pagination">
+                  <button
+                    disabled={poolPage === 1}
+                    onClick={() => fetchPools(poolPage - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span>Page {poolPage}</span>
+                  <button
+                    disabled={poolPage * 10 >= poolTotal}
+                    onClick={() => fetchPools(poolPage + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+        <footer>
+          <Logo />
+          <p>Less single-coin risk. Still very much memecoins.</p>
+          <div>
+            <button onClick={() => setMethod(true)}>Methodology</button>
+            <button onClick={() => setView("Meteora")}>
+              Meteora <ExternalLink size={12} />
+            </button>
+            <span>
+              <i className="live-dot" /> Built for Solana
+            </span>
+          </div>
+        </footer>
+      </main>
+      {selected && (
+        <Modal label={selected.name} onClose={() => setSelected(null)}>
+          <div className="detail-heading">
+            <span className="index-icon" style={{ color: selected.color }}>
+              {selected.icon}
+            </span>
+            <span className="category-pill">{selected.category}</span>
+            <span className="sample-label">Sample basket</span>
+          </div>
+          <h2>{selected.name}</h2>
+          <p className="modal-description">{selected.description}</p>
+          <div className="detail-tabs">
+            {(["Overview", "Holdings", "Methodology"] as const).map((t) => (
+              <button
+                className={tab === t ? "active" : ""}
+                key={t}
+                onClick={() => setTab(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          {tab === "Overview" && (
+            <>
+              <div className="detail-stats">
+                <div>
+                  <span>Constituents</span>
+                  <b>{selected.count.toLocaleString()}</b>
+                </div>
+                <div>
+                  <span>Risk level</span>
+                  <b>{selected.risk}</b>
+                </div>
+                <div>
+                  <span>Weighting</span>
+                  <b>{selected.id === "custom" ? "Blended" : "Equal"}</b>
+                </div>
+              </div>
+              <div className="chart-heading">
+                <span>Illustrative performance · not a backtest</span>
+                <div>
+                  {["1D", "1W", "1M"].map((r) => (
+                    <button
+                      key={r}
+                      className={range === r ? "active" : ""}
+                      onClick={() => setRange(r)}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Line
+                seed={
+                  indexes.findIndex((x) => x.id === selected.id) +
+                  ["1D", "1W", "1M"].indexOf(range) +
+                  2
+                }
+                color={selected.color}
+                large
+              />
+              <div className="chart-dates">
+                <span>START</span>
+                <span>ILLUSTRATION</span>
+                <span>END</span>
+              </div>
+            </>
+          )}
+          {tab === "Holdings" && (
+            <>
+              <label className="search holdings-search">
+                <Search size={16} />
+                <input
+                  aria-label="Search holdings"
+                  placeholder="Search all holdings"
+                  value={holdingQuery}
+                  onChange={(e) => {
+                    setHoldingQuery(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+              <div className="holdings-list">
+                {holdingRows.slice((page - 1) * 10, page * 10).map((h) => (
+                  <div key={h.token.id}>
+                    <span
+                      className="token-avatar"
+                      style={{ background: h.token.color }}
+                    >
+                      {h.token.emoji}
+                    </span>
+                    <span>
+                      <b>{h.token.symbol}</b>
+                      <small>{h.token.name}</small>
+                    </span>
+                    <b>{(h.weight * 100).toFixed(3)}%</b>
+                  </div>
+                ))}
+                {!holdingRows.length && <p>No matching holdings.</p>}
+              </div>
+              <div className="pagination">
+                <button disabled={page === 1} onClick={() => setPage(page - 1)}>
+                  Previous
+                </button>
+                <span>
+                  {page} / {Math.max(1, Math.ceil(holdingRows.length / 10))}
+                </span>
+                <button
+                  disabled={page * 10 >= holdingRows.length}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            </>
+          )}
+          {tab === "Methodology" && (
+            <div className="method-copy">
+              <h3>The rules of this basket</h3>
+              <p>{selected.rule}</p>
+              <p>
+                The index engine reselects members when given a refreshed
+                universe. This preview uses fixed illustrative data; no
+                background trading or rebalancing takes place.
+              </p>
+              <p>
+                Memecoins can lose all their value. A broader basket reduces
+                exposure to one token, but does not remove market, liquidity, or
+                smart-contract risk.
+              </p>
+            </div>
+          )}
+          <div className="order-panel">
+            <div className="panel-heading">
+              <h3>Try an allocation</h3>
+              <span>Simulation only</span>
+            </div>
+            <label className="amount-input">
+              <span>$</span>
+              <input
+                aria-label="Simulation amount in USD"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setOrderError("");
+                }}
+              />
+              <b>USD</b>
+            </label>
+            <div className="quick-amounts">
+              {["100", "500", "1000"].map((a) => (
+                <button
+                  key={a}
+                  onClick={() => {
+                    setAmount(a);
+                    setOrderError("");
+                  }}
+                >
+                  ${a}
+                </button>
+              ))}
+            </div>
+            {orderError && (
+              <p className="error" role="alert">
+                {orderError}
+              </p>
+            )}
+            <button className="primary full" onClick={simulate}>
+              Add to paper portfolio <ArrowUpRight size={17} />
+            </button>
+            <p>No wallet needed. No money moves. Saved on this device.</p>
+          </div>
+        </Modal>
+      )}
+      {walletModal && (
+        <Modal
+          label="Connect a Solana wallet"
+          onClose={() => setWalletModal(false)}
+        >
+          <span className="modal-symbol">
+            <Wallet size={28} />
+          </span>
+          <h2>{address ? "Your Solana wallet" : "Your wallet. Your world."}</h2>
+          <p className="modal-description">
+            {address
+              ? "Connected to Ajey. The On-chain view requests explicit approval for devnet transactions."
+              : "Connect a Solana wallet to make yourself at home. Exploring and simulating are free."}
+          </p>
+          {address ? (
+            <>
+              <code className="wallet-address">{address}</code>
+              <a
+                className="secondary full"
+                href={`https://solscan.io/account/${address}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View on Solscan <ExternalLink size={15} />
+              </a>
+              <button
+                className="text-button full"
+                onClick={async () => {
+                  try {
+                    await provider.current?.disconnect?.();
+                    setAddress("");
+                    setWalletModal(false);
+                  } catch {
+                    setWalletError(
+                      "Could not disconnect. Try again in your wallet.",
+                    );
+                  }
+                }}
+              >
+                Disconnect wallet
+              </button>
+            </>
+          ) : (
+            <div className="wallet-options">
+              <button disabled={connecting} onClick={() => connect("Phantom")}>
+                <span className="phantom">👻</span> Phantom{" "}
+                <ArrowRight size={18} />
+              </button>
+              <button disabled={connecting} onClick={() => connect("Solflare")}>
+                <span className="solflare">✺</span> Solflare{" "}
+                <ArrowRight size={18} />
+              </button>
+            </div>
+          )}
+          {walletError && (
+            <p className="error" role="alert">
+              {walletError}
+            </p>
+          )}
+          <p className="subtle">
+            {connecting
+              ? "Waiting for your wallet…"
+              : "We never ask for your recovery phrase."}
+          </p>
+        </Modal>
+      )}
+      {method && (
+        <Modal label="How Ajey works" onClose={() => setMethod(false)}>
+          <span className="modal-symbol">
+            <BookOpen size={28} />
+          </span>
+          <div className="eyebrow">THE METHOD BEHIND THE MEMES</div>
+          <h2>Own a slice of the chaos.</h2>
+          <div className="method-copy">
+            <h3>Pick a universe</h3>
+            <p>
+              Choose broad exposure, larger caps, emerging tokens, or recent
+              graduates. Membership follows explicit market-cap, age, graduation
+              and liquidity rules.
+            </p>
+            <h3>Make it your mix</h3>
+            <p>
+              Combine indexes with custom weights. Ajey looks through each layer
+              and merges repeated tokens, including baskets with more than 1,000
+              sample constituents.
+            </p>
+            <h3>See what is real</h3>
+            <p>
+              Index returns, constituents and charts are illustrative. Paper
+              positions stay in this browser. The Meteora page separately
+              fetches live mainnet pool data and links to the source.
+            </p>
+            <h3>From recipe to redeemable token</h3>
+            <p>
+              A Solana vault program is included in the source for tokenized
+              basket shares. Index tokens can then collateralize isolated USDC
+              loans in the lending sandbox. The programs are not deployed or
+              connected to deposits in this preview. Production launch requires
+              on-chain testing, liquidity integration and independent security
+              review.
+            </p>
+            <p className="notice">
+              Diversification doesn’t make memecoins safe. Liquidity can
+              disappear and all tokens in a basket can fall together.
+            </p>
+          </div>
+          <button className="primary full" onClick={() => setMethod(false)}>
+            Find my corner <ArrowUpRight size={16} />
+          </button>
+        </Modal>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <Check size={17} />
+          {toast}
+          <button
+            aria-label="Dismiss notification"
+            onClick={() => setToast("")}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

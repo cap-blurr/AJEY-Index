@@ -1,0 +1,13 @@
+[toolchain]
+anchor_version = "0.31.1"
+[features]
+resolution = true
+skip-lint = false
+[programs.localnet]
+ajey = "8mjyXdPBveBo8rPXZfU7f1gSynXbt94njsthoFHtSGZF"
+[provider]
+cluster = "Localnet"
+wallet = "~/.config/solana/id.json"
+
+[programs.devnet]
+ajey = "8mjyXdPBveBo8rPXZfU7f1gSynXbt94njsthoFHtSGZF"

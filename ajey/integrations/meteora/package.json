@@ -1,0 +1,17 @@
+{
+  "name": "@ajey/meteora-adapter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit --target es2022 --module esnext --moduleResolution bundler --esModuleInterop --skipLibCheck adapter.ts"
+  },
+  "dependencies": {
+    "@meteora-ag/dlmm": "1.9.14",
+    "@solana/web3.js": "1.98.4",
+    "bn.js": "5.2.2"
+  },
+  "devDependencies": {
+    "@types/bn.js": "5.2.0",
+    "typescript": "5.9.3"
+  }
+}

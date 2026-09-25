@@ -1,0 +1,11 @@
+protocol/target
+protocol/.keys
+protocol/.anchor
+integrations/**/node_modules
+node_modules
+.git
+.env*
+!.env.example
+.wrangler
+.sites-runtime
+dist

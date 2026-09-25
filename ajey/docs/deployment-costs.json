@@ -1,0 +1,36 @@
+{
+  "observedAt": "2026-09-25T20:52:41.829Z",
+  "network": "mainnet-beta",
+  "rpc": "https://api.mainnet-beta.solana.com",
+  "binaryBytes": 430528,
+  "headroomBytes": 516634,
+  "sizes": {
+    "program": 36,
+    "programDataExact": 430573,
+    "programDataWith20PercentHeadroom": 516679,
+    "transientBuffer": 430565,
+    "indexVault": 405,
+    "market": 243,
+    "position": 88,
+    "tokenMint": 82,
+    "tokenAccount": 165
+  },
+  "rentLamports": {
+    "program": 833120,
+    "programDataExact": 2187961080,
+    "programDataWith20PercentHeadroom": 2625379560,
+    "transientBuffer": 2187920440,
+    "indexVault": 2707640,
+    "market": 1884680,
+    "position": 1097280,
+    "tokenMint": 1066800,
+    "tokenAccount": 1488440
+  },
+  "estimatedWriteTransactions": 479,
+  "estimatedBaseFeeLamports": 2395000,
+  "notes": [
+    "Rent is refundable only when a supported account-close operation is executed; Ajey vault/market/position accounts currently have no close instruction.",
+    "Fees vary with signatures, priority fees and retries. Buffer rent is temporary and reclaimed during a successful deploy; keep extra wallet headroom.",
+    "Mainnet token liquidity, security audits, RPC, monitoring and hosting are separate costs."
+  ]
+}

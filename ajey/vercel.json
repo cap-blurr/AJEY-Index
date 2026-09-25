@@ -1,0 +1,1 @@
+{"framework":"nextjs","buildCommand":"npm run build","installCommand":"npm ci","regions":["iad1"],"functions":{"app/api/rpc/route.ts":{"maxDuration":30}},"git":{"deploymentEnabled":true}}

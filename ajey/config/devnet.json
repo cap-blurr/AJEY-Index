@@ -1,0 +1,14 @@
+{
+  "network": "devnet",
+  "programId": "8mjyXdPBveBo8rPXZfU7f1gSynXbt94njsthoFHtSGZF",
+  "status": "awaiting-deployment",
+  "vault": null,
+  "market": null,
+  "shareMint": null,
+  "loanMint": null,
+  "supplyMint": null,
+  "components": [],
+  "name": "Ajey Devnet Index",
+  "ticker": "iAJEY",
+  "oracleMode": "trusted-devnet-only"
+}
