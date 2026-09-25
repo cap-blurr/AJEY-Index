@@ -520,8 +520,7 @@ export default function Home() {
                   </span>
                   <span className="powered-divider" />
                   <span>
-                    LIQUIDITY BY <b className="meteora-logo">▰</b>{" "}
-                    <b>Meteora</b>
+                    MARKET DATA <b className="meteora-logo">▰</b> <b>Meteora</b>
                   </span>
                 </div>
               </div>
@@ -1359,12 +1358,12 @@ export default function Home() {
             </p>
             <h3>From recipe to redeemable token</h3>
             <p>
-              A Solana vault program is included in the source for tokenized
-              basket shares. Index tokens can then collateralize isolated USDC
-              loans in the lending sandbox. The programs are not deployed or
-              connected to deposits in this preview. Production launch requires
-              on-chain testing, liquidity integration and independent security
-              review.
+              The On-chain screen connects wallet-signed transactions to a
+              verified Solana devnet market when deployment is enabled. Receipts
+              can back isolated test-USDC loans. The lending sandbox is a
+              separate paper simulation. Mainnet launch requires production
+              pricing, liquidation services, liquidity integration and
+              independent security review.
             </p>
             <p className="notice">
               Diversification doesn’t make memecoins safe. Liquidity can

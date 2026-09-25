@@ -19,3 +19,7 @@ At preparation time, no public Solana program was deployed. The deployer had zer
 Wallet-extension signing/broadcast on public devnet, long-running liquidation behavior, external NAV, 1,000-token on-chain settlement, mainnet liquidity/execution and independent security review are not validated by these tests. A browser-builder test with an ephemeral local signer does not substitute for testing the user's actual wallet extension.
 
 Reviewed local SBF SHA-256: `ada357741f6dd7cb7019660d06477b1e671d313a157942fb79f60dfd5df9ef7b`.
+
+## Hosted release checks
+
+Initial production deployment: https://ajey-eight.vercel.app (Vercel deployment `dpl_FH2BU6yaX47GS11q1vTpWpyJyLtt`, initial commit `943588f`). The actual hosted homepage renders and navigation works. Local Next checks additionally verified rejected cross-origin requests (403), disallowed RPC methods/batches/null bodies (400), disabled devnet preparation (503), false mainnet/transaction flags and the correct devnet genesis through the proxy. The migrated On-chain screen fits a 390px mobile viewport with no horizontal overflow.

@@ -29,8 +29,29 @@ export function requestGuard(req: NextRequest, max = 60) {
 export async function boundedJson(req: NextRequest, limit = 20000) {
   if (Number(req.headers.get("content-length") ?? 0) > limit)
     throw new Error("Request too large");
-  const text = await req.text();
-  if (new TextEncoder().encode(text).length > limit)
-    throw new Error("Request too large");
-  return JSON.parse(text) as unknown;
+  if (!req.body) throw new Error("Missing request body");
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        throw new Error("Request too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
 }

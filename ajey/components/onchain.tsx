@@ -278,13 +278,13 @@ export default function Onchain({ address, connect, sign }: Props) {
       </div>
       <p className="notice">
         <Info size={16} /> Devnet tokens have no monetary value. This is the
-        complete testing environment; mainnet deposits are disabled pending an
+        devnet testing environment; mainnet deposits are disabled pending an
         independent review and production NAV pricing.
       </p>
       {config?.status !== "deployed" && (
         <div className="panel pending-deploy">
           <Layers size={25} />
-          <h2>Devnet market is being prepared.</h2>
+          <h2>Awaiting devnet funding.</h2>
           <p>
             The client, transaction builders and contracts are installed.
             Funding and a verified deployed market are required before wallet
@@ -498,32 +498,24 @@ export default function Onchain({ address, connect, sign }: Props) {
           >
             Get devnet SOL <ExternalLink size={14} />
           </a>
-          <button
-            className="text-button full"
-            disabled={!address || busy || !config?.transactionsEnabled}
-            onClick={async () => {
-              setPhase("Requesting test tokens…");
-              setError("");
-              try {
-                const r = await fetch("/api/devnet/faucet", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ owner: address }),
-                });
-                const d = await r.json();
-                if (!r.ok) throw new Error(d.error ?? "Faucet unavailable");
-                setPhase(
-                  "Test tokens requested. Refresh balances in a moment.",
-                );
-                await refresh();
-              } catch (e) {
-                setError((e as Error).message);
-                setPhase("");
+          <div className="chain-actions">
+            <button
+              disabled={
+                busy || unresolved || !config?.transactionsEnabled || !snapshot
               }
-            }}
-          >
-            Get test basket tokens and test USDC
-          </button>
+              onClick={() => submit("faucet")}
+            >
+              Claim test tokens
+            </button>
+            <button
+              disabled={
+                busy || unresolved || !config?.transactionsEnabled || !snapshot
+              }
+              onClick={() => submit("nav")}
+            >
+              Refresh test NAV
+            </button>
+          </div>
         </div>
       </div>
       <div className="panel transaction-panel">
