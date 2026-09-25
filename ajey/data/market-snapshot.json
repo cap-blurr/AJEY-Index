@@ -1,0 +1,2317 @@
+{
+  "version": 1,
+  "methodology": "ajey-meme-v1",
+  "observedAt": "2026-09-25T22:10:16.204Z",
+  "source": "Jupiter Tokens V2",
+  "universeCount": 2663,
+  "eligibleCount": 203,
+  "indexes": [
+    {
+      "id": "aj500",
+      "name": "AJ 500",
+      "ticker": "AJ500",
+      "description": "The meme market, minus the guesswork.",
+      "target": 500,
+      "inceptionAt": "2026-09-25T22:10:16.204Z",
+      "rebalanceAt": "2026-09-25T22:10:16.204Z",
+      "inceptionLevel": 1000,
+      "holdings": [
+        {
+          "mint": "2Wu1g2ft7qZHfTpfzP3wLdfPeV1is4EwQ3CXBfRYAciD",
+          "symbol": "GOHOME",
+          "name": "GOHOME",
+          "units": 0.06188236421280764,
+          "referencePrice": 79.60439839440866
+        },
+        {
+          "mint": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+          "symbol": "PENGU",
+          "name": "Pudgy Penguins",
+          "units": 486.549103617898,
+          "referencePrice": 0.01012458627043913
+        },
+        {
+          "mint": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+          "symbol": "TRUMP",
+          "name": "OFFICIAL TRUMP",
+          "units": 2.354495597333157,
+          "referencePrice": 2.092213882227617
+        },
+        {
+          "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+          "symbol": "Bonk",
+          "name": "Bonk",
+          "units": 1344102.447261017,
+          "referencePrice": 0.000003664979841694771
+        },
+        {
+          "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+          "symbol": "USELESS",
+          "name": "USELESS COIN",
+          "units": 17.25412298638749,
+          "referencePrice": 0.28550326077255
+        },
+        {
+          "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+          "symbol": "$WIF",
+          "name": "dogwifhat",
+          "units": 20.033711989762217,
+          "referencePrice": 0.245890945068074
+        },
+        {
+          "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+          "symbol": "Fartcoin",
+          "name": "Fartcoin",
+          "units": 25.541316259930934,
+          "referencePrice": 0.19286822669011333
+        },
+        {
+          "mint": "9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump",
+          "symbol": "ANSEM",
+          "name": "The Black Bull",
+          "units": 26.854360280467098,
+          "referencePrice": 0.18343793421015922
+        },
+        {
+          "mint": "FUAfBo2jgks6gB4Z4LfZkqSZgzNucisEHqnNebaRxM1P",
+          "symbol": "MELANIA",
+          "name": "Melania Meme",
+          "units": 46.46105002534613,
+          "referencePrice": 0.10602662599525563
+        },
+        {
+          "mint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+          "symbol": "BOME",
+          "name": "BOOK OF MEME",
+          "units": 4657.802692664998,
+          "referencePrice": 0.0010576034880442145
+        },
+        {
+          "mint": "9PR7nCP9DpcUotnDPVLUBUZKu5WAYkwrCUx9wDnSpump",
+          "symbol": "Ban",
+          "name": "Comedian",
+          "units": 72.41719096857177,
+          "referencePrice": 0.06802401900015856
+        },
+        {
+          "mint": "FeR8VBqNRSUD5NtXAj2n3j1dAHkZHfyDktKuLXD4pump",
+          "symbol": "jellyjelly",
+          "name": "jelly-my-jelly",
+          "units": 82.70301970605286,
+          "referencePrice": 0.059563827196308594
+        },
+        {
+          "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+          "symbol": "POPCAT",
+          "name": "Popcat",
+          "units": 83.75972923140841,
+          "referencePrice": 0.05881237224125402
+        },
+        {
+          "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+          "symbol": "Pnut",
+          "name": "Peanut the Squirrel",
+          "units": 87.92261346431769,
+          "referencePrice": 0.05602777465644191
+        },
+        {
+          "mint": "5UUH9RTDiSpq6HKS6bp4NdU9PNJpXRXuiw6ShBTBhgH2",
+          "symbol": "TROLL",
+          "name": "TROLL",
+          "units": 95.08484924165077,
+          "referencePrice": 0.05180750049742325
+        },
+        {
+          "mint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+          "symbol": "MOODENG",
+          "name": "Moo Deng",
+          "units": 98.94700864378407,
+          "referencePrice": 0.049785318847976094
+        },
+        {
+          "mint": "Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump",
+          "symbol": "neet",
+          "name": "NotInEmploymentEducationTraining",
+          "units": 106.80340716025938,
+          "referencePrice": 0.04612313881515569
+        },
+        {
+          "mint": "MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5",
+          "symbol": "MEW",
+          "name": "cat in a dogs world",
+          "units": 9695.652544426206,
+          "referencePrice": 0.0005080739384804106
+        },
+        {
+          "mint": "J1Wpmugrooj1yMyQKrdZ2vwRXG5rhfx3vTnYE39gpump",
+          "symbol": "WOULD",
+          "name": "would",
+          "units": 144.49193415589602,
+          "referencePrice": 0.03409261840920015
+        },
+        {
+          "mint": "8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn",
+          "symbol": "ZEREBRO",
+          "name": "zerebro",
+          "units": 148.4245726080131,
+          "referencePrice": 0.033189304761510136
+        },
+        {
+          "mint": "63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+          "symbol": "GIGA",
+          "name": "GIGACHAD",
+          "units": 2037.3296719381904,
+          "referencePrice": 0.002417924031753702
+        },
+        {
+          "mint": "G7vQWurMkMMm2dU3iZpXYFTHT9Biio4F4gZCrwFpKNwG",
+          "symbol": "BIRB",
+          "name": "Moonbirds",
+          "units": 72.52298895940845,
+          "referencePrice": 0.06792478419693111
+        },
+        {
+          "mint": "CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump",
+          "symbol": "GOAT",
+          "name": "Goatseus Maximus",
+          "units": 258.9406729303972,
+          "referencePrice": 0.019024081148149196
+        },
+        {
+          "mint": "Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump",
+          "symbol": "pippin",
+          "name": "Pippin",
+          "units": 259.6619971608338,
+          "referencePrice": 0.018971233481397825
+        },
+        {
+          "mint": "y1AZt42vceCmStjW4zetK3VoNarC1VxJ5iDjpiupump",
+          "symbol": "FARTBOY",
+          "name": "FARTBOY",
+          "units": 287.4545775750014,
+          "referencePrice": 0.017136997489973656
+        },
+        {
+          "mint": "HgBRWfYxEfvPhtqkaeymCQtHCrKE46qQ43pKe8HCpump",
+          "symbol": "Bert",
+          "name": "Bertram The Pomeranian",
+          "units": 282.9194329020054,
+          "referencePrice": 0.01741170029875781
+        },
+        {
+          "mint": "KENJSUYLASHUMfHyy5o4Hp2FdNqZg1AsUPhfH2kYvEP",
+          "symbol": "GRIFFAIN",
+          "name": "test griffain.com",
+          "units": 319.67296520647716,
+          "referencePrice": 0.015409837272921898
+        },
+        {
+          "mint": "Cm6fNnMk7NfzStP9CZpsQA2v3jjzbcYGAxdJySmHpump",
+          "symbol": "Buttcoin",
+          "name": "Buttcoin",
+          "units": 325.66099451753723,
+          "referencePrice": 0.015126491834498651
+        },
+        {
+          "mint": "Df6yfrKC8kZE3KNkrHERKzAetSxbrWeniQfyJY4Jpump",
+          "symbol": "CHILLGUY",
+          "name": "Just a chill guy",
+          "units": 352.0416065365168,
+          "referencePrice": 0.01399297208886376
+        },
+        {
+          "mint": "5z3EqYQo9HiCEs3R84RCDMu2n7anpDMxRhdK8PSWmrRC",
+          "symbol": "PONKE",
+          "name": "PONKE",
+          "units": 195.97465747926034,
+          "referencePrice": 0.02513645609971564
+        },
+        {
+          "mint": "M1M6sdffCs3ozzhpRveweRCWdZhxth4mvVujPtYEC3h",
+          "symbol": "MIM",
+          "name": "MAGIC INTERNET MONEY (Bitcoin)",
+          "units": 7459.1221346124485,
+          "referencePrice": 0.0006604139583029071
+        },
+        {
+          "mint": "7BgBvyjrZX1YKz4oh9mjb8ZScatkkwb8DzFx7LoiVkM3",
+          "symbol": "Old Slerf",
+          "name": "Unmigrated Slerf",
+          "units": 206.10722909866647,
+          "referencePrice": 0.023900706423189255
+        },
+        {
+          "mint": "3vgopg7xm3EWkXfxmWPUpcf7g939hecfqg18sLuXDzVt",
+          "symbol": "HAROLD",
+          "name": "Harold",
+          "units": 431.72613222724846,
+          "referencePrice": 0.01141026221639804
+        },
+        {
+          "mint": "GJAFwWjJ3vnTsrQVabjBVK2TYB1YtRCQXRDfDgUnpump",
+          "symbol": "ACT",
+          "name": "Act I : The AI Prophecy",
+          "units": 446.89193046454005,
+          "referencePrice": 0.011023041676459882
+        },
+        {
+          "mint": "J8PSdNP3QewKq2Z1JJJFDMaqF7KcaiJhR7gbr5KZpump",
+          "symbol": "TripleT",
+          "name": "Tung Tung Tung Sahur",
+          "units": 491.50790278087493,
+          "referencePrice": 0.010022439815337831
+        },
+        {
+          "mint": "DtR4D9FtVoTX2569gaL837ZgrB6wNjj6tkmnX9Rdk9B2",
+          "symbol": "aura",
+          "name": "aura",
+          "units": 475.73746211073563,
+          "referencePrice": 0.010354678297833111
+        },
+        {
+          "mint": "DKu9kykSfbN5LBfFXtNNDPaX35o4Fv6vJ9FKk7pZpump",
+          "symbol": "AVA",
+          "name": "Ava AI",
+          "units": 503.4380363608134,
+          "referencePrice": 0.009784934825333104
+        },
+        {
+          "mint": "eL5fUxj2J4CiQsmW85k5FG9DvuQjjUoBHoQBi2Kpump",
+          "symbol": "UFD",
+          "name": "Unicorn Fart Dust",
+          "units": 588.7627683029875,
+          "referencePrice": 0.00836688160255605
+        },
+        {
+          "mint": "6AJcP7wuLwmRYLBNbi825wgguaPsWzPBEHcHndpRpump",
+          "symbol": "VINE",
+          "name": "Vine Coin",
+          "units": 598.1421444725561,
+          "referencePrice": 0.00823568180223799
+        },
+        {
+          "mint": "HBoNJ5v8g71s2boRivrHnfSB5MVPLDHHyVjruPfhGkvL",
+          "symbol": "PURPE",
+          "name": "Purple Pepe",
+          "units": 276409.5267885834,
+          "referencePrice": 0.000017821774928011277
+        },
+        {
+          "mint": "7M3gDRgozcumFsiTeXwjB8cYxpg7Q9R7rH7rkw2Fpump",
+          "symbol": "CRIME",
+          "name": "Crime onchain",
+          "units": 647.557325489461,
+          "referencePrice": 0.0076072158872742286
+        },
+        {
+          "mint": "6NwarBvDkXhByqVp2Qkq5i9XbtA2B3Bwe8SWGu9vpump",
+          "symbol": "Cupsey",
+          "name": "Cupsey",
+          "units": 751.3699189073787,
+          "referencePrice": 0.0065561692721843945
+        },
+        {
+          "mint": "Ge87EtsjwRQbHaqQmKRno69RFTwh9bfSsm99XNxTpump",
+          "symbol": "Jimothy",
+          "name": "Jimothy The Raccoon",
+          "units": 753.2319429519854,
+          "referencePrice": 0.006539962119872882
+        },
+        {
+          "mint": "A8C3xuqscfmyLrte3VmTqrAq8kgMASius9AFNANwpump",
+          "symbol": "FWOG",
+          "name": "FWOG",
+          "units": 735.9711663815414,
+          "referencePrice": 0.006693344249617585
+        },
+        {
+          "mint": "Fh7mLxtPAysdvHcMcJ37A3vc6WvBVh7JVDwxmwk6pump",
+          "symbol": "GBACK",
+          "name": "GIVEBACK",
+          "units": 754.3878771037289,
+          "referencePrice": 0.006529941060687132
+        },
+        {
+          "mint": "4nV5gNwwP68zUDat26ySChREqVaQaLudfJBkSgEzpump",
+          "symbol": "BOBO",
+          "name": "Bobo",
+          "units": 813.9493009841906,
+          "referencePrice": 0.006052107137911182
+        },
+        {
+          "mint": "4Cnk9EPnW5ixfLZatCPJjDB1PUtcRpVVgTQukm9epump",
+          "symbol": "DADDY",
+          "name": "DADDY TATE",
+          "units": 517.738538839407,
+          "referencePrice": 0.009514664265532345
+        },
+        {
+          "mint": "WENWENvqqNya429ubCdR81ZmD69brwQaaBYY6p3LCpk",
+          "symbol": "WEN",
+          "name": "Wen",
+          "units": 641579.926449463,
+          "referencePrice": 0.000007678089932840604
+        },
+        {
+          "mint": "AyrQpt5xsVYiN4BqgZdd2tZJAWswT9yLUZmP1jKqpump",
+          "symbol": "jobcoin",
+          "name": "buy instead of getting a job",
+          "units": 902.0205670130417,
+          "referencePrice": 0.005461192964475957
+        },
+        {
+          "mint": "463SK47VkB7uE7XenTHKiVcMtxRsfNE2X4Q9wByaURVA",
+          "symbol": "TSUKI",
+          "name": "Tsuki",
+          "units": 871.0734689027289,
+          "referencePrice": 0.005655215719736639
+        },
+        {
+          "mint": "4ikwYoNvoGEwtMbziUyYBTz1zRM6nmxspsfw9G7Bpump",
+          "symbol": "crypto",
+          "name": "Cryptocurrency Coin",
+          "units": 942.7427024922305,
+          "referencePrice": 0.005225294623189974
+        },
+        {
+          "mint": "8ZHE4ow1a2jjxuoMfyExuNamQNALv5ekZhsBn5nMDf5e",
+          "symbol": "MORI",
+          "name": "MORI COIN",
+          "units": 988.4629002337409,
+          "referencePrice": 0.004983604719225541
+        },
+        {
+          "mint": "DQnkBM4eYYMnVE8Qy2K3BB7uts1fh2EwBVktEz6jpump",
+          "symbol": "DJI6930",
+          "name": "DOWGE",
+          "units": 1005.8916510022952,
+          "referencePrice": 0.004897255454377955
+        },
+        {
+          "mint": "43VWkd99HjqkhFTZbWBpMpRhjG469nWa7x7uEsgSH7We",
+          "symbol": "STNK",
+          "name": "Stonks",
+          "units": 0.6197377494016205,
+          "referencePrice": 7.948698266549964
+        },
+        {
+          "mint": "CcLd8HTAKLWtQHatqPwBQjtuCA72FNB9E1ckRTEzpump",
+          "symbol": "ALTSZN",
+          "name": "ALTSEASON",
+          "units": 1089.299087732795,
+          "referencePrice": 0.004522273478294338
+        },
+        {
+          "mint": "7m2TUkpPZCScBhPJnGjWjbh75KkDNnwAdd7i74m8awad",
+          "symbol": "Ww3",
+          "name": "World War 3",
+          "units": 1129.7253974883906,
+          "referencePrice": 0.004360447578974481
+        },
+        {
+          "mint": "8XtRWb4uAAJFMP4QQhoYYCWR6XXb7ybcCdiqPwz9s5WS",
+          "symbol": "ALON",
+          "name": "alon",
+          "units": 1163.273629380295,
+          "referencePrice": 0.004234694443308663
+        },
+        {
+          "mint": "4N4DnNo3qpPks9aQCkcWkzoir8tnvT6diS4TnnZibonk",
+          "symbol": "KITTY",
+          "name": "Hello Kitty",
+          "units": 1202.8698416170666,
+          "referencePrice": 0.0040952962689312
+        },
+        {
+          "mint": "4G86CMxGsMdLETrYnavMFKPhQzKTvDBYGMRAdVtr72nu",
+          "symbol": "$NAP",
+          "name": "SNAP",
+          "units": 1998284.0071371167,
+          "referencePrice": 0.0000024651692936489687
+        },
+        {
+          "mint": "8wXtPeU6557ETkp9WHFY1n1EcU6NxDvbAggHGsMYiHsB",
+          "symbol": "GME",
+          "name": "GameStop",
+          "units": 8735.368069632117,
+          "referencePrice": 0.0005639268242753847
+        },
+        {
+          "mint": "HtTYHz1Kf3rrQo6AqDLmss7gq5WrkWAaXn3tupUZbonk",
+          "symbol": "KORI",
+          "name": "Kori The Pom",
+          "units": 1329.3108704948252,
+          "referencePrice": 0.003705760995206887
+        },
+        {
+          "mint": "CniPCE4b3s8gSUPhUiyMjXnytrEqUrMfSsnbBjLCpump",
+          "symbol": "pwease",
+          "name": "PWEASE",
+          "units": 1342.2050787012397,
+          "referencePrice": 0.003670160732181773
+        },
+        {
+          "mint": "AywAYdNJnSLSXwKWYxDciPjqGRnwp4iZdQptuuQTpump",
+          "symbol": "MICHI",
+          "name": "michi",
+          "units": 1393.8238782275191,
+          "referencePrice": 0.0035342401944272973
+        },
+        {
+          "mint": "AZbem4s8iLJE5eniDZJ7c8q1ahbfMwWgCA8TxVW2tDUB",
+          "symbol": "VIBECOIN",
+          "name": "Vibing Cat Coin",
+          "units": 1421.896894753586,
+          "referencePrice": 0.0034644624322341805
+        },
+        {
+          "mint": "8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump",
+          "symbol": "WOJAK",
+          "name": "Wojak ",
+          "units": 1539.0601974835988,
+          "referencePrice": 0.003200724950485072
+        },
+        {
+          "mint": "CB9dDufT3ZuQXqqSfa1c5kY935TEreyBw9XJXxHKpump",
+          "symbol": "USDUC",
+          "name": "unstable coin",
+          "units": 1621.5207644281918,
+          "referencePrice": 0.0030379557773479175
+        },
+        {
+          "mint": "zGh48JtNHVBb5evgoZLXwgPD2Qu4MhkWdJLGDAupump",
+          "symbol": "retire",
+          "name": "The Last Play",
+          "units": 1668.1402412679752,
+          "referencePrice": 0.0029530540973220797
+        },
+        {
+          "mint": "25hAyBQfoDhfWx9ay6rarbgvWGwDdNqcHsXS3jQ3mTDJ",
+          "symbol": "MANEKI",
+          "name": "MANEKI",
+          "units": 14965.460135604715,
+          "referencePrice": 0.0003291651796702464
+        },
+        {
+          "mint": "69G8CpUVZAxbPMiEBrfCCCH445NwFxH6PzVL693Xpump",
+          "symbol": "xavier",
+          "name": "Xavier: Renegade Angel",
+          "units": 1693.9343379867498,
+          "referencePrice": 0.0029080869688484757
+        },
+        {
+          "mint": "9f52wiW2zrt2497HroMHtZtuj7VzWu4AsEusmW3pump",
+          "symbol": "$NRG",
+          "name": "Energy",
+          "units": 1712.0577598698696,
+          "referencePrice": 0.0028773026762593927
+        },
+        {
+          "mint": "GvV7sFu6FHJsSVXfpG7xqFnWar3c7YkcC74rqe7Bpump",
+          "symbol": "RAGEGUY",
+          "name": "Rage Guy",
+          "units": 1761.3960985263145,
+          "referencePrice": 0.0027967067592040784
+        },
+        {
+          "mint": "8vGr1eX9vfpootWiUPYa5kYoGx9bTuRy2Xc4dNMrpump",
+          "symbol": "Fapcoin",
+          "name": "Fapcoin",
+          "units": 1784.4669000872468,
+          "referencePrice": 0.002760549032399193
+        },
+        {
+          "mint": "Ax8PSfCXxmxb8C8kYTzN5CPpTe6PyeZfFf8rrXNCjupx",
+          "symbol": "MM",
+          "name": "Milk Money",
+          "units": 1808.3166542731615,
+          "referencePrice": 0.0027241403560286552
+        },
+        {
+          "mint": "CreiuhfwdWCN5mJbMJtA9bBpYQrQF2tCBuZwSPWfpump",
+          "symbol": "PYTHIA",
+          "name": "PYTHIA",
+          "units": 1858.1458296346939,
+          "referencePrice": 0.0026510881416410116
+        },
+        {
+          "mint": "H74CYmXgMkYHYuSRsZt6RJb4NYp2u72Vw8BS5huApump",
+          "symbol": "LMAO!",
+          "name": "LMAO!",
+          "units": 1910.3378694955547,
+          "referencePrice": 0.0025786581803380303
+        },
+        {
+          "mint": "3B1ijcocM5EDga6XxQ7JLW7weocQPWWjuhBYG8Vepump",
+          "symbol": "BP",
+          "name": "Barking Puppy",
+          "units": 1992.160389864426,
+          "referencePrice": 0.002472746872915929
+        },
+        {
+          "mint": "8PzFWyLpCVEmbZmVJcaRTU5r69XKJx1rd7YGpWvnpump",
+          "symbol": "Percolator",
+          "name": "Percolator",
+          "units": 2075.4007680246923,
+          "referencePrice": 0.0023735696980939094
+        },
+        {
+          "mint": "3BgwJ8b7b9hHX4sgfZ2KJhv9496CoVfsMK2YePevsBRw",
+          "symbol": "EPIK",
+          "name": "TEH EPIK DUCK",
+          "units": 1993.0518969361253,
+          "referencePrice": 0.0024716407946812798
+        },
+        {
+          "mint": "QdyjMr627PR7NtWdcEcgFmDm5haBVUWEcj4jdM4boop",
+          "symbol": "KUMA",
+          "name": "Captain KUMA",
+          "units": 2131.9393732084013,
+          "referencePrice": 0.0023106231050889735
+        },
+        {
+          "mint": "Cy1GS2FqefgaMbi45UunrUzin1rfEmTUYnomddzBpump",
+          "symbol": "MOBY",
+          "name": "Moby AI",
+          "units": 2372.479738460263,
+          "referencePrice": 0.0020763542442648114
+        },
+        {
+          "mint": "ULwSJmmpxmnRfpu6BjnK6rprKXqD5jXUmPpS1FxHXFy",
+          "symbol": "HEGE",
+          "name": "Hege",
+          "units": 2372.8584944937347,
+          "referencePrice": 0.0020760228162848182
+        },
+        {
+          "mint": "69kdRLyP5DTRkpHraaSZAQbWmAwzF9guKjZfzMXzcbAs",
+          "symbol": "USA",
+          "name": "American Coin",
+          "units": 29072561.927467175,
+          "referencePrice": 1.6944183958312074e-7
+        },
+        {
+          "mint": "utLyQQCPvjuCc6zeaXdsFeEC3JNdxKS3vxaZWoGdoge",
+          "symbol": "OGDOGE",
+          "name": "The Original Doge",
+          "units": 2330.3477279447325,
+          "referencePrice": 0.002113894126319446
+        },
+        {
+          "mint": "GkyPYa7NnCFbduLknCfBfP7p8564X1VZhwZYJ6CZpump",
+          "symbol": "CHILLHOUSE",
+          "name": "Chill House",
+          "units": 2520.77745544791,
+          "referencePrice": 0.0019542020116602994
+        },
+        {
+          "mint": "HQ7DaoiUxzC2K1Dr7KXRHccNtXvEYgNvoUextXe8dmBh",
+          "symbol": "SLOTH",
+          "name": "Slothana",
+          "units": 4705.384149660025,
+          "referencePrice": 0.001046908863910752
+        },
+        {
+          "mint": "9AvytnUKsLxPxFHFqS6VLxaxt5p6BhYNr53SD2Chpump",
+          "symbol": "67",
+          "name": "The Official 67 Coin",
+          "units": 2646.327542965124,
+          "referencePrice": 0.0018614885324681662
+        },
+        {
+          "mint": "6ogzHhzdrQr9Pgv6hZ2MNze7UrzBMAFyBBWUYp1Fhitx",
+          "symbol": "RETARDIO",
+          "name": "RETARDIO",
+          "units": 2720.414950245437,
+          "referencePrice": 0.0018107930093310951
+        },
+        {
+          "mint": "BcHEaaTCvycPwwsJ9yQTXdHP9X2gCLkznDbZ8VySpump",
+          "symbol": "Jotchua",
+          "name": "Jotchua",
+          "units": 2861.1841734717837,
+          "referencePrice": 0.001721702650272547
+        },
+        {
+          "mint": "H8xQ6poBjB9DTPMDTKWzWPrnxu4bDEhybxiouF8Ppump",
+          "symbol": "Tokabu",
+          "name": "The Spirit of Gambling",
+          "units": 2929.3680651297664,
+          "referencePrice": 0.0016816283460665152
+        },
+        {
+          "mint": "CKfatsPMUf8SkiURsDXs7eK6GWb4Jsd6UDbs7twMCWxo",
+          "symbol": "BERN",
+          "name": "BonkEarn",
+          "units": 2818.5374961849625,
+          "referencePrice": 0.0017477533582760498
+        },
+        {
+          "mint": "CGEDT9QZDvvH5GmVkWJH2BXiMJqMJySC9ihWyr7Spump",
+          "symbol": "BURNIE",
+          "name": "Burnie Senders",
+          "units": 2966.8286165166937,
+          "referencePrice": 0.001660395328183096
+        },
+        {
+          "mint": "5PwsE1yXAvANamqbYwM6zoWrYkNw8RZ74TZSsxnGu4vq",
+          "symbol": "black",
+          "name": "Blackjack",
+          "units": 3272.130465249696,
+          "referencePrice": 0.001505474316106869
+        },
+        {
+          "mint": "9JK2U7aEkp3tWaFNuaJowWRgNys5DVaKGxWk73VT5ray",
+          "symbol": "NUMMUS",
+          "name": "Nummus Aeternitas",
+          "units": 321.4297807565349,
+          "referencePrice": 0.015325612837708676
+        },
+        {
+          "mint": "6yjNqPzTSanBWSa6dxVEgTjePXBrZ2FoHLDQwYwEsyM6",
+          "symbol": "Chud",
+          "name": "Chudjak",
+          "units": 3188.0944520876624,
+          "referencePrice": 0.0015451576006973286
+        },
+        {
+          "mint": "5SVG3T9CNQsm2kEwzbRq6hASqh1oGfjqTtLXYUibpump",
+          "symbol": "SIGMA",
+          "name": "SIGMA",
+          "units": 3108.6715651250042,
+          "referencePrice": 0.001584634552471982
+        },
+        {
+          "mint": "Cz7LGKdZPpAxonXx23ZYPW3RtDQvjcf17ZDCZEzFpump",
+          "symbol": "401jk",
+          "name": "401jk",
+          "units": 3585.4113960072295,
+          "referencePrice": 0.0013739311421473218
+        },
+        {
+          "mint": "8Ki8DpuWNxu9VsS3kQbarsCWMcFGWkzzA8pUPto9zBd5",
+          "symbol": "LOCKIN",
+          "name": "LOCK IN",
+          "units": 3626.4585393359257,
+          "referencePrice": 0.0013583798962406729
+        },
+        {
+          "mint": "B5WTLaRwaUQpKk7ir1wniNB6m5o8GgMrimhKMYan2R6B",
+          "symbol": "Pepe",
+          "name": "Pepe",
+          "units": 3928.0854422075363,
+          "referencePrice": 0.00125407363125376
+        },
+        {
+          "mint": "6D7NaB2xsLd7cauWu1wKk6KBsJohJmP2qZH9GEfVi5Ui",
+          "symbol": "SC",
+          "name": "Shark Cat",
+          "units": 4090.594222736234,
+          "referencePrice": 0.0012042525134866886
+        },
+        {
+          "mint": "x95HN3DWvbfCBtTjGm587z8suK3ec6cwQwgZNLbWKyp",
+          "symbol": "$HACHI",
+          "name": "Hachiko",
+          "units": 4146752371.5250554,
+          "referencePrice": 1.187943704623133e-9
+        },
+        {
+          "mint": "6MQpbiTC2YcogidTmKqMLK82qvE9z5QEm7EP3AEDpump",
+          "symbol": "MASK",
+          "name": "catwifmask",
+          "units": 4422.719034214616,
+          "referencePrice": 0.0011138189734132664
+        },
+        {
+          "mint": "2JcXacFwt9mVAwBQ5nZkYwCyXQkRcdsYrDXn6hj22SbP",
+          "symbol": "mini",
+          "name": "mini",
+          "units": 4188.027531386136,
+          "referencePrice": 0.001176235909975934
+        },
+        {
+          "mint": "3psH1Mj1f7yUfaD5gh6Zj7epE8hhrMkMETgv5TshQA4o",
+          "symbol": "boden",
+          "name": "jeo boden",
+          "units": 3391.039429031935,
+          "referencePrice": 0.001452683897512371
+        },
+        {
+          "mint": "FbmmdcCYHL7WETG89xtWmNFMzQAaQ8Zs9NXVbimibonk",
+          "symbol": "DONT",
+          "name": "DisclaimerCoin",
+          "units": 1980227.9912276256,
+          "referencePrice": 0.0000024876470771076906
+        },
+        {
+          "mint": "8ncucXv6U6epZKHPbgaEBcEK399TpHGKCquSt4RnmX4f",
+          "symbol": "TRENCHER",
+          "name": "trencher",
+          "units": 4998.249780492128,
+          "referencePrice": 0.0009855666664780431
+        },
+        {
+          "mint": "2fUFhZyd47Mapv9wcfXh5gnQwFXtqcYu9xAN4THBpump",
+          "symbol": "RNT",
+          "name": "REAL NIGGER TATE",
+          "units": 5177.14521588724,
+          "referencePrice": 0.0009515105659519382
+        },
+        {
+          "mint": "GQz5ThKHNcuAvMKA8rCPSdoFUoApk9Fi8qB9m3Gqpump",
+          "symbol": "SAN",
+          "name": "San Chan",
+          "units": 5457.54375301281,
+          "referencePrice": 0.0009026237071695124
+        },
+        {
+          "mint": "DitHyRMQiSDhn5cnKMJV2CDDt6sVct96YrECiM49pump",
+          "symbol": "House",
+          "name": "Housecoin",
+          "units": 5676.814421951124,
+          "referencePrice": 0.0008677592762828295
+        },
+        {
+          "mint": "7XJiwLDrjzxDYdZipnJXzpr1iDTmK55XixSFAa7JgNEL",
+          "symbol": "MLG",
+          "name": "360noscope420blazeit",
+          "units": 5882.73692266435,
+          "referencePrice": 0.0008373837618686429
+        },
+        {
+          "mint": "C4j7kPx9PqDnfvxe2uycJQRTAeyGwmU4DyGf21Xgpump",
+          "symbol": "MD",
+          "name": "Market Dominance",
+          "units": 3193.2365880121215,
+          "referencePrice": 0.0015426694009700284
+        },
+        {
+          "mint": "71Jvq4Epe2FCJ7JFSF7jLXdNk1Wy4Bhqd9iL6bEFELvg",
+          "symbol": "GOR",
+          "name": "Gorbagana",
+          "units": 5982.211959306566,
+          "referencePrice": 0.0008234593504699642
+        },
+        {
+          "mint": "4UeLCRqARmfb6e6KQijtiktqqXUxbfk6jZng7DhuBAGS",
+          "symbol": "ASTEROID",
+          "name": "Asteroid The Space Shiba Inu",
+          "units": 6158.970797068964,
+          "referencePrice": 0.0007998265516583643
+        },
+        {
+          "mint": "8Jx8AAHj86wbQgUTjGuj6GTTL5Ps3cqxKRTvpaJApump",
+          "symbol": "PENGUIN",
+          "name": "Nietzschean Penguin",
+          "units": 6384.352739313596,
+          "referencePrice": 0.000771590884076662
+        },
+        {
+          "mint": "a3W4qutoEJA4232T2gwZUfgYJTetr96pU4SJMwppump",
+          "symbol": "WhiteWhale",
+          "name": "The White Whale",
+          "units": 6067.8332522732335,
+          "referencePrice": 0.0008118397737015491
+        },
+        {
+          "mint": "8doS8nzmgVZEaACxALkbK5fZtw4UuoRp4Yt8NEaXfDMb",
+          "symbol": "$WAFFLES",
+          "name": "WAFFLES ",
+          "units": 6452.213695841955,
+          "referencePrice": 0.0007634757009921731
+        },
+        {
+          "mint": "GaRph5BcLZZ4sRh6EXKS6V7dicVanhcwa5iWEE6AbEYR",
+          "symbol": "tradebot",
+          "name": "TradeBot",
+          "units": 6563.203885371842,
+          "referencePrice": 0.0007505645810217192
+        },
+        {
+          "mint": "GHichsGq8aPnqJyz6Jp1ASTK4PNLpB5KrD6XrfDjpump",
+          "symbol": "$1",
+          "name": "just buy $1 worth of this coin",
+          "units": 6661.250536278951,
+          "referencePrice": 0.0007395170542761204
+        },
+        {
+          "mint": "4FdojUmXeaFMBG6yUaoufAC5Bz7u9AwnSAMizkx5pump",
+          "symbol": "core",
+          "name": "core",
+          "units": 6713.023276982542,
+          "referencePrice": 0.0007338136888746927
+        },
+        {
+          "mint": "7voKerVHPvbXde3bEpyNcdodVEufq17tW6eZLUUkpump",
+          "symbol": "Y2K",
+          "name": "Dotcom",
+          "units": 6853.549413573619,
+          "referencePrice": 0.000718767470272843
+        },
+        {
+          "mint": "Ai4CL1SAxVRigxQFwBH8S2JkuL7EqrdiGwTC7JpCpump",
+          "symbol": "AWR",
+          "name": "All Will Retire",
+          "units": 6695.6202997178825,
+          "referencePrice": 0.0007357209868354984
+        },
+        {
+          "mint": "EhzVcKKmGjLk6pD5gLT6ZrTg62bMgPgTSCXXmANnSyQA",
+          "symbol": "SANTA",
+          "name": "SANTA",
+          "units": 946.6605908710532,
+          "referencePrice": 0.005203669004380508
+        },
+        {
+          "mint": "9yZ5Ru8pbmJZ6Q2DKLCGXkaLNwkm83cnJ4QCw4PFpump",
+          "symbol": "wobbles",
+          "name": "Wobbles",
+          "units": 7069.829048554928,
+          "referencePrice": 0.0006967789943083748
+        },
+        {
+          "mint": "CboMcTUYUcy9E6B3yGdFn6aEsGUnYV6yWeoeukw6pump",
+          "symbol": "Butthole",
+          "name": "Butthole Coin",
+          "units": 7125.54093614374,
+          "referencePrice": 0.0006913311450358729
+        },
+        {
+          "mint": "C29ebrgYjYoJPMGPnPSGY1q3mMGk4iDSqnQeQQA7moon",
+          "symbol": "NOBODY",
+          "name": "Nobody Sausage",
+          "units": 6914.72652687456,
+          "referencePrice": 0.0007124082717137949
+        },
+        {
+          "mint": "HMaJxXp3Ja81jSwigF6zGaMt79hNZuczrw6i7LjTbonk",
+          "symbol": "🎒",
+          "name": "🎒",
+          "units": 7409.628286013807,
+          "referencePrice": 0.0006648253035422319
+        },
+        {
+          "mint": "F2k82EcxLtzekq1bfoGVdgp6EXZ5dLT1jE7g3LvQpump",
+          "symbol": "PENGO",
+          "name": "PETRO PENGUINS",
+          "units": 7454.400723912337,
+          "referencePrice": 0.0006608322461901187
+        },
+        {
+          "mint": "DpBzjtgGLF7QA9Ug3eUVGbnqa6j3jvYBn1XuQuktvfhm",
+          "symbol": "DOGE-1",
+          "name": "DOGE-1 Satellite",
+          "units": 55317.48377899252,
+          "referencePrice": 0.0000890515626861355
+        },
+        {
+          "mint": "ACtfUWtgvaXrQGNMiohTusi5jcx5RJf5zwu9aAxkpump",
+          "symbol": "unc",
+          "name": "unc",
+          "units": 8051.839088960785,
+          "referencePrice": 0.0006117991579262952
+        },
+        {
+          "mint": "C2omVhcvt3DDY77S2KZzawFJQeETZofgZ4eNWWkXpump",
+          "symbol": "BULLISH",
+          "name": "Bullish Degen",
+          "units": 8077.305417260295,
+          "referencePrice": 0.0006098702624092554
+        },
+        {
+          "mint": "5ToDNkiBAK6k697RRyngTburU7yZNFZFx7jzsD1Uc7pK",
+          "symbol": "NPCS",
+          "name": "NPC Solana",
+          "units": 8184.0047581270055,
+          "referencePrice": 0.0006019190506325692
+        },
+        {
+          "mint": "BQQzEvYT4knThhkSPBvSKBLg1LEczisWLhx5ydJipump",
+          "symbol": "Buckazoids",
+          "name": "Buckazoids",
+          "units": 8335.524954979099,
+          "referencePrice": 0.0005909775810150627
+        },
+        {
+          "mint": "7b36cKRYFZsMp3vLByVwfVQxW2ndcYth5rhPnyypump",
+          "symbol": "PINO",
+          "name": "PINO",
+          "units": 8324.940327380087,
+          "referencePrice": 0.0005917289710993659
+        },
+        {
+          "mint": "8G5ayEsJF4Q7FEWEGeF4jtnUWZBEKCqhySTFQf9Ppump",
+          "symbol": "HeavyPulp",
+          "name": "HeavyPulp",
+          "units": 8813.641350743772,
+          "referencePrice": 0.0005589186328722723
+        },
+        {
+          "mint": "F6qoefQq4iCBLoNZ34RjEqHjHkD8vtmoRSdw9Nd55J1k",
+          "symbol": "SHIB",
+          "name": "shibwifhat",
+          "units": 8864.719059503555,
+          "referencePrice": 0.0005556981943046608
+        },
+        {
+          "mint": "3qq54YqAKG3TcrwNHXFSpMCWoL8gmMuPceJ4FG9npump",
+          "symbol": "CLANKER",
+          "name": "CLANKER Robot AI Slur",
+          "units": 9435.316103977917,
+          "referencePrice": 0.0005220925637358769
+        },
+        {
+          "mint": "3B5wuUrMEi5yATD7on46hKfej3pfmd7t1RKgrsN3pump",
+          "symbol": "BILLY",
+          "name": "BILLY",
+          "units": 9277.28740055064,
+          "referencePrice": 0.0005309858541292851
+        },
+        {
+          "mint": "FViMp5phQH2bX81S7Yyn1yXjj3BRddFBNcMCbTH8FCze",
+          "symbol": "$TOAD",
+          "name": "Toad",
+          "units": 4064860962.05563,
+          "referencePrice": 1.2118762290686241e-9
+        },
+        {
+          "mint": "AZsHEMXd36Bj1EMNXhowJajpUXzrKcK57wW4ZGXVa7yR",
+          "symbol": "GUAC",
+          "name": "Guacamole",
+          "units": 956569182.0117825,
+          "referencePrice": 5.149766966173869e-9
+        },
+        {
+          "mint": "BFgdzMkTPdKKJeTipv2njtDEwhKxkgFueJQfJGt1jups",
+          "symbol": "URANUS",
+          "name": "Uranus",
+          "units": 983.0060065257609,
+          "referencePrice": 0.005011269861711819
+        },
+        {
+          "mint": "GiG7Hr61RVm4CSUxJmgiCoySFQtdiwxtqf64MsRppump",
+          "symbol": "SCF",
+          "name": "Smoking Chicken Fish",
+          "units": 10209.19885166521,
+          "referencePrice": 0.0004825166446415866
+        },
+        {
+          "mint": "EdhTCqUxXRWQcUd5Fonyz9rapHAB6mABAuVkmPrtpump",
+          "symbol": "UNITY",
+          "name": "UNITY",
+          "units": 10326.483196499936,
+          "referencePrice": 0.00047703640054862966
+        },
+        {
+          "mint": "ATBR4i19gcQ31Rfr7ymA2XvkCQEAkNFGBtVKTmdqpump",
+          "symbol": "Machi",
+          "name": "Machi Big Brother",
+          "units": 9030.843360842919,
+          "referencePrice": 0.0005454760067861973
+        },
+        {
+          "mint": "AUdUEc98MGfEHJiJfCgMaW8gKdcfNDio8BFzGKBwjztC",
+          "symbol": "Digi",
+          "name": "Digicoin",
+          "units": 210563972.21079165,
+          "referencePrice": 2.339483019180889e-8
+        },
+        {
+          "mint": "Bb4jR951QtVjeFAYFLBYXDSMKjbTDroCLPbFLdd7pump",
+          "symbol": "memecoin",
+          "name": "just a memecoin",
+          "units": 10593.550616130207,
+          "referencePrice": 0.0004650101323803114
+        },
+        {
+          "mint": "GMvCfcZg8YvkkQmwDaAzCtHDrrEtgE74nQpQ7xNabonk",
+          "symbol": "1",
+          "name": "1 coin can change your life",
+          "units": 10795.580802083668,
+          "referencePrice": 0.00045630786010452003
+        },
+        {
+          "mint": "3WPep4ufaToK1aS5s8BL9inzeUrt4DYaQCiic6ZkkC1U",
+          "symbol": "GIKO",
+          "name": "Giko Cat",
+          "units": 114.18828038471688,
+          "referencePrice": 0.04314022733145173
+        },
+        {
+          "mint": "3S8qX1MsMqRbiwKg2cQyx7nis1oHMgaCuc9c4VfvVdPN",
+          "symbol": "MOTHER",
+          "name": "MOTHER IGGY",
+          "units": 11151.634209548656,
+          "referencePrice": 0.00044173869782836183
+        },
+        {
+          "mint": "CBdCxKo9QavR9hfShgpEBG3zekorAeD7W1jfq2o3pump",
+          "symbol": "LUCE",
+          "name": "Official Mascot of the Holy Year",
+          "units": 11746.51214049646,
+          "referencePrice": 0.0004193677506535176
+        },
+        {
+          "mint": "65nTNuJGHme4PQvKQyJykKp1bJAkK4A8Q66sd2yBWugf",
+          "symbol": "RBT",
+          "name": "RIBBIT",
+          "units": 4812092.923246376,
+          "referencePrice": 0.000001023693526487627
+        },
+        {
+          "mint": "Hon2rHAiqkcDtUzL5gA2vjXPr7T1MPCK2UT2AHKCpump",
+          "symbol": "MAGA",
+          "name": "Make Aliens Great Again ",
+          "units": 11572.1994862364,
+          "referencePrice": 0.0004256847093107227
+        },
+        {
+          "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+          "symbol": "Punch",
+          "name": "パンチ",
+          "units": 11867.853788353737,
+          "referencePrice": 0.0004150799683105607
+        },
+        {
+          "mint": "C9dJfTGUzhuqPWxh9mcDr66JZN4uzXh2gh9EWnEdpump",
+          "symbol": "WAR",
+          "name": "WAR",
+          "units": 12147.777991049992,
+          "referencePrice": 0.0004055151796496117
+        },
+        {
+          "mint": "8fZL148nnC168RAVCZh4PkjvMZmxMEfMLDhoziWVPnqf",
+          "symbol": "NiggaButt",
+          "name": "Nigga Butt Token",
+          "units": 12128.070905788587,
+          "referencePrice": 0.000406174107378698
+        },
+        {
+          "mint": "8ryRQD6jWfxnSdvvVbQ8Tzwo1NgGP7w1X1nQPpb4pump",
+          "symbol": "meowl",
+          "name": "meowl the owl cat",
+          "units": 12331.999534231461,
+          "referencePrice": 0.0003994573921860949
+        },
+        {
+          "mint": "Fch1oixTPri8zxBnmdCEADoJW2toyFHxqDZacQkwdvSP",
+          "symbol": "HARAMBE",
+          "name": "HARAMBE",
+          "units": 12547.575779269639,
+          "referencePrice": 0.00039259443107112857
+        },
+        {
+          "mint": "EkDGB5fbPXiRmDDjxKcC7dFjzvFZj2KT9t7oeyyPx4SX",
+          "symbol": "PIXEL",
+          "name": "Pixel Coin",
+          "units": 12601.901947824621,
+          "referencePrice": 0.0003909019761286586
+        },
+        {
+          "mint": "2MwjFE1zbXyNKw6VjzGWa3BhPtFcs8htuX2xwRAtbonk",
+          "symbol": "CHONKY",
+          "name": "CHONKY",
+          "units": 12683.572964627441,
+          "referencePrice": 0.00038838491236833694
+        },
+        {
+          "mint": "madHpjRn6bd8t78Rsy7NuSuNwWa2HU8ByPobZprHbHv",
+          "symbol": "MAD",
+          "name": "MAD",
+          "units": 12711768.679104403,
+          "referencePrice": 3.875234437267389e-7
+        },
+        {
+          "mint": "9voQQTTdfbqfXwc9rZAdJEeXXjUWjHnB4wkShMT8pump",
+          "symbol": "LAYOFF",
+          "name": "Official Layoff Coin",
+          "units": 12310.190789947204,
+          "referencePrice": 0.0004001650712356964
+        },
+        {
+          "mint": "AXQyzYRdk6ebp3VdwSNNNFR5Ssm5rMVTP84EEg98pump",
+          "symbol": "DCA",
+          "name": "DOLLAR COST AVERAGE",
+          "units": 12915.641075920306,
+          "referencePrice": 0.00038140641609872436
+        },
+        {
+          "mint": "8MgghUHzWyCXSQb4ReqrYQZ9rL8cQNaZ84GsqWhTB4Uu",
+          "symbol": "$UNFK",
+          "name": "UNFK",
+          "units": 1178751233.0347798,
+          "referencePrice": 4.179090749879104e-9
+        },
+        {
+          "mint": "9RjwNo6hBPkxayWHCqQD1VjaH8igSizEseNZNbddpump",
+          "symbol": "Stupid",
+          "name": "StupidCoin",
+          "units": 13424.969818701471,
+          "referencePrice": 0.0003669362718061376
+        },
+        {
+          "mint": "DSZeB6pCzZsM43gTz7jakiYeCafinsNMKcpeB1FApump",
+          "symbol": "Wasabi",
+          "name": "Wasabi Cheese",
+          "units": 12379.369786940466,
+          "referencePrice": 0.00039792884930063256
+        },
+        {
+          "mint": "4TyZGqRLG3VcHTGMcLBoPUmqYitMVojXinAmkL8xpump",
+          "symbol": "testicle",
+          "name": "testicle",
+          "units": 14308.157021050141,
+          "referencePrice": 0.0003442867147136387
+        },
+        {
+          "mint": "6iA73gWCKkLWKbVr8rgibV57MMRxzsaqS9cWpgKBpump",
+          "symbol": "我的刀盾",
+          "name": "what the dog doing?",
+          "units": 15132.208776968417,
+          "referencePrice": 0.0003255379599230676
+        },
+        {
+          "mint": "9zqre5sRRdFvKqyTyvEd1jcKDRF4g47s7mZSGUnQpump",
+          "symbol": "boob",
+          "name": "boob",
+          "units": 15669.55163257984,
+          "referencePrice": 0.0003143745583722998
+        },
+        {
+          "mint": "6d5zHW5B8RkGKd51Lpb9RqFQSqDudr9GJgZ1SgQZpump",
+          "symbol": "AVB",
+          "name": "Autonomous Virtual Beings",
+          "units": 15882.062728920168,
+          "referencePrice": 0.00031016804671184965
+        },
+        {
+          "mint": "PZUbFxtuydyLP2JEwCmvWc1p1NHxWsqBYuEoVbcnQA3",
+          "symbol": "CHAD",
+          "name": "chad",
+          "units": 16413.034212647075,
+          "referencePrice": 0.0003001339246943396
+        },
+        {
+          "mint": "F5tfztTnE4sYsMhZT5KrFpWvHmYSfJZoRjCuxKPbpump",
+          "symbol": "Aliens",
+          "name": "Aliens are real",
+          "units": 16821.357895368303,
+          "referencePrice": 0.0002928484373868903
+        },
+        {
+          "mint": "ENTxR2RP8NtvhXzMNFCxE1HazzdV9x7SuZqGyAb4jdED",
+          "symbol": "ENT",
+          "name": "ENTROPY",
+          "units": 698232.0105058366,
+          "referencePrice": 0.000007055116781047464
+        },
+        {
+          "mint": "F7pB3ZdfBnyFw2LRHydWEn9BmhEa5XihXLjhySFRpump",
+          "symbol": "NOTHING",
+          "name": "You’ll own nothing & be happy",
+          "units": 17347.185382549254,
+          "referencePrice": 0.0002839716222402139
+        },
+        {
+          "mint": "FQ1tyso61AH1tzodyJfSwmzsD3GToybbRNoZxUBz21p8",
+          "symbol": "vvaifu",
+          "name": "Dasha",
+          "units": 17526.86003984867,
+          "referencePrice": 0.00028106051872294
+        },
+        {
+          "mint": "34q2KmCvapecJgR6ZrtbCTrzZVtkt3a5mHEA3TuEsWYb",
+          "symbol": "LOL",
+          "name": "LOL",
+          "units": 17493.759090732525,
+          "referencePrice": 0.0002815923295178957
+        },
+        {
+          "mint": "HyLXondhNhGkvWPXr8z4EPSgZNRRs4j8BHdyqMdVpump",
+          "symbol": "MOLT",
+          "name": "Monkey Cult",
+          "units": 18276.978286651105,
+          "referencePrice": 0.0002695253174307321
+        },
+        {
+          "mint": "H7bTHGb5Cvo5fGe5jBDNDPUv8KykQnzyZA3qZ8sH7yxw",
+          "symbol": "GUMMY",
+          "name": "GUMMY",
+          "units": 16541.717495557623,
+          "referencePrice": 0.0002977990874107947
+        },
+        {
+          "mint": "DUhWgHD3KgHHmsYdQdJHDv359bySNzigYcqJ45Gcpump",
+          "symbol": "Grrr",
+          "name": "StaringAtYou",
+          "units": 20999.576865711355,
+          "referencePrice": 0.0002345813158944032
+        },
+        {
+          "mint": "GRUmPYbiTpq9ZPy5LAqBMMze7kErf5dEX2i9qYfwoSmR",
+          "symbol": "GRUMPY",
+          "name": "Grumpy Cat",
+          "units": 193244.00545618663,
+          "referencePrice": 0.000025491649082491782
+        },
+        {
+          "mint": "6ehEcTMCc85aNF4x9CWx8HuvWGhxQtvKdhKVf2HDpump",
+          "symbol": "TOESCOIN",
+          "name": "TOES",
+          "units": 21836.723128214708,
+          "referencePrice": 0.00022558825999031555
+        },
+        {
+          "mint": "5XyKkFaJpAmsH4Tf2EFj3S61W3hC5cJhxNZQQ5h1pump",
+          "symbol": "Luigi",
+          "name": "Luigi Mangione",
+          "units": 22402.65346711893,
+          "referencePrice": 0.0002198895046791863
+        },
+        {
+          "mint": "8i51XNNpGaKaj4G4nDdmQh95v4FKAxw8mhtaRoKd9tE8",
+          "symbol": "TETSUO",
+          "name": "Tetsuo Coin",
+          "units": 23332.884536220176,
+          "referencePrice": 0.00021112299110456422
+        },
+        {
+          "mint": "CPcf58MNikQw2G23kTVWQevRDeFDpdxMH7KkR7Lhpump",
+          "symbol": "DOBBY",
+          "name": "DOBBY",
+          "units": 24131.458192283062,
+          "referencePrice": 0.00020413637398669694
+        },
+        {
+          "mint": "6qdzMx4c9rL2X3Ns3SwZ8uEo4zReDPjdXpAEmpo7pump",
+          "symbol": "BABYTROLL",
+          "name": "Baby Troll",
+          "units": 23942.012518296706,
+          "referencePrice": 0.00020575164141358875
+        },
+        {
+          "mint": "53Xy4g1RJnGR6saaJRDNoo1rYTGZ3W5U321EDdSa5BGD",
+          "symbol": "LOL",
+          "name": "Lol Guy",
+          "units": 25124.56854828891,
+          "referencePrice": 0.00019606738181061125
+        },
+        {
+          "mint": "79yTpy8uwmAkrdgZdq6ZSBTvxKsgPrNqTLvYQBh1pump",
+          "symbol": "BULLY",
+          "name": "Dolos The Bully",
+          "units": 24467.441876308872,
+          "referencePrice": 0.00020133320022940556
+        },
+        {
+          "mint": "9X2RHtKrBzw3SLYe9E88cBd1kz5RfU1f4JTSn4aRH43d",
+          "symbol": "SKID",
+          "name": "Success Kid",
+          "units": 2509.9188437891376,
+          "referencePrice": 0.0019626564367107033
+        },
+        {
+          "mint": "7XdCaKpqLmKE2K7yr9xaeWB1H2CVZ1oGwxB6hmd9pump",
+          "symbol": "WIZARD",
+          "name": "Smoking Wizard",
+          "units": 28274.71439671424,
+          "referencePrice": 0.00017422309931295688
+        },
+        {
+          "mint": "9gwTegFJJErDpWJKjPfLr2g2zrE3nL1v5zpwbtsk3c6P",
+          "symbol": "USEDCAR",
+          "name": "A Gently Used 2001 Honda Civic",
+          "units": 9483.035160094354,
+          "referencePrice": 0.0005194653706562048
+        },
+        {
+          "mint": "EfgEGG9PxLhyk1wqtqgGnwgfVC7JYic3vC9BCWLvpump",
+          "symbol": "GYAT",
+          "name": "Gyat Coin",
+          "units": 28580.532285624784,
+          "referencePrice": 0.00017235887439583946
+        },
+        {
+          "mint": "AK9yVoXKK1Cjww7HDyjYNyW5FujD3FJ2xbjMUStspump",
+          "symbol": "$SITCOM",
+          "name": "degenerative SITCOM",
+          "units": 30873.4947653608,
+          "referencePrice": 0.00015955784765614526
+        },
+        {
+          "mint": "B6f27ETGcjgGNB1fqULJbXVmw9FnL8HgBp7R83hmpump",
+          "symbol": "drooling",
+          "name": "Drooling cat",
+          "units": 31683.17719954314,
+          "referencePrice": 0.00015548025197596879
+        },
+        {
+          "mint": "CzywqyWnzACqc7nphTAPHC8cb2h7ou6U9TehBrVnzJKx",
+          "symbol": "ORC",
+          "name": "ORC",
+          "units": 26311.548234507656,
+          "referencePrice": 0.00018722229229839216
+        },
+        {
+          "mint": "DhaLZtprNqwpUYqhrTrtnCGSuxsdnk489UqSrZj3pump",
+          "symbol": "PMV",
+          "name": "PumpMindVirus",
+          "units": 32758.677967807496,
+          "referencePrice": 0.0001503756769191115
+        },
+        {
+          "mint": "CQbXk942c6GPcRwtZ2WMFP5JcQ9NqbXtb8jUewBi7GoT",
+          "symbol": "BAKED",
+          "name": "BAKED",
+          "units": 36772.37449995677,
+          "referencePrice": 0.0001339622050893131
+        },
+        {
+          "mint": "7Tx8qTXSakpfaSFjdztPGQ9n2uyT1eUkYz7gYxxopump",
+          "symbol": "ASSDAQ",
+          "name": "ASSDAQ",
+          "units": 37991.480745144734,
+          "referencePrice": 0.00012966350028391002
+        },
+        {
+          "mint": "M3M3pSFptfpZYnWNUgAbyWzKKgPo5d1eWmX6tbiSF2K",
+          "symbol": "M3M3",
+          "name": "M3M3",
+          "units": 38767.762622923525,
+          "referencePrice": 0.00012706713106707402
+        },
+        {
+          "mint": "DxtssVdyYe4wWE5f5zEgx2NqtDFbVL3ABGY62WCycHWg",
+          "symbol": "BRETT",
+          "name": "Brett",
+          "units": 40067.645357152745,
+          "referencePrice": 0.000122944793248372
+        },
+        {
+          "mint": "4q3Z58YxrZEAVMLtMwnm7eHtodSD3LSpSNt3pDnqpump",
+          "symbol": "KOLIN",
+          "name": "Kolin",
+          "units": 43206.20228151725,
+          "referencePrice": 0.00011401391731417058
+        },
+        {
+          "mint": "remiG7sGaHWgrY7o6SXJW5CYi5A7kmKutyJz6x6hUsp",
+          "symbol": "REMILIO",
+          "name": "remilio",
+          "units": 44055.03221067172,
+          "referencePrice": 0.00011181715520777567
+        },
+        {
+          "mint": "GmbC2HgWpHpq9SHnmEXZNT5e1zgcU9oASDqbAkGTpump",
+          "symbol": "CATANA",
+          "name": "Catana",
+          "units": 44806.63339290288,
+          "referencePrice": 0.00010994149752756263
+        },
+        {
+          "mint": "X69GKB2fLN8tSUxNTMneGAQw79qDw9KcPQp3RoAk9cf",
+          "symbol": "$GREMLY",
+          "name": "Gremly",
+          "units": 18488562880.916473,
+          "referencePrice": 2.664408481131255e-10
+        },
+        {
+          "mint": "F5hqdbykXuksp8P78CAZenSvpPShAYKrP2U2MiZMdgFN",
+          "symbol": "bop",
+          "name": "bop cat",
+          "units": 46837.61155753777,
+          "referencePrice": 0.00010517420104423446
+        },
+        {
+          "mint": "CS7LmjtuugEUWtFgfyto79nrksKigv7Fdcp9qPuigdLs",
+          "symbol": "Manyu",
+          "name": "littlemanyu",
+          "units": 47335.199098793026,
+          "referencePrice": 0.00010406861000210401
+        },
+        {
+          "mint": "Cdq1WR1d4i2hMrqKUWgZeUbRpkhamGHSvm1f6ATpuray",
+          "symbol": "ALT",
+          "name": "Altcoin",
+          "units": 42568.69024152912,
+          "referencePrice": 0.0001157213986719852
+        }
+      ]
+    },
+    {
+      "id": "meme20",
+      "name": "The Culture 20",
+      "ticker": "CULT20",
+      "description": "Twenty heavyweights. All internet culture.",
+      "target": 20,
+      "inceptionAt": "2026-09-25T22:10:16.204Z",
+      "rebalanceAt": "2026-09-25T22:10:16.204Z",
+      "inceptionLevel": 1000,
+      "holdings": [
+        {
+          "mint": "2Wu1g2ft7qZHfTpfzP3wLdfPeV1is4EwQ3CXBfRYAciD",
+          "symbol": "GOHOME",
+          "name": "GOHOME",
+          "units": 0.6281059967599976,
+          "referencePrice": 79.60439839440866
+        },
+        {
+          "mint": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+          "symbol": "PENGU",
+          "name": "Pudgy Penguins",
+          "units": 4938.473401721665,
+          "referencePrice": 0.01012458627043913
+        },
+        {
+          "mint": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+          "symbol": "TRUMP",
+          "name": "OFFICIAL TRUMP",
+          "units": 23.898130312931546,
+          "referencePrice": 2.092213882227617
+        },
+        {
+          "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+          "symbol": "Bonk",
+          "name": "Bonk",
+          "units": 13642639.839699324,
+          "referencePrice": 0.000003664979841694771
+        },
+        {
+          "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+          "symbol": "USELESS",
+          "name": "USELESS COIN",
+          "units": 175.129348311833,
+          "referencePrice": 0.28550326077255
+        },
+        {
+          "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+          "symbol": "$WIF",
+          "name": "dogwifhat",
+          "units": 203.3421766960865,
+          "referencePrice": 0.245890945068074
+        },
+        {
+          "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+          "symbol": "Fartcoin",
+          "name": "Fartcoin",
+          "units": 259.24436003829896,
+          "referencePrice": 0.19286822669011333
+        },
+        {
+          "mint": "9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump",
+          "symbol": "ANSEM",
+          "name": "The Black Bull",
+          "units": 272.57175684674104,
+          "referencePrice": 0.18343793421015922
+        },
+        {
+          "mint": "FUAfBo2jgks6gB4Z4LfZkqSZgzNucisEHqnNebaRxM1P",
+          "symbol": "MELANIA",
+          "name": "Melania Meme",
+          "units": 471.57965775726325,
+          "referencePrice": 0.10602662599525563
+        },
+        {
+          "mint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+          "symbol": "BOME",
+          "name": "BOOK OF MEME",
+          "units": 47276.69733054973,
+          "referencePrice": 0.0010576034880442145
+        },
+        {
+          "mint": "9PR7nCP9DpcUotnDPVLUBUZKu5WAYkwrCUx9wDnSpump",
+          "symbol": "Ban",
+          "name": "Comedian",
+          "units": 735.0344883310034,
+          "referencePrice": 0.06802401900015856
+        },
+        {
+          "mint": "FeR8VBqNRSUD5NtXAj2n3j1dAHkZHfyDktKuLXD4pump",
+          "symbol": "jellyjelly",
+          "name": "jelly-my-jelly",
+          "units": 839.4356500164364,
+          "referencePrice": 0.059563827196308594
+        },
+        {
+          "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+          "symbol": "POPCAT",
+          "name": "Popcat",
+          "units": 850.1612516987954,
+          "referencePrice": 0.05881237224125402
+        },
+        {
+          "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+          "symbol": "Pnut",
+          "name": "Peanut the Squirrel",
+          "units": 892.4145266628244,
+          "referencePrice": 0.05602777465644191
+        },
+        {
+          "mint": "5UUH9RTDiSpq6HKS6bp4NdU9PNJpXRXuiw6ShBTBhgH2",
+          "symbol": "TROLL",
+          "name": "TROLL",
+          "units": 965.1112198027553,
+          "referencePrice": 0.05180750049742325
+        },
+        {
+          "mint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+          "symbol": "MOODENG",
+          "name": "Moo Deng",
+          "units": 1004.3121377344083,
+          "referencePrice": 0.049785318847976094
+        },
+        {
+          "mint": "Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump",
+          "symbol": "neet",
+          "name": "NotInEmploymentEducationTraining",
+          "units": 1084.0545826766327,
+          "referencePrice": 0.04612313881515569
+        },
+        {
+          "mint": "MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5",
+          "symbol": "MEW",
+          "name": "cat in a dogs world",
+          "units": 98410.87332592598,
+          "referencePrice": 0.0005080739384804106
+        },
+        {
+          "mint": "J1Wpmugrooj1yMyQKrdZ2vwRXG5rhfx3vTnYE39gpump",
+          "symbol": "WOULD",
+          "name": "would",
+          "units": 1466.5931316823446,
+          "referencePrice": 0.03409261840920015
+        },
+        {
+          "mint": "8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn",
+          "symbol": "ZEREBRO",
+          "name": "zerebro",
+          "units": 1506.509411971333,
+          "referencePrice": 0.033189304761510136
+        }
+      ]
+    },
+    {
+      "id": "next100",
+      "name": "Next Up",
+      "ticker": "NEXT100",
+      "description": "The next wave. Memes below $100m market cap.",
+      "target": 100,
+      "inceptionAt": "2026-09-25T22:10:16.204Z",
+      "rebalanceAt": "2026-09-25T22:10:16.204Z",
+      "inceptionLevel": 1000,
+      "holdings": [
+        {
+          "mint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+          "symbol": "BOME",
+          "name": "BOOK OF MEME",
+          "units": 9455.339466109946,
+          "referencePrice": 0.0010576034880442145
+        },
+        {
+          "mint": "9PR7nCP9DpcUotnDPVLUBUZKu5WAYkwrCUx9wDnSpump",
+          "symbol": "Ban",
+          "name": "Comedian",
+          "units": 147.00689766620067,
+          "referencePrice": 0.06802401900015856
+        },
+        {
+          "mint": "FeR8VBqNRSUD5NtXAj2n3j1dAHkZHfyDktKuLXD4pump",
+          "symbol": "jellyjelly",
+          "name": "jelly-my-jelly",
+          "units": 167.8871300032873,
+          "referencePrice": 0.059563827196308594
+        },
+        {
+          "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+          "symbol": "POPCAT",
+          "name": "Popcat",
+          "units": 170.03225033975906,
+          "referencePrice": 0.05881237224125402
+        },
+        {
+          "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+          "symbol": "Pnut",
+          "name": "Peanut the Squirrel",
+          "units": 178.48290533256488,
+          "referencePrice": 0.05602777465644191
+        },
+        {
+          "mint": "5UUH9RTDiSpq6HKS6bp4NdU9PNJpXRXuiw6ShBTBhgH2",
+          "symbol": "TROLL",
+          "name": "TROLL",
+          "units": 193.02224396055104,
+          "referencePrice": 0.05180750049742325
+        },
+        {
+          "mint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+          "symbol": "MOODENG",
+          "name": "Moo Deng",
+          "units": 200.86242754688166,
+          "referencePrice": 0.049785318847976094
+        },
+        {
+          "mint": "Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump",
+          "symbol": "neet",
+          "name": "NotInEmploymentEducationTraining",
+          "units": 216.81091653532656,
+          "referencePrice": 0.04612313881515569
+        },
+        {
+          "mint": "MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5",
+          "symbol": "MEW",
+          "name": "cat in a dogs world",
+          "units": 19682.174665185197,
+          "referencePrice": 0.0005080739384804106
+        },
+        {
+          "mint": "J1Wpmugrooj1yMyQKrdZ2vwRXG5rhfx3vTnYE39gpump",
+          "symbol": "WOULD",
+          "name": "would",
+          "units": 293.3186263364689,
+          "referencePrice": 0.03409261840920015
+        },
+        {
+          "mint": "8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn",
+          "symbol": "ZEREBRO",
+          "name": "zerebro",
+          "units": 301.3018823942666,
+          "referencePrice": 0.033189304761510136
+        },
+        {
+          "mint": "63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+          "symbol": "GIGA",
+          "name": "GIGACHAD",
+          "units": 4135.779234034526,
+          "referencePrice": 0.002417924031753702
+        },
+        {
+          "mint": "G7vQWurMkMMm2dU3iZpXYFTHT9Biio4F4gZCrwFpKNwG",
+          "symbol": "BIRB",
+          "name": "Moonbirds",
+          "units": 147.22166758759914,
+          "referencePrice": 0.06792478419693111
+        },
+        {
+          "mint": "CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump",
+          "symbol": "GOAT",
+          "name": "Goatseus Maximus",
+          "units": 525.6495660487063,
+          "referencePrice": 0.019024081148149196
+        },
+        {
+          "mint": "Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump",
+          "symbol": "pippin",
+          "name": "Pippin",
+          "units": 527.1138542364926,
+          "referencePrice": 0.018971233481397825
+        },
+        {
+          "mint": "y1AZt42vceCmStjW4zetK3VoNarC1VxJ5iDjpiupump",
+          "symbol": "FARTBOY",
+          "name": "FARTBOY",
+          "units": 583.5327924772528,
+          "referencePrice": 0.017136997489973656
+        },
+        {
+          "mint": "HgBRWfYxEfvPhtqkaeymCQtHCrKE46qQ43pKe8HCpump",
+          "symbol": "Bert",
+          "name": "Bertram The Pomeranian",
+          "units": 574.3264487910709,
+          "referencePrice": 0.01741170029875781
+        },
+        {
+          "mint": "KENJSUYLASHUMfHyy5o4Hp2FdNqZg1AsUPhfH2kYvEP",
+          "symbol": "GRIFFAIN",
+          "name": "test griffain.com",
+          "units": 648.9361193691486,
+          "referencePrice": 0.015409837272921898
+        },
+        {
+          "mint": "Cm6fNnMk7NfzStP9CZpsQA2v3jjzbcYGAxdJySmHpump",
+          "symbol": "Buttcoin",
+          "name": "Buttcoin",
+          "units": 661.0918188706005,
+          "referencePrice": 0.015126491834498651
+        },
+        {
+          "mint": "Df6yfrKC8kZE3KNkrHERKzAetSxbrWeniQfyJY4Jpump",
+          "symbol": "CHILLGUY",
+          "name": "Just a chill guy",
+          "units": 714.644461269129,
+          "referencePrice": 0.01399297208886376
+        },
+        {
+          "mint": "5z3EqYQo9HiCEs3R84RCDMu2n7anpDMxRhdK8PSWmrRC",
+          "symbol": "PONKE",
+          "name": "PONKE",
+          "units": 397.82855468289847,
+          "referencePrice": 0.02513645609971564
+        },
+        {
+          "mint": "M1M6sdffCs3ozzhpRveweRCWdZhxth4mvVujPtYEC3h",
+          "symbol": "MIM",
+          "name": "MAGIC INTERNET MONEY (Bitcoin)",
+          "units": 15142.017933263269,
+          "referencePrice": 0.0006604139583029071
+        },
+        {
+          "mint": "7BgBvyjrZX1YKz4oh9mjb8ZScatkkwb8DzFx7LoiVkM3",
+          "symbol": "Old Slerf",
+          "name": "Unmigrated Slerf",
+          "units": 418.3976750702929,
+          "referencePrice": 0.023900706423189255
+        },
+        {
+          "mint": "3vgopg7xm3EWkXfxmWPUpcf7g939hecfqg18sLuXDzVt",
+          "symbol": "HAROLD",
+          "name": "Harold",
+          "units": 876.4040484213143,
+          "referencePrice": 0.01141026221639804
+        },
+        {
+          "mint": "GJAFwWjJ3vnTsrQVabjBVK2TYB1YtRCQXRDfDgUnpump",
+          "symbol": "ACT",
+          "name": "Act I : The AI Prophecy",
+          "units": 907.1906188430163,
+          "referencePrice": 0.011023041676459882
+        },
+        {
+          "mint": "J8PSdNP3QewKq2Z1JJJFDMaqF7KcaiJhR7gbr5KZpump",
+          "symbol": "TripleT",
+          "name": "Tung Tung Tung Sahur",
+          "units": 997.7610426451761,
+          "referencePrice": 0.010022439815337831
+        },
+        {
+          "mint": "DtR4D9FtVoTX2569gaL837ZgrB6wNjj6tkmnX9Rdk9B2",
+          "symbol": "aura",
+          "name": "aura",
+          "units": 965.7470480847934,
+          "referencePrice": 0.010354678297833111
+        },
+        {
+          "mint": "DKu9kykSfbN5LBfFXtNNDPaX35o4Fv6vJ9FKk7pZpump",
+          "symbol": "AVA",
+          "name": "Ava AI",
+          "units": 1021.9792138124511,
+          "referencePrice": 0.009784934825333104
+        },
+        {
+          "mint": "eL5fUxj2J4CiQsmW85k5FG9DvuQjjUoBHoQBi2Kpump",
+          "symbol": "UFD",
+          "name": "Unicorn Fart Dust",
+          "units": 1195.1884196550648,
+          "referencePrice": 0.00836688160255605
+        },
+        {
+          "mint": "6AJcP7wuLwmRYLBNbi825wgguaPsWzPBEHcHndpRpump",
+          "symbol": "VINE",
+          "name": "Vine Coin",
+          "units": 1214.228553279289,
+          "referencePrice": 0.00823568180223799
+        },
+        {
+          "mint": "HBoNJ5v8g71s2boRivrHnfSB5MVPLDHHyVjruPfhGkvL",
+          "symbol": "PURPE",
+          "name": "Purple Pepe",
+          "units": 561111.3393808242,
+          "referencePrice": 0.000017821774928011277
+        },
+        {
+          "mint": "7M3gDRgozcumFsiTeXwjB8cYxpg7Q9R7rH7rkw2Fpump",
+          "symbol": "CRIME",
+          "name": "Crime onchain",
+          "units": 1314.5413707436057,
+          "referencePrice": 0.0076072158872742286
+        },
+        {
+          "mint": "6NwarBvDkXhByqVp2Qkq5i9XbtA2B3Bwe8SWGu9vpump",
+          "symbol": "Cupsey",
+          "name": "Cupsey",
+          "units": 1525.2809353819787,
+          "referencePrice": 0.0065561692721843945
+        },
+        {
+          "mint": "Ge87EtsjwRQbHaqQmKRno69RFTwh9bfSsm99XNxTpump",
+          "symbol": "Jimothy",
+          "name": "Jimothy The Raccoon",
+          "units": 1529.0608441925303,
+          "referencePrice": 0.006539962119872882
+        },
+        {
+          "mint": "A8C3xuqscfmyLrte3VmTqrAq8kgMASius9AFNANwpump",
+          "symbol": "FWOG",
+          "name": "FWOG",
+          "units": 1494.0214677545289,
+          "referencePrice": 0.006693344249617585
+        },
+        {
+          "mint": "Fh7mLxtPAysdvHcMcJ37A3vc6WvBVh7JVDwxmwk6pump",
+          "symbol": "GBACK",
+          "name": "GIVEBACK",
+          "units": 1531.4073905205696,
+          "referencePrice": 0.006529941060687132
+        },
+        {
+          "mint": "4nV5gNwwP68zUDat26ySChREqVaQaLudfJBkSgEzpump",
+          "symbol": "BOBO",
+          "name": "Bobo",
+          "units": 1652.3170809979067,
+          "referencePrice": 0.006052107137911182
+        },
+        {
+          "mint": "4Cnk9EPnW5ixfLZatCPJjDB1PUtcRpVVgTQukm9epump",
+          "symbol": "DADDY",
+          "name": "DADDY TATE",
+          "units": 1051.0092338439963,
+          "referencePrice": 0.009514664265532345
+        },
+        {
+          "mint": "WENWENvqqNya429ubCdR81ZmD69brwQaaBYY6p3LCpk",
+          "symbol": "WEN",
+          "name": "Wen",
+          "units": 1302407.2506924097,
+          "referencePrice": 0.000007678089932840604
+        },
+        {
+          "mint": "AyrQpt5xsVYiN4BqgZdd2tZJAWswT9yLUZmP1jKqpump",
+          "symbol": "jobcoin",
+          "name": "buy instead of getting a job",
+          "units": 1831.1017510364745,
+          "referencePrice": 0.005461192964475957
+        },
+        {
+          "mint": "463SK47VkB7uE7XenTHKiVcMtxRsfNE2X4Q9wByaURVA",
+          "symbol": "TSUKI",
+          "name": "Tsuki",
+          "units": 1768.2791418725394,
+          "referencePrice": 0.005655215719736639
+        },
+        {
+          "mint": "4ikwYoNvoGEwtMbziUyYBTz1zRM6nmxspsfw9G7Bpump",
+          "symbol": "crypto",
+          "name": "Cryptocurrency Coin",
+          "units": 1913.7676860592276,
+          "referencePrice": 0.005225294623189974
+        },
+        {
+          "mint": "8ZHE4ow1a2jjxuoMfyExuNamQNALv5ekZhsBn5nMDf5e",
+          "symbol": "MORI",
+          "name": "MORI COIN",
+          "units": 2006.579687474494,
+          "referencePrice": 0.004983604719225541
+        },
+        {
+          "mint": "DQnkBM4eYYMnVE8Qy2K3BB7uts1fh2EwBVktEz6jpump",
+          "symbol": "DJI6930",
+          "name": "DOWGE",
+          "units": 2041.9600515346592,
+          "referencePrice": 0.004897255454377955
+        },
+        {
+          "mint": "43VWkd99HjqkhFTZbWBpMpRhjG469nWa7x7uEsgSH7We",
+          "symbol": "STNK",
+          "name": "Stonks",
+          "units": 1.2580676312852896,
+          "referencePrice": 7.948698266549964
+        },
+        {
+          "mint": "CcLd8HTAKLWtQHatqPwBQjtuCA72FNB9E1ckRTEzpump",
+          "symbol": "ALTSZN",
+          "name": "ALTSEASON",
+          "units": 2211.277148097574,
+          "referencePrice": 0.004522273478294338
+        },
+        {
+          "mint": "7m2TUkpPZCScBhPJnGjWjbh75KkDNnwAdd7i74m8awad",
+          "symbol": "Ww3",
+          "name": "World War 3",
+          "units": 2293.342556901433,
+          "referencePrice": 0.004360447578974481
+        },
+        {
+          "mint": "8XtRWb4uAAJFMP4QQhoYYCWR6XXb7ybcCdiqPwz9s5WS",
+          "symbol": "ALON",
+          "name": "alon",
+          "units": 2361.445467641999,
+          "referencePrice": 0.004234694443308663
+        },
+        {
+          "mint": "4N4DnNo3qpPks9aQCkcWkzoir8tnvT6diS4TnnZibonk",
+          "symbol": "KITTY",
+          "name": "Hello Kitty",
+          "units": 2441.825778482645,
+          "referencePrice": 0.0040952962689312
+        },
+        {
+          "mint": "4G86CMxGsMdLETrYnavMFKPhQzKTvDBYGMRAdVtr72nu",
+          "symbol": "$NAP",
+          "name": "SNAP",
+          "units": 4056516.534488347,
+          "referencePrice": 0.0000024651692936489687
+        },
+        {
+          "mint": "8wXtPeU6557ETkp9WHFY1n1EcU6NxDvbAggHGsMYiHsB",
+          "symbol": "GME",
+          "name": "GameStop",
+          "units": 17732.797181353195,
+          "referencePrice": 0.0005639268242753847
+        },
+        {
+          "mint": "HtTYHz1Kf3rrQo6AqDLmss7gq5WrkWAaXn3tupUZbonk",
+          "symbol": "KORI",
+          "name": "Kori The Pom",
+          "units": 2698.5010671044947,
+          "referencePrice": 0.003705760995206887
+        },
+        {
+          "mint": "CniPCE4b3s8gSUPhUiyMjXnytrEqUrMfSsnbBjLCpump",
+          "symbol": "pwease",
+          "name": "PWEASE",
+          "units": 2724.6763097635167,
+          "referencePrice": 0.003670160732181773
+        },
+        {
+          "mint": "AywAYdNJnSLSXwKWYxDciPjqGRnwp4iZdQptuuQTpump",
+          "symbol": "MICHI",
+          "name": "michi",
+          "units": 2829.4624728018634,
+          "referencePrice": 0.0035342401944272973
+        },
+        {
+          "mint": "AZbem4s8iLJE5eniDZJ7c8q1ahbfMwWgCA8TxVW2tDUB",
+          "symbol": "VIBECOIN",
+          "name": "Vibing Cat Coin",
+          "units": 2886.4506963497793,
+          "referencePrice": 0.0034644624322341805
+        },
+        {
+          "mint": "8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump",
+          "symbol": "WOJAK",
+          "name": "Wojak ",
+          "units": 3124.2922008917053,
+          "referencePrice": 0.003200724950485072
+        },
+        {
+          "mint": "CB9dDufT3ZuQXqqSfa1c5kY935TEreyBw9XJXxHKpump",
+          "symbol": "USDUC",
+          "name": "unstable coin",
+          "units": 3291.687151789229,
+          "referencePrice": 0.0030379557773479175
+        },
+        {
+          "mint": "zGh48JtNHVBb5evgoZLXwgPD2Qu4MhkWdJLGDAupump",
+          "symbol": "retire",
+          "name": "The Last Play",
+          "units": 3386.3246897739896,
+          "referencePrice": 0.0029530540973220797
+        },
+        {
+          "mint": "25hAyBQfoDhfWx9ay6rarbgvWGwDdNqcHsXS3jQ3mTDJ",
+          "symbol": "MANEKI",
+          "name": "MANEKI",
+          "units": 30379.884075277572,
+          "referencePrice": 0.0003291651796702464
+        },
+        {
+          "mint": "69G8CpUVZAxbPMiEBrfCCCH445NwFxH6PzVL693Xpump",
+          "symbol": "xavier",
+          "name": "Xavier: Renegade Angel",
+          "units": 3438.686706113102,
+          "referencePrice": 0.0029080869688484757
+        },
+        {
+          "mint": "9f52wiW2zrt2497HroMHtZtuj7VzWu4AsEusmW3pump",
+          "symbol": "$NRG",
+          "name": "Energy",
+          "units": 3475.4772525358353,
+          "referencePrice": 0.0028773026762593927
+        },
+        {
+          "mint": "GvV7sFu6FHJsSVXfpG7xqFnWar3c7YkcC74rqe7Bpump",
+          "symbol": "RAGEGUY",
+          "name": "Rage Guy",
+          "units": 3575.634080008418,
+          "referencePrice": 0.0027967067592040784
+        },
+        {
+          "mint": "8vGr1eX9vfpootWiUPYa5kYoGx9bTuRy2Xc4dNMrpump",
+          "symbol": "Fapcoin",
+          "name": "Fapcoin",
+          "units": 3622.467807177111,
+          "referencePrice": 0.002760549032399193
+        },
+        {
+          "mint": "Ax8PSfCXxmxb8C8kYTzN5CPpTe6PyeZfFf8rrXNCjupx",
+          "symbol": "MM",
+          "name": "Milk Money",
+          "units": 3670.882808174518,
+          "referencePrice": 0.0027241403560286552
+        },
+        {
+          "mint": "CreiuhfwdWCN5mJbMJtA9bBpYQrQF2tCBuZwSPWfpump",
+          "symbol": "PYTHIA",
+          "name": "PYTHIA",
+          "units": 3772.0360341584287,
+          "referencePrice": 0.0026510881416410116
+        },
+        {
+          "mint": "H74CYmXgMkYHYuSRsZt6RJb4NYp2u72Vw8BS5huApump",
+          "symbol": "LMAO!",
+          "name": "LMAO!",
+          "units": 3877.985875075976,
+          "referencePrice": 0.0025786581803380303
+        },
+        {
+          "mint": "3B1ijcocM5EDga6XxQ7JLW7weocQPWWjuhBYG8Vepump",
+          "symbol": "BP",
+          "name": "Barking Puppy",
+          "units": 4044.0855914247845,
+          "referencePrice": 0.002472746872915929
+        },
+        {
+          "mint": "8PzFWyLpCVEmbZmVJcaRTU5r69XKJx1rd7YGpWvnpump",
+          "symbol": "Percolator",
+          "name": "Percolator",
+          "units": 4213.063559090126,
+          "referencePrice": 0.0023735696980939094
+        },
+        {
+          "mint": "3BgwJ8b7b9hHX4sgfZ2KJhv9496CoVfsMK2YePevsBRw",
+          "symbol": "EPIK",
+          "name": "TEH EPIK DUCK",
+          "units": 4045.895350780334,
+          "referencePrice": 0.0024716407946812798
+        },
+        {
+          "mint": "QdyjMr627PR7NtWdcEcgFmDm5haBVUWEcj4jdM4boop",
+          "symbol": "KUMA",
+          "name": "Captain KUMA",
+          "units": 4327.836927613055,
+          "referencePrice": 0.0023106231050889735
+        },
+        {
+          "mint": "Cy1GS2FqefgaMbi45UunrUzin1rfEmTUYnomddzBpump",
+          "symbol": "MOBY",
+          "name": "Moby AI",
+          "units": 4816.133869074333,
+          "referencePrice": 0.0020763542442648114
+        },
+        {
+          "mint": "ULwSJmmpxmnRfpu6BjnK6rprKXqD5jXUmPpS1FxHXFy",
+          "symbol": "HEGE",
+          "name": "Hege",
+          "units": 4816.902743822281,
+          "referencePrice": 0.0020760228162848182
+        },
+        {
+          "mint": "69kdRLyP5DTRkpHraaSZAQbWmAwzF9guKjZfzMXzcbAs",
+          "symbol": "USA",
+          "name": "American Coin",
+          "units": 59017300.71275836,
+          "referencePrice": 1.6944183958312074e-7
+        },
+        {
+          "mint": "utLyQQCPvjuCc6zeaXdsFeEC3JNdxKS3vxaZWoGdoge",
+          "symbol": "OGDOGE",
+          "name": "The Original Doge",
+          "units": 4730.605887727807,
+          "referencePrice": 0.002113894126319446
+        },
+        {
+          "mint": "GkyPYa7NnCFbduLknCfBfP7p8564X1VZhwZYJ6CZpump",
+          "symbol": "CHILLHOUSE",
+          "name": "Chill House",
+          "units": 5117.178234559257,
+          "referencePrice": 0.0019542020116602994
+        },
+        {
+          "mint": "HQ7DaoiUxzC2K1Dr7KXRHccNtXvEYgNvoUextXe8dmBh",
+          "symbol": "SLOTH",
+          "name": "Slothana",
+          "units": 9551.92982380985,
+          "referencePrice": 0.001046908863910752
+        },
+        {
+          "mint": "9AvytnUKsLxPxFHFqS6VLxaxt5p6BhYNr53SD2Chpump",
+          "symbol": "67",
+          "name": "The Official 67 Coin",
+          "units": 5372.044912219201,
+          "referencePrice": 0.0018614885324681662
+        },
+        {
+          "mint": "6ogzHhzdrQr9Pgv6hZ2MNze7UrzBMAFyBBWUYp1Fhitx",
+          "symbol": "RETARDIO",
+          "name": "RETARDIO",
+          "units": 5522.442348998237,
+          "referencePrice": 0.0018107930093310951
+        },
+        {
+          "mint": "BcHEaaTCvycPwwsJ9yQTXdHP9X2gCLkznDbZ8VySpump",
+          "symbol": "Jotchua",
+          "name": "Jotchua",
+          "units": 5808.20387214772,
+          "referencePrice": 0.001721702650272547
+        },
+        {
+          "mint": "H8xQ6poBjB9DTPMDTKWzWPrnxu4bDEhybxiouF8Ppump",
+          "symbol": "Tokabu",
+          "name": "The Spirit of Gambling",
+          "units": 5946.617172213425,
+          "referencePrice": 0.0016816283460665152
+        },
+        {
+          "mint": "CKfatsPMUf8SkiURsDXs7eK6GWb4Jsd6UDbs7twMCWxo",
+          "symbol": "BERN",
+          "name": "BonkEarn",
+          "units": 5721.631117255473,
+          "referencePrice": 0.0017477533582760498
+        },
+        {
+          "mint": "CGEDT9QZDvvH5GmVkWJH2BXiMJqMJySC9ihWyr7Spump",
+          "symbol": "BURNIE",
+          "name": "Burnie Senders",
+          "units": 6022.662091528889,
+          "referencePrice": 0.001660395328183096
+        },
+        {
+          "mint": "5PwsE1yXAvANamqbYwM6zoWrYkNw8RZ74TZSsxnGu4vq",
+          "symbol": "black",
+          "name": "Blackjack",
+          "units": 6642.424844456882,
+          "referencePrice": 0.001505474316106869
+        },
+        {
+          "mint": "9JK2U7aEkp3tWaFNuaJowWRgNys5DVaKGxWk73VT5ray",
+          "symbol": "NUMMUS",
+          "name": "Nummus Aeternitas",
+          "units": 652.5024549357659,
+          "referencePrice": 0.015325612837708676
+        },
+        {
+          "mint": "6yjNqPzTSanBWSa6dxVEgTjePXBrZ2FoHLDQwYwEsyM6",
+          "symbol": "Chud",
+          "name": "Chudjak",
+          "units": 6471.831737737954,
+          "referencePrice": 0.0015451576006973286
+        },
+        {
+          "mint": "5SVG3T9CNQsm2kEwzbRq6hASqh1oGfjqTtLXYUibpump",
+          "symbol": "SIGMA",
+          "name": "SIGMA",
+          "units": 6310.603277203758,
+          "referencePrice": 0.001584634552471982
+        },
+        {
+          "mint": "Cz7LGKdZPpAxonXx23ZYPW3RtDQvjcf17ZDCZEzFpump",
+          "symbol": "401jk",
+          "name": "401jk",
+          "units": 7278.385133894676,
+          "referencePrice": 0.0013739311421473218
+        },
+        {
+          "mint": "8Ki8DpuWNxu9VsS3kQbarsCWMcFGWkzzA8pUPto9zBd5",
+          "symbol": "LOCKIN",
+          "name": "LOCK IN",
+          "units": 7361.710834851929,
+          "referencePrice": 0.0013583798962406729
+        },
+        {
+          "mint": "B5WTLaRwaUQpKk7ir1wniNB6m5o8GgMrimhKMYan2R6B",
+          "symbol": "Pepe",
+          "name": "Pepe",
+          "units": 7974.013447681298,
+          "referencePrice": 0.00125407363125376
+        },
+        {
+          "mint": "6D7NaB2xsLd7cauWu1wKk6KBsJohJmP2qZH9GEfVi5Ui",
+          "symbol": "SC",
+          "name": "Shark Cat",
+          "units": 8303.906272154554,
+          "referencePrice": 0.0012042525134866886
+        },
+        {
+          "mint": "x95HN3DWvbfCBtTjGm587z8suK3ec6cwQwgZNLbWKyp",
+          "symbol": "$HACHI",
+          "name": "Hachiko",
+          "units": 8417907314.195862,
+          "referencePrice": 1.187943704623133e-9
+        },
+        {
+          "mint": "6MQpbiTC2YcogidTmKqMLK82qvE9z5QEm7EP3AEDpump",
+          "symbol": "MASK",
+          "name": "catwifmask",
+          "units": 8978.11963945567,
+          "referencePrice": 0.0011138189734132664
+        },
+        {
+          "mint": "2JcXacFwt9mVAwBQ5nZkYwCyXQkRcdsYrDXn6hj22SbP",
+          "symbol": "mini",
+          "name": "mini",
+          "units": 8501.695888713855,
+          "referencePrice": 0.001176235909975934
+        },
+        {
+          "mint": "3psH1Mj1f7yUfaD5gh6Zj7epE8hhrMkMETgv5TshQA4o",
+          "symbol": "boden",
+          "name": "jeo boden",
+          "units": 6883.810040934828,
+          "referencePrice": 0.001452683897512371
+        },
+        {
+          "mint": "FbmmdcCYHL7WETG89xtWmNFMzQAaQ8Zs9NXVbimibonk",
+          "symbol": "DONT",
+          "name": "DisclaimerCoin",
+          "units": 4019862.82219208,
+          "referencePrice": 0.0000024876470771076906
+        },
+        {
+          "mint": "8ncucXv6U6epZKHPbgaEBcEK399TpHGKCquSt4RnmX4f",
+          "symbol": "TRENCHER",
+          "name": "trencher",
+          "units": 10146.447054399017,
+          "referencePrice": 0.0009855666664780431
+        },
+        {
+          "mint": "2fUFhZyd47Mapv9wcfXh5gnQwFXtqcYu9xAN4THBpump",
+          "symbol": "RNT",
+          "name": "REAL NIGGER TATE",
+          "units": 10509.604788251096,
+          "referencePrice": 0.0009515105659519382
+        },
+        {
+          "mint": "GQz5ThKHNcuAvMKA8rCPSdoFUoApk9Fi8qB9m3Gqpump",
+          "symbol": "SAN",
+          "name": "San Chan",
+          "units": 11078.813818616005,
+          "referencePrice": 0.0009026237071695124
+        },
+        {
+          "mint": "DitHyRMQiSDhn5cnKMJV2CDDt6sVct96YrECiM49pump",
+          "symbol": "House",
+          "name": "Housecoin",
+          "units": 11523.933276560781,
+          "referencePrice": 0.0008677592762828295
+        },
+        {
+          "mint": "7XJiwLDrjzxDYdZipnJXzpr1iDTmK55XixSFAa7JgNEL",
+          "symbol": "MLG",
+          "name": "360noscope420blazeit",
+          "units": 11941.95595300863,
+          "referencePrice": 0.0008373837618686429
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-09-25T22:10:16.204Z",
+      "levels": {
+        "aj500": 1000.0000000000042,
+        "meme20": 1000,
+        "next100": 1000
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+name: Process index observations
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: index-processing
+  cancel-in-progress: false
+jobs:
+  process:
+    if: github.repository == 'porkytheblack/ajey'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            ajey/package-lock.json
+            ajey/processing/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: ajey
+      - run: npm ci --no-audit --no-fund
+        working-directory: ajey/processing
+      - name: Process with Station
+        run: npm run snapshot
+        working-directory: ajey/processing
+        env:
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: index-observation
+          path: ajey/data/market-snapshot.json
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: station-run-state
+          path: ajey/processing/jobs.db
+          retention-days: 14

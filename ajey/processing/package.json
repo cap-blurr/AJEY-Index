@@ -1,0 +1,1 @@
+{"name":"ajey-processing","private":true,"type":"module","scripts":{"snapshot":"node --import tsx run.mjs"},"dependencies":{"station-signal":"3.0.0","station-adapter-sqlite":"3.0.0","tsx":"4.20.6","zod":"3.25.76"}}

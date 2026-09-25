@@ -50,3 +50,9 @@ After compatible dependency updates and removing unused root SDK packages: **9 n
 ## Required release decision
 
 Do not enable mainnet by changing a UI switch. Commission independent contract/economic review, resolve high dependency findings, implement production NAV and liquidations, establish upgrade governance and run funded devnet soak/chaos tests first. These are specific unresolved implementation and validation requirements, not evidence that the currently reviewed code is safe for custody.
+
+## Live-market extension — September 26, 2026
+
+The new default terminal uses provider data rather than fixtures. Added checks reject malformed/nonfinite prices, duplicate constituent mints, partial discovery, stale prices and unsafe quote inputs. Index quantities remain fixed between monthly rebalances; reconstitution preserves level continuity. Missing marks stop valuation instead of reallocating the remaining assets. Quote response races are discarded if the selected token or amount changes. External URLs use exact mints and fixed venue hosts.
+
+New limitations: provider metadata and market cap can be manipulated; verification is not an audit. The 15-minute freshness threshold frequently suspends broad-index valuation because some long-tail assets trade infrequently. Reference prices cannot secure lending collateral. Futures and options shown belong to external venues; AJ 500 derivatives are not listed. The index is not backed by funded custody or issued receipts. Scheduled Station processing has read-only repository access and produces artifacts; automatic composition publication is not authorized. See LIVE-MARKETS.md for boundaries and source provenance.

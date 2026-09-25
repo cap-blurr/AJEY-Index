@@ -39,3 +39,7 @@ See [deployment instructions](docs/DEPLOYMENT.md) for validator integration chec
 - [Internal security review and unresolved findings](docs/AUDIT.md)
 - [Measured deployment costs](docs/COSTS.md)
 - [Validation evidence](docs/VALIDATION.md)
+
+### Live market terminal
+
+Explore now includes Station-generated AJ 500 / Culture 20 / Next Up compositions with actual Solana mints, Jupiter prices, tokenized ETF exposure, Jupiter perpetuals and the SOL options chain from Deribit. The quote preview routes to Jupiter for wallet review. The old generated catalog is explicitly separated into Sandbox. See [live-market methodology and integration boundaries](docs/LIVE-MARKETS.md). The hourly Station workflow saves artifacts with read-only repository permissions; it cannot publish new compositions itself.

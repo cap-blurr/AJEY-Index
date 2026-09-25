@@ -1,5 +1,6 @@
 "use client";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import MarketTerminal from "@/components/market-terminal";
 import Onchain from "@/components/onchain";
 import type { Transaction } from "@solana/web3.js";
 import Lending from "@/components/lending";
@@ -41,6 +42,7 @@ import {
 
 type View =
   | "Explore"
+  | "Sandbox"
   | "On-chain"
   | "My portfolio"
   | "Compose"
@@ -457,6 +459,7 @@ export default function Home() {
               "My portfolio",
               "Lend & borrow",
               "Compose",
+              "Sandbox",
             ] as View[]
           ).map((v) => (
             <button
@@ -486,6 +489,12 @@ export default function Home() {
       </header>
       <main>
         {view === "Explore" && (
+          <MarketTerminal
+            onChain={() => setView("On-chain")}
+            onPools={() => setView("Meteora")}
+          />
+        )}
+        {view === "Sandbox" && (
           <>
             <section className="hero">
               <div className="hero-content">
@@ -546,8 +555,8 @@ export default function Home() {
               <div>
                 <Layers size={18} />
                 <p>
-                  <b>1,000+ memes</b>
-                  <span>One composable universe</span>
+                  <b>Paper trading sandbox</b>
+                  <span>Illustrative data only</span>
                 </p>
               </div>
               <div>
@@ -1079,7 +1088,7 @@ export default function Home() {
           <Logo />
           <p>Less single-coin risk. Still very much memecoins.</p>
           <div>
-            <button onClick={() => setMethod(true)}>Methodology</button>
+            <button onClick={() => setMethod(true)}>Sandbox rules</button>
             <button onClick={() => setView("Meteora")}>
               Meteora <ExternalLink size={12} />
             </button>
