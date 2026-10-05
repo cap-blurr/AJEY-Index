@@ -7,7 +7,9 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. Next.js 16 / React 19 / TypeScript / Anchor 0.31.1. Vercel project root: `ajey` in the parent repository.
+Open http://localhost:5173 for the AjeyMarkets landing page and http://localhost:5173/app for the market terminal. Next.js 16 / React 19 / TypeScript / Anchor 0.31.1. Vercel project root: `ajey` in the parent repository.
+
+The landing page lives in `app/(landing)` and `components/landing` (GSAP ScrollTrigger + Lenis). All of its copy is in `lib/landing/copy.ts`, and its images are in `public/landing` (see `docs/brand/image-shot-list.md`).
 
 ## Implemented
 

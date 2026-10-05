@@ -12,6 +12,7 @@ import HowItWorks from "@/components/landing/how-it-works";
 import Proof from "@/components/landing/proof";
 import Hosts from "@/components/landing/hosts";
 import Lore from "@/components/landing/lore";
+import SendOff from "@/components/landing/sendoff";
 import { SunsetDivider } from "@/components/landing/ui";
 
 export default function LandingPage() {
@@ -33,7 +34,8 @@ export default function LandingPage() {
           <SunsetDivider />
           <Hosts />
           <Lore />
-          {/* SECTIONS */}
+          <SunsetDivider />
+          <SendOff />
         </main>
         <Footer />
         <TapeCounter />
