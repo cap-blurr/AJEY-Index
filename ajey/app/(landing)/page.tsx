@@ -1,8 +1,26 @@
+import snapshot from "@/data/market-snapshot.json";
+import { snapshotFeed } from "@/lib/landing/market-feed";
+import MotionProvider from "@/components/landing/motion-provider";
+import { LiveMarketProvider } from "@/components/landing/live-market";
+import Nav from "@/components/landing/nav";
+import TapeCounter from "@/components/landing/tape-counter";
+import Footer from "@/components/landing/footer";
+
 export default function LandingPage() {
+  const initial = snapshotFeed(snapshot);
   return (
-    <main>
-      <h1>AjeyMarkets</h1>
-      <a href="/app">Enter app</a>
-    </main>
+    <MotionProvider>
+      <LiveMarketProvider initial={initial}>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <Nav />
+        <main id="main">{/* SECTIONS */}</main>
+        <Footer />
+        <TapeCounter />
+        <div className="fx-grain" aria-hidden="true" />
+        <div className="fx-scan" aria-hidden="true" />
+      </LiveMarketProvider>
+    </MotionProvider>
   );
 }

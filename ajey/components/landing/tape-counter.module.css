@@ -1,0 +1,21 @@
+.tape {
+  position: fixed;
+  z-index: 45;
+  right: var(--gutter);
+  bottom: 4.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 2, 20, 0.7);
+  font-family: var(--font-vhs), monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+.play { color: var(--pink); }
+.track { width: 72px; height: 3px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, 0.15); }
+.bar { display: block; height: 100%; background: var(--pink); transform: scaleX(0); transform-origin: left; }
+@media (max-width: 899px) { .tape { display: none; } }

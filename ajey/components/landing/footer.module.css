@@ -1,0 +1,15 @@
+.footer {
+  display: grid;
+  gap: 1.2rem;
+  padding: 3rem var(--gutter) 6rem;
+  border-top: 1px solid rgba(255, 46, 136, 0.3);
+  background: linear-gradient(180deg, rgba(26, 8, 56, 0.6), var(--night));
+}
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem; }
+.logo { display: flex; align-items: baseline; gap: 0.15rem; }
+.aj { font-size: 1.4rem; }
+.mk { font-size: 1.7rem; margin-left: -0.2rem; }
+.links { display: flex; flex-wrap: wrap; gap: 1.3rem; font-size: 0.95rem; }
+.links a:hover { color: var(--aqua); }
+.disclaimer { max-width: 60rem; font-size: 0.85rem; color: var(--ink-dim); }
+.rights { font-family: var(--font-vhs), monospace; font-size: 1.05rem; color: var(--ink-dim); letter-spacing: 0.08em; }
