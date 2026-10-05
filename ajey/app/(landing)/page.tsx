@@ -6,6 +6,7 @@ import Nav from "@/components/landing/nav";
 import TapeCounter from "@/components/landing/tape-counter";
 import Footer from "@/components/landing/footer";
 import Hero from "@/components/landing/hero";
+import Problem from "@/components/landing/problem";
 
 export default function LandingPage() {
   const initial = snapshotFeed(snapshot);
@@ -18,6 +19,7 @@ export default function LandingPage() {
         <Nav />
         <main id="main">
           <Hero />
+          <Problem />
           {/* SECTIONS */}
         </main>
         <Footer />

@@ -1,0 +1,48 @@
+.machine {
+  position: relative;
+  margin-top: 0.4rem;
+  padding: 0.9rem;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #2a0b52, #12042b);
+  box-shadow: 0 0 0 2px rgba(166, 225, 255, 0.5), 0 0 0 6px #1a0838, 0 0 0 7px rgba(255, 46, 136, 0.6), 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 40px rgba(255, 46, 136, 0.25);
+}
+.reels { display: flex; gap: 0.6rem; }
+.window {
+  width: clamp(5.2rem, 9vw, 7rem);
+  height: 3.4rem;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #0b0216, #1d0a3a 50%, #0b0216);
+  box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.7), inset 0 -6px 10px rgba(0, 0, 0, 0.7);
+}
+.strip { display: flex; flex-direction: column; transform: translateY(var(--end)); }
+.cell {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 3.4rem;
+  padding: 0 0.3rem;
+  overflow: hidden;
+  font-family: var(--font-vhs), monospace;
+  font-size: 1.45rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #fff;
+}
+.skull { width: 1.9rem; height: 1.9rem; color: var(--bear); filter: drop-shadow(0 0 8px rgba(255, 59, 92, 0.8)); }
+.stamp {
+  position: absolute;
+  right: -1.2rem;
+  top: -1.1rem;
+  padding: 0.15rem 0.7rem;
+  border: 3px solid var(--bear);
+  border-radius: 8px;
+  background: rgba(13, 4, 32, 0.9);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.4rem;
+  letter-spacing: 0.04em;
+  color: var(--bear);
+  transform: rotate(-10deg);
+  box-shadow: 0 0 18px rgba(255, 59, 92, 0.55);
+}

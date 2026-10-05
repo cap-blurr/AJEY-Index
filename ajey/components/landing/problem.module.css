@@ -1,0 +1,20 @@
+.section { position: relative; min-height: 100svh; display: flex; align-items: center; overflow: hidden; isolation: isolate; }
+.media { position: absolute; inset: 0; z-index: -1; }
+.photo { object-fit: cover; object-position: 72% 50%; }
+.wash { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 63, 164, 0.2), rgba(60, 10, 120, 0.3)); mix-blend-mode: soft-light; }
+.scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(13, 4, 32, 0.94) 0%, rgba(13, 4, 32, 0.78) 34%, rgba(13, 4, 32, 0) 62%),
+    linear-gradient(180deg, var(--night) 0%, transparent 14%, transparent 86%, var(--night) 100%);
+}
+.copy { position: relative; display: grid; justify-items: start; gap: 1.1rem; max-width: 40rem; padding: 7rem var(--gutter); }
+.title { display: grid; justify-items: start; font-size: clamp(2.3rem, 5.2vw, 5rem); line-height: 1.02; }
+.lede { font-size: clamp(1.05rem, 1.3vw, 1.25rem); color: var(--ink-dim); }
+@media (max-aspect-ratio: 5/4) {
+  .section { display: block; min-height: 0; }
+  .media { position: relative; z-index: 0; aspect-ratio: 16 / 9; }
+  .scrim { background: linear-gradient(180deg, transparent 55%, var(--night) 100%); }
+  .copy { padding: 1.5rem var(--gutter) 4rem; }
+}
