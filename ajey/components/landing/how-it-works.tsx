@@ -40,8 +40,8 @@ export default function HowItWorks() {
     () => {
       const q = gsap.utils.selector(root);
       const mm = gsap.matchMedia();
-      const step = (i: number, tl: gsap.core.Timeline) => {
-        tl.from(q(`[data-step="${i}"]`), { autoAlpha: 0, y: 40, duration: 0.4 });
+      const step = (i: number, tl: gsap.core.Timeline, reveal = true) => {
+        if (reveal) tl.from(q(`[data-step="${i}"]`), { autoAlpha: 0, y: 40, duration: 0.4 });
         if (i === 0) tl.from(q("[data-fan]"), { rotation: 0, x: 0, duration: 0.6, stagger: 0.05 }, "<0.15");
         if (i === 1)
           tl.from(q("[data-coin]"), { rotationY: -360, duration: 0.9, ease: "power2.out" }, "<0.1")
@@ -54,7 +54,8 @@ export default function HowItWorks() {
       };
       mm.add(MQ.desktop, () => {
         const tl = gsap.timeline({ scrollTrigger: { trigger: root.current, start: "top top", end: "+=250%", pin: true, scrub: 0.6 } });
-        step(0, tl);
+        // Step 1 is already showing when the pin starts (and where the nav link lands); its cards still fan out.
+        step(0, tl, false);
         tl.from(q('[data-arrow="0"]'), { drawSVG: 0, duration: 0.4 });
         step(1, tl);
         tl.from(q('[data-arrow="1"]'), { drawSVG: 0, duration: 0.4 });

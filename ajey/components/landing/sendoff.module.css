@@ -1,8 +1,7 @@
 .section { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100svh; min-height: 640px; overflow: hidden; isolation: isolate; }
 .media { position: relative; overflow: hidden; }
 .pan { position: absolute; inset: 0; transform: scale(1.15); }
-/* Mirrored so Django (driving) sits on the left, per the layout rule; the car then heads left, matching the pan. */
-.photo { object-fit: cover; object-position: 45% 50%; transform: scaleX(-1); }
+.photo { object-fit: cover; object-position: 45% 50%; }
 .wash { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 63, 164, 0.12), rgba(60, 10, 120, 0.25)); mix-blend-mode: soft-light; }
 .streaks {
   position: absolute;

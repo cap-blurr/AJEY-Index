@@ -19,7 +19,7 @@ export default function SendOff() {
         gsap
           .timeline({ scrollTrigger: { trigger: root.current, start: "top top", end: "+=150%", pin: true, scrub: 0.8 } })
           .fromTo(q("[data-pan]"), { xPercent: 6 }, { xPercent: -6, ease: "none", duration: 1 }, 0)
-          .fromTo(q("[data-streaks]"), { backgroundPositionX: "0px" }, { backgroundPositionX: "2400px", ease: "none", duration: 1 }, 0)
+          .fromTo(q("[data-streaks]"), { backgroundPositionX: "0px" }, { backgroundPositionX: "-2400px", ease: "none", duration: 1 }, 0)
           .from(q("[data-rise]"), { autoAlpha: 0, y: 30, stagger: 0.1, duration: 0.3 }, 0.45)
           .add(shine(), 0.7);
       });

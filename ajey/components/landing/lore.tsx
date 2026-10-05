@@ -26,6 +26,8 @@ export default function Lore() {
       const mm = gsap.matchMedia();
       mm.add(MQ.desktop, () => {
         const track = q("[data-track]")[0] as HTMLElement;
+        // One long row only while the pan exists; without it the cards stay wrapped and reachable.
+        track.classList.add(s.row);
         const distance = () => Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
         const pan = gsap.to(track, {
           x: () => -distance(),
@@ -39,6 +41,7 @@ export default function Lore() {
             { rotation: 0, ease: "none", scrollTrigger: { trigger: card, containerAnimation: pan, start: "left 85%", end: "center 55%", scrub: true } },
           );
         });
+        return () => track.classList.remove(s.row);
       });
       mm.add(MQ.mobile, () => {
         q("[data-card]").forEach((card) => {

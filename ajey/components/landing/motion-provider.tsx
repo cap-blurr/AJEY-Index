@@ -7,7 +7,8 @@ export default function MotionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const mm = gsap.matchMedia();
     mm.add(MQ.desktop, () => {
-      const lenis = new Lenis({ lerp: 0.1, anchors: { offset: -72 } });
+      // Lenis already honours each section's scroll-margin-top (72px, landing.css), so no extra offset here.
+      const lenis = new Lenis({ lerp: 0.1, anchors: true });
       const off = lenis.on("scroll", ScrollTrigger.update);
       const tick = (time: number) => lenis.raf(time * 1000);
       gsap.ticker.add(tick);
