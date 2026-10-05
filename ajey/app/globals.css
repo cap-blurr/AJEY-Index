@@ -1,5 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;450;500;550;600;650;700&display=swap");
 @import "tailwindcss";
+@source not "../docs";
 :root {
   --bg: #0e0c15;
   --panel: #16131f;

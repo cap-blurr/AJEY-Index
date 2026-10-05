@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: { globalNotFound: true },
   serverExternalPackages: ["@meteora-ag/dlmm", "@coral-xyz/anchor"],
   async headers() {
     return [

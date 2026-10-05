@@ -5,7 +5,7 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  {files:["app/page.tsx", "components/onchain.tsx", "components/lending.tsx"], rules:{
+  {files:["app/(app)/app/page.tsx", "components/onchain.tsx", "components/lending.tsx"], rules:{
     // Hydrate browser-only storage and reset fetched accounts on wallet change after SSR.
     "react-hooks/set-state-in-effect":"off",
   }},
