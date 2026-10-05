@@ -20,7 +20,7 @@
 .links { display: flex; gap: 1.6rem; font-size: 0.95rem; }
 .links a { opacity: 0.85; transition: opacity 0.2s, color 0.2s; }
 .links a:hover { opacity: 1; color: var(--aqua); }
-.cta { min-height: 40px; padding: 0 1.1rem; font-size: 0.92rem; }
+.cta { min-height: 44px; padding: 0 1.1rem; font-size: 0.92rem; }
 @media (max-width: 899px) {
   .nav { height: 60px; }
   .links { display: none; }
