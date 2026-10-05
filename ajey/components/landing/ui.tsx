@@ -39,9 +39,11 @@ export function ButtonLink({ variant = "primary", className, children, ...rest }
   );
 }
 
+// focus is both object-position and transform-origin, so at scale(4) the circle's centre shows
+// the portrait point (0.75·x + 12.5%, 0.8·y + 10%). These values centre each face (~53%, ~11%).
 const FACES = {
-  django: { src: djangoImg, focus: "51% 10%" },
-  porky: { src: porkyImg, focus: "54% 12%" },
+  django: { src: djangoImg, focus: "54% 1%" },
+  porky: { src: porkyImg, focus: "53% 1.5%" },
 } as const;
 
 export function Face({ who, size = 44 }: { who: Who; size?: number }) {

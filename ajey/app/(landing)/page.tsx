@@ -10,6 +10,7 @@ import Problem from "@/components/landing/problem";
 import Idea from "@/components/landing/idea";
 import HowItWorks from "@/components/landing/how-it-works";
 import Proof from "@/components/landing/proof";
+import Hosts from "@/components/landing/hosts";
 import { SunsetDivider } from "@/components/landing/ui";
 
 export default function LandingPage() {
@@ -28,6 +29,8 @@ export default function LandingPage() {
           <SunsetDivider />
           <HowItWorks />
           <Proof />
+          <SunsetDivider />
+          <Hosts />
           {/* SECTIONS */}
         </main>
         <Footer />
