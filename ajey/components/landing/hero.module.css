@@ -1,0 +1,62 @@
+.hero { position: relative; height: 100svh; min-height: 640px; overflow: hidden; isolation: isolate; background: var(--night); }
+/* The stage keeps the photo's aspect ratio and covers the viewport, so % positions track the characters. */
+.stage { position: absolute; left: 50%; top: 50%; width: max(100%, calc(100svh * 1.7768)); aspect-ratio: 1672 / 941; transform: translate(-50%, -50%); }
+.scroll,
+.zoom { position: absolute; inset: 0; transform-origin: 50% 55%; }
+.photo { object-fit: cover; }
+.wash {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 63, 164, 0.28), rgba(255, 138, 61, 0.1) 40%, rgba(60, 10, 120, 0.32));
+  mix-blend-mode: soft-light;
+}
+.tag { z-index: 2; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); translate: var(--shift) 0; }
+.fade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(13, 4, 32, 0.6) 0%, transparent 14%, transparent 42%, rgba(13, 4, 32, 0.72) 70%, var(--night) 100%);
+}
+.grid { z-index: 1; height: 28%; opacity: 0.45; }
+.copy { position: absolute; z-index: 3; left: var(--gutter); right: var(--gutter); bottom: calc(68px + 5svh); max-width: 46rem; }
+.title { display: grid; justify-items: start; line-height: 0.95; }
+.top { font-size: clamp(2.5rem, 6vw, 6.2rem); }
+.punch { font-size: clamp(3rem, 7vw, 7.2rem); line-height: 1; margin: -0.12em 0 0 0.25em; }
+.sub { margin: 1.1rem 0 1.5rem; max-width: 34rem; font-size: clamp(1.02rem, 1.25vw, 1.22rem); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7); }
+.ctas { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.ticker { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; }
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: none;
+  align-items: flex-start;
+  padding: 5.5rem var(--gutter);
+  background: #05010d;
+  font-family: var(--font-vhs), monospace;
+  font-size: 2rem;
+  letter-spacing: 0.1em;
+  color: #fff;
+  text-shadow: 2px 0 rgba(255, 0, 90, 0.8), -2px 0 rgba(0, 229, 255, 0.8);
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 46%, rgba(255, 255, 255, 0.12) 46% 48%, transparent 48% 100%);
+  background-size: 100% 220px;
+  animation: tracking 0.9s steps(6) infinite;
+}
+@keyframes tracking { to { background-position: 0 220px; } }
+@media (max-width: 899px) { .cover::after { display: none; } }
+@media (max-aspect-ratio: 5/4) {
+  .hero { height: auto; min-height: 0; display: flex; flex-direction: column; padding-top: 60px; }
+  .stage { position: relative; left: auto; top: auto; width: 100%; aspect-ratio: 4 / 3; transform: none; overflow: hidden; }
+  /* A 4:3 cover crop keeps the middle 75% of the 16:9 photo. */
+  .tag { left: calc((var(--x) - 12.5) / 0.75 * 1%); font-size: 0.78rem; }
+  .fade { background: linear-gradient(180deg, transparent 72%, var(--night) 100%); }
+  .grid { display: none; }
+  .copy { position: relative; left: auto; right: auto; bottom: auto; padding: 1.4rem var(--gutter) 1.8rem; }
+  .ticker { position: relative; }
+}

@@ -5,6 +5,7 @@ import { LiveMarketProvider } from "@/components/landing/live-market";
 import Nav from "@/components/landing/nav";
 import TapeCounter from "@/components/landing/tape-counter";
 import Footer from "@/components/landing/footer";
+import Hero from "@/components/landing/hero";
 
 export default function LandingPage() {
   const initial = snapshotFeed(snapshot);
@@ -15,7 +16,10 @@ export default function LandingPage() {
           Skip to content
         </a>
         <Nav />
-        <main id="main">{/* SECTIONS */}</main>
+        <main id="main">
+          <Hero />
+          {/* SECTIONS */}
+        </main>
         <Footer />
         <TapeCounter />
         <div className="fx-grain" aria-hidden="true" />
