@@ -1,0 +1,133 @@
+.chrome {
+  display: inline-block;
+  font-family: var(--font-display), Impact, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  transform: skewX(-8deg);
+  background-image: var(--chrome);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: max(1px, 0.015em) rgba(255, 255, 255, 0.65);
+  filter: drop-shadow(0 0.06em 0 #2a0b52) drop-shadow(0 0 0.3em rgba(255, 46, 136, 0.45));
+}
+/* While SplitText owns the line, each character paints its own chrome (avoids a ghost fill on the parent). */
+.isSplit { background-image: none; }
+.char {
+  background-image: var(--chrome);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.neon {
+  display: inline-block;
+  font-family: var(--font-script), cursive;
+  font-weight: 400;
+  color: #ff4fae;
+  text-shadow: 0 0 0.04em #fff, 0 0 0.12em var(--pink), 0 0 0.35em var(--pink), 0 0 0.7em rgba(255, 46, 136, 0.55);
+}
+.eyebrow {
+  display: inline-block;
+  font-family: var(--font-vhs), monospace;
+  font-size: 1.25rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--aqua);
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.45);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.4rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: box-shadow 0.25s, transform 0.25s, border-color 0.25s;
+}
+.primary {
+  background: var(--pink);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 18px rgba(255, 46, 136, 0.55);
+}
+.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 0 32px rgba(255, 46, 136, 0.85);
+}
+.secondary {
+  color: var(--ink);
+  border: 1px solid rgba(166, 225, 255, 0.55);
+  background: rgba(13, 4, 32, 0.35);
+  backdrop-filter: blur(6px);
+}
+.secondary:hover { border-color: #fff; box-shadow: 0 0 18px rgba(0, 229, 255, 0.35); }
+.face {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #ffd6ec, #c9f4ff);
+  box-shadow: 0 0 0 2px currentColor;
+}
+.faceImg { object-fit: cover; transform: scale(4); }
+.bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  max-width: 26rem;
+  padding: 0.45rem 1.1rem 0.45rem 0.45rem;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: rgba(13, 4, 32, 0.86);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, currentColor 35%, transparent);
+}
+.bubble p { color: var(--ink); font-size: 1rem; line-height: 1.35; }
+.bubble b { color: currentColor; }
+.django { color: var(--bull); }
+.porky { color: var(--bear); }
+.tag {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.7rem 0.3rem 0.35rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 3, 24, 0.86);
+  font-family: var(--font-vhs), monospace;
+  font-size: clamp(0.95rem, 1.2vw, 1.25rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.tag i { font-style: normal; padding: 0.02rem 0.45rem; border-radius: 4px; }
+.bull { background: var(--bull); color: #04210f; }
+.bear { background: var(--bear); color: #2a0008; }
+.divider {
+  width: min(240px, 50vw);
+  height: 26px;
+  margin: 0 auto;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--sunset) 0 18%, transparent 18% 32%, #ff5f6d 32% 50%, transparent 50% 62%, var(--pink) 62% 76%, transparent 76% 86%, #b44cff 86%);
+  opacity: 0.9;
+}
+.grid {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  bottom: 0;
+  height: 45%;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(255, 46, 136, 0.75) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(255, 46, 136, 0.75) 1.5px, transparent 1.5px);
+  background-size: 64px 44px;
+  transform: perspective(320px) rotateX(62deg);
+  transform-origin: bottom center;
+  -webkit-mask-image: linear-gradient(0deg, #000 10%, transparent 85%);
+  mask-image: linear-gradient(0deg, #000 10%, transparent 85%);
+}

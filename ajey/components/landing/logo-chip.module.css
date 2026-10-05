@@ -1,0 +1,14 @@
+.logo { flex: none; border-radius: 50%; object-fit: cover; background: #1a0838; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15); }
+.chip {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #3a1a6e, #1a0838);
+  box-shadow: 0 0 0 2px rgba(255, 46, 136, 0.45);
+  font-family: var(--font-vhs), monospace;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  color: #fff;
+}
