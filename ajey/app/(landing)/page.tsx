@@ -8,6 +8,8 @@ import Footer from "@/components/landing/footer";
 import Hero from "@/components/landing/hero";
 import Problem from "@/components/landing/problem";
 import Idea from "@/components/landing/idea";
+import HowItWorks from "@/components/landing/how-it-works";
+import { SunsetDivider } from "@/components/landing/ui";
 
 export default function LandingPage() {
   const initial = snapshotFeed(snapshot);
@@ -22,6 +24,8 @@ export default function LandingPage() {
           <Hero />
           <Problem />
           <Idea />
+          <SunsetDivider />
+          <HowItWorks />
           {/* SECTIONS */}
         </main>
         <Footer />
