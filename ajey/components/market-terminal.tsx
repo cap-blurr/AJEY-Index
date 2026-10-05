@@ -16,6 +16,9 @@ import type { MarketOverview } from "@/lib/markets/service";
 import type { MarketToken } from "@/lib/markets/engine";
 import type { FuturesData, OptionsData } from "@/lib/markets/derivatives";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { HostBubble, HostState } from "@/components/app/hosts";
+import { Chrome, Neon } from "@/components/landing/ui";
+import { boardLine, quoteLine } from "@/lib/app/hosts";
 
 type Tab = "Indexes" | "ETFs" | "Futures" | "Options" | "Tokens";
 const tabs: Tab[] = ["Indexes", "ETFs", "Futures", "Options", "Tokens"];
@@ -346,56 +349,24 @@ export default function MarketTerminal({
   }
   return (
     <div className="market-terminal">
-      <section className="hero market-hero">
-        <div className="hero-content">
+      <section className="view-head board-head">
+        <div>
           <div className="eyebrow">
-            <span className="tiny-star">✳</span> THE INTERNET HAS AN INDEX.
+            <i className={stale ? "stale-dot" : "live-dot"} /> LIVE FROM
+            MIAMI · SOLANA MEMES
           </div>
           <h1>
-            All the culture.
-            <br />
-            <span>One conviction.</span>
+            <Chrome>The board</Chrome>{" "}
+            <Neon className="h1-punch">own them all</Neon>
           </h1>
-          <p>
-            Meet AJ 500. A rules-based view of Solana memes.
-            <br />
-            Real tokens. Transparent weights. Less guesswork.
-          </p>
-          <div className="hero-buttons">
-            <a
-              className="primary"
-              href="#market-board"
-              onClick={() => selectTab("Indexes")}
-            >
-              Explore AJ 500 <ArrowUpRight size={17} />
-            </a>
-            <button className="text-button" onClick={() => setMethod(true)}>
-              Read the methodology <ArrowRight size={16} />
-            </button>
-          </div>
-          <div className="hero-powered">
-            <span>
-              ON <b className="solana-logo">≋</b> <b>Solana</b>
-            </span>
-            <span className="powered-divider" />
-            <span>
-              DATA <b>Jupiter</b> + <b>Meteora</b>
-            </span>
-          </div>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="star s1">✦</div>
-          <div className="star s2">+</div>
-          <div className="orbit orbit-one" />
-          <div className="sun" />
-          <div className="grid-floor" />
-          <div className="art-logo">AJEY</div>
-          <div className="art-sub">THE MARKET IS A MEME.</div>
-          <div className="float-token token-one">🐕</div>
-          <div className="float-token token-two">😺</div>
-          <div className="art-coordinate">
-            AJ 500 / SOLANA / INTERNET CULTURE
-          </div>
+        <div className="view-head-actions">
+          <button className="text-button" onClick={() => setMethod(true)}>
+            Read the methodology <ArrowRight size={16} />
+          </button>
+          <span className="board-powered">
+            DATA <b>Jupiter</b> + <b>Meteora</b> · ON <b>Solana</b>
+          </span>
         </div>
       </section>
       <div className="market-tape">
@@ -438,21 +409,24 @@ export default function MarketTerminal({
             <RefreshCw size={15} className={loading ? "spin" : ""} />
           </button>
         </div>
-        {error && (
+        {error && data && (
           <div className="market-alert" role="alert">
-            {error}.{" "}
-            {data
-              ? "Last received data is shown; prices may be stale."
-              : "No sample prices are substituted."}
+            {error}. Last received data is shown; prices may be stale.
             <button onClick={() => void refresh()}>Retry</button>
           </div>
         )}
+        {error && !data && (
+          <HostState state="error" title={`${error}.`}>
+            <p>No sample prices are substituted.</p>
+            <button className="secondary" onClick={() => void refresh()}>
+              Retry
+            </button>
+          </HostState>
+        )}
         {!data && !error && (
-          <div className="market-loading">
-            <Activity size={24} />
-            <h3>Reading the market.</h3>
+          <HostState state="loading" title="Reading the market.">
             <p>Fetching tokens, prices and the published index composition.</p>
-          </div>
+          </HostState>
         )}
         {data && tab === "Indexes" && index && (
           <>
@@ -510,6 +484,13 @@ export default function MarketTerminal({
                   <Change
                     n={stale ? null : index.sinceInception}
                     label="since inception"
+                  />
+                  <HostBubble
+                    className="board-bubble"
+                    line={boardLine(
+                      index.level === null ? null : index.sinceInception,
+                      stale,
+                    )}
                   />
                 </div>
                 <div className="index-facts">
@@ -1091,6 +1072,14 @@ export default function MarketTerminal({
                 </strong>
                 <Change n={token.stats24h.priceChange} />
               </div>
+              <HostBubble
+                className="quote-bubble"
+                line={
+                  currentTime - Date.parse(token.updatedAt) > 900000
+                    ? boardLine(null, true)
+                    : quoteLine(token.stats24h.priceChange)
+                }
+              />
               <div className="mint-display">
                 <span>SOLANA MINT</span>
                 <a

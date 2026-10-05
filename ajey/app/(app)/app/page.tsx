@@ -2,6 +2,9 @@
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import MarketTerminal from "@/components/market-terminal";
 import Onchain from "@/components/onchain";
+import VhsStrip from "@/components/app/vhs-strip";
+import { HostState } from "@/components/app/hosts";
+import { Chrome, Neon } from "@/components/landing/ui";
 import type { Transaction } from "@solana/web3.js";
 import Lending from "@/components/lending";
 import {
@@ -23,7 +26,6 @@ import {
   Check,
   ChevronRight,
   Globe,
-  Activity,
   Info,
   RefreshCw,
   Download,
@@ -139,8 +141,9 @@ function Line({
 }
 function Logo() {
   return (
-    <span className="logo">
-      AJEY<span>INDEX</span>
+    <span className="logo" data-logo>
+      <Chrome className="logo-aj">AJEY</Chrome>
+      <Neon className="logo-mk">Markets</Neon>
     </span>
   );
 }
@@ -443,6 +446,7 @@ export default function Home() {
     ) ?? [];
   return (
     <>
+      <VhsStrip channel={view} />
       <header className="header">
         <button
           className="brand-button"
@@ -496,59 +500,28 @@ export default function Home() {
         )}
         {view === "Sandbox" && (
           <>
-            <section className="hero">
-              <div className="hero-content">
-                <div className="eyebrow">
-                  <span className="tiny-star">✳</span> THE INTERNET HAS AN
-                  INDEX.
-                </div>
+            <section className="view-head">
+              <div>
+                <div className="eyebrow">PAPER TRADING · SAMPLE INDEXES</div>
                 <h1>
-                  Less picking.
-                  <br />
-                  <span>More memeing.</span>
+                  <Chrome>Sandbox</Chrome>{" "}
+                  <Neon className="h1-punch">practice round</Neon>
                 </h1>
-                <p>
-                  One basket. A whole lot of culture.
-                  <br />
-                  Find your exposure to the Solana meme market.
+                <p className="workspace-intro">
+                  One basket. A whole lot of culture. Try the Solana meme
+                  market on sample data before anything touches a wallet.
                 </p>
-                <div className="hero-buttons">
-                  <a className="primary" href="#indexes">
-                    Explore indexes <ArrowUpRight size={17} />
-                  </a>
-                  <button
-                    className="text-button"
-                    onClick={() => setMethod(true)}
-                  >
-                    How Ajey works <ArrowRight size={16} />
-                  </button>
-                </div>
-                <div className="hero-powered">
-                  <span>
-                    BUILT ON <b className="solana-logo">≋</b> <b>Solana</b>
-                  </span>
-                  <span className="powered-divider" />
-                  <span>
-                    MARKET DATA <b className="meteora-logo">▰</b> <b>Meteora</b>
-                  </span>
-                </div>
               </div>
-              <div className="hero-art" aria-hidden="true">
-                <div className="star s1">✦</div>
-                <div className="star s2">+</div>
-                <div className="star s3">✧</div>
-                <div className="orbit orbit-one" />
-                <div className="orbit orbit-two" />
-                <div className="sun" />
-                <div className="grid-floor" />
-                <div className="art-logo">AJEY</div>
-                <div className="art-sub">OWN THE MEME MARKET</div>
-                <div className="float-token token-one">🐕</div>
-                <div className="float-token token-two">😺</div>
-                <div className="float-token token-three">🐸</div>
-                <div className="art-coordinate">
-                  SOLANA / INTERNET CULTURE / ∞
-                </div>
+              <div className="view-head-actions">
+                <a className="primary" href="#indexes">
+                  Explore indexes <ArrowUpRight size={17} />
+                </a>
+                <button
+                  className="text-button"
+                  onClick={() => setMethod(true)}
+                >
+                  How Ajey works <ArrowRight size={16} />
+                </button>
               </div>
             </section>
             <section className="info-strip" aria-label="Index features">
@@ -767,14 +740,12 @@ export default function Home() {
               does not track live returns or hold real assets.
             </p>
             {!positions.length ? (
-              <div className="empty portfolio-empty">
-                <Layers size={44} />
-                <h2>Your first basket is waiting.</h2>
+              <HostState state="empty" title="Your first basket is waiting.">
                 <p>Try an allocation and see how your exposure stacks up.</p>
                 <button className="primary" onClick={() => setView("Explore")}>
                   Find an index <ArrowUpRight size={16} />
                 </button>
-              </div>
+              </HostState>
             ) : (
               <div className="position-list">
                 {positions.map((p) => (
@@ -1010,20 +981,15 @@ export default function Home() {
                 : "Meteora DLMM · mainnet data"}
             </div>
             {poolState === "loading" && (
-              <div className="empty" role="status">
-                <RefreshCw className="spin" />
-                <p>Finding liquidity across the internet…</p>
-              </div>
+              <HostState state="loading" title="Finding liquidity across the internet…" />
             )}
             {poolState === "error" && (
-              <div className="empty">
-                <Activity />
-                <h3>Pool data is taking a break.</h3>
+              <HostState state="error" title="Pool data is taking a break.">
                 <p className="error">{poolError}</p>
                 <button className="secondary" onClick={() => fetchPools()}>
                   Try again
                 </button>
-              </div>
+              </HostState>
             )}
             {poolState === "ready" && (
               <>

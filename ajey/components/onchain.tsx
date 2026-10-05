@@ -10,6 +10,7 @@ import {
   Info,
 } from "lucide-react";
 import { PublicKey, Transaction, VersionedTransaction } from "@solana/web3.js";
+import { HostState } from "@/components/app/hosts";
 import {
   accruedDebt,
   buildAction,
@@ -442,6 +443,13 @@ export default function Onchain({ address, connect, sign }: Props) {
         </div>
         <div className="panel">
           <div className="eyebrow">POSITION HEALTH</div>
+          {!address && (
+            <HostState state="wallet" title="No wallet connected.">
+              <button className="secondary" onClick={connect}>
+                Connect wallet
+              </button>
+            </HostState>
+          )}
           <div
             className={`health-panel ${hf !== null && hf < 1 ? "danger" : ""}`}
             style={{ marginTop: 24 }}
