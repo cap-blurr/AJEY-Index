@@ -1,0 +1,31 @@
+.coins { position: absolute; inset: 0; pointer-events: none; }
+.coin {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: calc(var(--s) * 1vw);
+  aspect-ratio: 1;
+  margin: calc(var(--s) * -0.5vw) 0 0 calc(var(--s) * -0.5vw);
+  border-radius: 50%;
+  font-size: calc(var(--s) * 1vw);
+  background: radial-gradient(circle at 34% 30%, #fff7c8 0 7%, #ffd84f 20%, #f1aa1f 55%, #a86203 88%);
+  box-shadow: inset 0 0 0 0.14em #ffe38a, inset 0 0 0 0.26em #c4820f, 0 0.3em 0.9em rgba(0, 0, 0, 0.45);
+}
+.coin::after {
+  content: "A";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display), sans-serif;
+  font-size: 0.46em;
+  color: #b06d06;
+  text-shadow: 0 1px 0 #ffe9a3;
+}
+.coin[data-layer="2"] { filter: blur(0.4px); opacity: 0.9; }
+.coin[data-layer="3"] { filter: blur(1px); opacity: 0.75; }
+@media (max-width: 899px) {
+  .coin[data-layer="2"],
+  .coin[data-layer="3"] { display: none; }
+  .coin { width: calc(var(--s) * 2vw); margin: calc(var(--s) * -1vw) 0 0 calc(var(--s) * -1vw); font-size: calc(var(--s) * 2vw); }
+}

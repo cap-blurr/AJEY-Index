@@ -1,0 +1,36 @@
+.section { position: relative; height: 100svh; min-height: 620px; overflow: hidden; isolation: isolate; }
+.stage,
+.overlay { position: absolute; left: 50%; top: 50%; width: max(100%, calc(100svh * 1.7768)); aspect-ratio: 1672 / 941; transform: translate(-50%, -50%); }
+.stage { overflow: hidden; }
+.zoom { position: absolute; inset: 0; transform-origin: 31% 16%; } /* Django's face */
+.photo { object-fit: cover; }
+.wash { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 63, 164, 0.16), rgba(60, 10, 120, 0.28)); mix-blend-mode: soft-light; }
+.fade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--night) 0%, transparent 12%, transparent 80%, var(--night) 100%); }
+.copy { position: absolute; z-index: 3; right: var(--gutter); top: 13svh; display: grid; justify-items: end; gap: 0.5rem; max-width: 44rem; text-align: right; }
+/* The sky is bright: a soft dark pool behind the copy keeps the chrome and neon readable. */
+.copy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4rem -3rem -4rem -8rem;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(13, 4, 32, 0.72), rgba(13, 4, 32, 0.38) 62%, transparent);
+}
+.title { display: grid; justify-items: end; line-height: 1; }
+.top { font-size: clamp(2.3rem, 5vw, 5rem); }
+.punch { font-size: clamp(2.6rem, 4.8vw, 5rem); margin-top: -0.1em; white-space: nowrap; }
+.overlay { z-index: 4; pointer-events: none; }
+.bubble { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); pointer-events: auto; }
+@media (max-aspect-ratio: 5/4) {
+  .section { height: auto; min-height: 0; display: flex; flex-direction: column; padding-top: 60px; }
+  .stage { position: relative; left: auto; top: auto; width: min(100%, 60svh); margin-inline: auto; aspect-ratio: 1 / 1; transform: none; }
+  /* The zoom layer keeps the photo's 16:9 shape inside the square, so the face origin still lands on Django. */
+  .zoom { left: -30%; right: auto; width: 177.68%; }
+  .fade { display: none; }
+  .copy { position: relative; right: auto; top: auto; justify-items: start; padding: 1.5rem var(--gutter) 0; text-align: left; }
+  .title { justify-items: start; }
+  .copy::before { display: none; }
+  .punch { white-space: normal; }
+  .overlay { position: relative; left: auto; top: auto; width: auto; aspect-ratio: auto; transform: none; display: grid; justify-items: start; gap: 0.7rem; padding: 1rem var(--gutter) 3.5rem; }
+  .bubble { position: static; }
+}
