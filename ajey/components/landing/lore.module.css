@@ -1,0 +1,33 @@
+.section { position: relative; min-height: 100svh; display: grid; align-content: center; gap: 2.2rem; padding: 4.5rem 0; overflow: hidden; }
+.head { display: grid; justify-items: center; gap: 0.4rem; padding: 0 var(--gutter); text-align: center; }
+.title { font-size: clamp(1.9rem, 4vw, 3.8rem); text-align: center; }
+.viewport { overflow: hidden; }
+.track { list-style: none; margin: 0; padding: 1.5rem var(--gutter); display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(2rem, 5vw, 5rem); }
+.card { flex: none; transform: rotate(var(--tilt)); }
+.polaroid { margin: 0; padding: 14px 14px 18px; border-radius: 4px; background: #f6efe3; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.05); }
+.photos { display: flex; gap: 10px; }
+.photo { position: relative; height: min(46svh, 380px); aspect-ratio: var(--ratio); overflow: hidden; background: #ddd; }
+.img { object-fit: cover; }
+.stamp {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.5rem;
+  font-family: var(--font-vhs), monospace;
+  font-size: 1.35rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #ff9a3c;
+  /* Camcorder-style: an orange glow plus a dark edge so it reads on bright sand and sky. */
+  text-shadow: 0 0 6px rgba(255, 120, 40, 0.9), 0 0 2px rgba(0, 0, 0, 0.9), 1px 1px 0 rgba(0, 0, 0, 0.75);
+}
+.caption { padding-top: 0.8rem; font-family: var(--font-script), cursive; font-size: 1.9rem; line-height: 1.1; text-align: center; color: #2a1840; }
+/* Only the animated desktop mode lays the cards in one long row; everyone else gets a wrapped grid. */
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  :global(html.motion-ok) .track { flex-wrap: nowrap; justify-content: flex-start; width: max-content; }
+}
+@media (max-width: 899px) {
+  .section { min-height: 0; padding: 4.5rem 0; }
+  .card { width: 100%; }
+  .photo { flex: 1 1 0; min-width: 0; height: auto; }
+  .stamp { right: 0.4rem; bottom: 0.3rem; font-size: 0.85rem; }
+}
