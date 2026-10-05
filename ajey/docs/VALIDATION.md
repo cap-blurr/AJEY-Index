@@ -22,4 +22,6 @@ Reviewed local SBF SHA-256: `ada357741f6dd7cb7019660d06477b1e671d313a157942fb79f
 
 ## Hosted release checks
 
-Initial production deployment: https://ajey-eight.vercel.app (Vercel deployment `dpl_FH2BU6yaX47GS11q1vTpWpyJyLtt`, initial commit `943588f`). The actual hosted homepage renders and navigation works. Local Next checks additionally verified rejected cross-origin requests (403), disallowed RPC methods/batches/null bodies (400), disabled devnet preparation (503), false mainnet/transaction flags and the correct devnet genesis through the proxy. The migrated On-chain screen fits a 390px mobile viewport with no horizontal overflow.
+Current production: https://ajeymarkets.vercel.app (Vercel project `ajeymarkets`, deployed from `main` since 2026-10-05; the full landing and terminal browser suite, 152 checks, passed against it).
+
+Initial production deployment, since superseded: https://ajey-eight.vercel.app (Vercel deployment `dpl_FH2BU6yaX47GS11q1vTpWpyJyLtt`, initial commit `943588f`). The actual hosted homepage renders and navigation works. Local Next checks additionally verified rejected cross-origin requests (403), disallowed RPC methods/batches/null bodies (400), disabled devnet preparation (503), false mainnet/transaction flags and the correct devnet genesis through the proxy. The migrated On-chain screen fits a 390px mobile viewport with no horizontal overflow.

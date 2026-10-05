@@ -2,6 +2,8 @@
 
 A synthwave Solana index application with redeemable basket receipts, isolated lending, and live Meteora pool discovery.
 
+Live: https://ajeymarkets.vercel.app (terminal at [/app](https://ajeymarkets.vercel.app/app)). The Vercel project `ajeymarkets` deploys every push to `main` from this repository.
+
 ```sh
 npm ci
 npm run dev

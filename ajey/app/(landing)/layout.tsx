@@ -5,7 +5,7 @@ import { fontVariables } from "@/components/landing/fonts";
 import { InlineScript } from "@/components/landing/inline-script";
 import { copy } from "@/lib/landing/copy";
 
-const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://ajey-eight.vercel.app";
+const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://ajeymarkets.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site),
