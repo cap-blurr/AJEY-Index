@@ -1,0 +1,54 @@
+.section { position: relative; display: grid; gap: 2.5rem; padding: 7rem 0; overflow: hidden; }
+.head { display: grid; justify-items: center; gap: 0.6rem; padding: 0 var(--gutter); text-align: center; }
+.title { display: grid; justify-items: center; line-height: 1; }
+.count {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(4.5rem, 13vw, 11rem);
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+  color: var(--pink);
+  text-shadow: 0 0 0.06em #fff, 0 0 0.2em var(--pink), 0 0 0.5em rgba(255, 46, 136, 0.5);
+}
+.titleText { margin-top: 0.3rem; font-size: clamp(1.8rem, 4vw, 3.6rem); }
+.status { font-size: 0.95rem; color: #ffb3c6; }
+.marquees {
+  display: grid;
+  gap: 1rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.marquee { overflow: hidden; }
+.track { display: flex; width: max-content; }
+.group { display: flex; gap: 1.6rem; padding-right: 1.6rem; }
+.logoItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 1rem 0.45rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  font-family: var(--font-vhs), monospace;
+  font-size: 1.35rem;
+  white-space: nowrap;
+}
+.board { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 2.5rem; width: min(1100px, 100% - 2 * var(--gutter)); margin: 0 auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.caption { padding-bottom: 0.8rem; text-align: left; font-size: 1.1rem; font-weight: 700; }
+.table th,
+.table td { padding: 0.7rem 0.6rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); text-align: right; font-variant-numeric: tabular-nums; }
+.table thead th { font-family: var(--font-vhs), monospace; font-weight: 400; font-size: 1.05rem; letter-spacing: 0.08em; color: var(--ink-dim); }
+.table thead th:nth-child(2),
+.table th[scope="row"] { text-align: left; }
+.table td:first-child { width: 2.5rem; color: var(--ink-dim); }
+.up { color: var(--bull); }
+.down { color: var(--bear); }
+.flat { color: var(--ink-dim); }
+.side { display: grid; justify-items: start; gap: 1.2rem; }
+.fine { font-size: 0.8rem; color: var(--ink-dim); }
+@media (max-width: 899px) {
+  .section { padding: 5rem 0; }
+  .board { grid-template-columns: 1fr; }
+  .table th:last-child,
+  .table td:last-child { display: none; }
+}
