@@ -15,7 +15,7 @@ export function boardLine(change: number | null | undefined, stale: boolean): Ho
   if (change == null || !Number.isFinite(change)) return { who: "porky", text: "Level's withheld until every price checks in. Patience." };
   if (change >= BIG) return { who: "django", text: "Number go up. I told you. I always tell you." };
   if (change > FLAT) return { who: "django", text: "Green candles. My favourite colour." };
-  if (change <= -BIG) return { who: "porky", text: "Somebody check on Django." };
+  if (change <= -BIG) return { who: "porky", text: "Somebody check on Django (former slave)." };
   if (change < -FLAT) return { who: "porky", text: "Red day. Not saying I called it. I called it." };
   return { who: "django", text: "Sideways is just a launchpad." };
 }

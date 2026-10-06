@@ -20,14 +20,14 @@ type Host = {
 export const hosts = {
   django: {
     name: "Django (former slave)",
-    short: "Django",
+    short: "Django (former slave)",
     role: "THE BULL",
     tag: "BULL",
     stats: [["HOPIUM", 99], ["PATIENCE", 12], ["CONVICTION", 100]],
     bio: "Woke up in Miami in 2020 with no memory and a strong feeling about dog coins. Has never once sold.",
     quote: "Number go up.",
     handle: social.django,
-    imageAlt: "Django, an ape in a panama hat, gold aviators and a green bull-print shirt, standing with his hands in his pockets.",
+    imageAlt: "Django (former slave), an ape in a panama hat, gold aviators and a green bull-print shirt, standing with his hands in his pockets.",
   },
   porky: {
     name: "Porky Peppa",
@@ -45,7 +45,7 @@ export const hosts = {
 export const copy = {
   meta: {
     title: "AjeyMarkets — Don't pick a meme. Own them all.",
-    description: "The whole Solana meme market in one index. Hosted by Django and Porky, live from Miami.",
+    description: "The whole Solana meme market in one index. Hosted by Django (former slave) and Porky, live from Miami.",
   },
   nav: {
     links: [
@@ -62,7 +62,7 @@ export const copy = {
     sub: "The whole Solana meme market in one token. Hosted by two guys who really shouldn't be giving advice.",
     primary: "Explore the AJ 500",
     secondary: "Meet the hosts",
-    imageAlt: "Django the ape and Porky the pig recording their podcast in deck chairs by an infinity pool at sunset, with the Miami skyline behind them.",
+    imageAlt: "Django (former slave) the ape and Porky the pig recording their podcast in deck chairs by an infinity pool at sunset, with the Miami skyline behind them.",
   },
   problem: {
     eyebrow: "EP. 01 — THE PROBLEM",
@@ -74,12 +74,12 @@ export const copy = {
     imageAlt: "Porky slumped in a gaming chair at 3 a.m., staring at a wall of monitors full of crashing red charts.",
   },
   idea: {
-    eyebrow: "So Django had an idea…",
+    eyebrow: "So Django (former slave) had an idea…",
     title: "DON'T PICK ONE.",
     punch: "Buy the whole pool.",
     django: "What if we just bought… everything?",
     porky: "…that's actually not stupid.",
-    imageAlt: "Django cannonballing into an infinity pool filled with gold coins while Porky watches from a sun lounger, unimpressed.",
+    imageAlt: "Django (former slave) cannonballing into an infinity pool filled with gold coins while Porky watches from a sun lounger, unimpressed.",
   },
   how: {
     eyebrow: "EP. 02 — THE PLAN",
@@ -123,19 +123,19 @@ export const copy = {
         stamps: ["MAR 13 2020 · 06:42", "MAR 13 2020 · 06:57"],
         caption: "Opposite ends of Miami. No memory. No ID. Just vibes.",
         alts: [
-          "Django waking up confused on a bench on an empty Ocean Drive at sunrise, a face mask on the ground.",
+          "Django (former slave) waking up confused on a bench on an empty Ocean Drive at sunrise, a face mask on the ground.",
           "Porky sitting up dazed on a pastel lifeguard tower at sunrise, his cap upside down in the sand.",
         ],
       },
       {
         stamps: ["NOV 2021 · 03:14"],
         caption: "9-to-5 coders. Night-shift degens.",
-        alts: ["Django grinning at a green chart and Porky unimpressed at a red one, side by side at a cluttered desk at night."],
+        alts: ["Django (former slave) grinning at a green chart and Porky unimpressed at a red one, side by side at a cluttered desk at night."],
       },
       {
         stamps: ["TODAY"],
         caption: "…they sort of made it.",
-        alts: ["Django and Porky lounging by the pool with podcast mics, laptops and cigars on a sunny day in Miami."],
+        alts: ["Django (former slave) and Porky lounging by the pool with podcast mics, laptops and cigars on a sunny day in Miami."],
       },
     ],
   },
@@ -143,7 +143,7 @@ export const copy = {
     title: "STOP PICKING. START OWNING.",
     primary: "Enter the app",
     x: "Follow the pod on X",
-    imageAlt: "Django driving a white 1980s convertible across a Miami causeway at sunset while Porky raises a martini.",
+    imageAlt: "Django (former slave) driving a white 1980s convertible across a Miami causeway at sunset while Porky raises a martini.",
   },
   footer: {
     disclaimer:
