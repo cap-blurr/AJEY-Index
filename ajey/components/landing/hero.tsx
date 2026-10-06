@@ -1,9 +1,10 @@
 "use client";
-import Image from "next/image";
 import { useRef } from "react";
 import heroImg from "@/public/landing/00-hero-golden-hour.jpg";
 import { copy } from "@/lib/landing/copy";
 import { gsap, MQ, SplitText, useGSAP } from "./gsap";
+import { armSectionMotion } from "./motion";
+import { Picture } from "./picture";
 import Ticker from "./ticker";
 import { ButtonLink, Chrome, NameTag, Neon, RetroGrid, chromeSplit, cssVars } from "./ui";
 import s from "./hero.module.css";
@@ -26,8 +27,9 @@ export default function Hero() {
         const split = SplitText.create(title, { type: "chars", tag: "span", charsClass: chromeSplit.char });
         title.classList.add(chromeSplit.split);
         // Fixed positions keep the whole intro at ≈1.5s; mobile plays the same timeline faster (≈1s).
+        // Once it has played, the sections below start setting themselves up as they come into reach.
         gsap
-          .timeline({ defaults: { ease: "power3.out" } })
+          .timeline({ defaults: { ease: "power3.out" }, onComplete: () => armSectionMotion() })
           .from(q("[data-zoom]"), { scale: 1.08, duration: 1.5, ease: "power2.out" }, 0)
           .to(q("[data-cover]"), { autoAlpha: 0, duration: 0.25 }, 0.15)
           .set(title, { visibility: "inherit" }, 0.35)
@@ -69,7 +71,7 @@ export default function Hero() {
       <div className={s.stage}>
         <div className={s.scroll} data-scroll>
           <div className={s.zoom} data-zoom>
-            <Image src={heroImg} alt={copy.hero.imageAlt} fill priority placeholder="blur" sizes="100vw" className={s.photo} />
+            <Picture set="00-hero-golden-hour" src={heroImg} alt={copy.hero.imageAlt} fill loading="eager" fetchPriority="high" placeholder="blur" sizes="100vw" className={s.photo} />
             <div className={s.wash} aria-hidden="true" />
           </div>
         </div>

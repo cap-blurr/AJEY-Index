@@ -1,0 +1,2 @@
+/* The picture box disappears so a fill image still sizes itself from the positioned ancestor. */
+.picture { display: contents; }

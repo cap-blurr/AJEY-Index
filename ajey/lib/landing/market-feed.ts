@@ -100,6 +100,35 @@ export function liveFeed(overview: unknown, fallback: LandingFeed, limit = 24): 
   return shape(aj.holdings.length, summaries, ranked, limit);
 }
 
+/** What /api/landing sends: the shaped feed plus whether its prices are live. */
+export type LandingPayload = LandingFeed & { live: boolean };
+
+export function landingPayload(overview: unknown, fallback: LandingFeed): LandingPayload {
+  const feed = liveFeed(overview, fallback);
+  return { ...feed, live: feed !== fallback };
+}
+
+/** Reads /api/landing's JSON back into a feed. Anything malformed falls back to the published snapshot. */
+export function readLandingPayload(raw: unknown, fallback: LandingFeed): { feed: LandingFeed; live: boolean } {
+  if (!isRecord(raw) || !Array.isArray(raw.indexes) || !Array.isArray(raw.ticker) || !Array.isArray(raw.top) || !Array.isArray(raw.logos)) {
+    return { feed: fallback, live: false };
+  }
+  const rows = (list: unknown[]) => list.filter((row): row is Record<string, unknown> => isRecord(row) && typeof row.symbol === "string");
+  const feed: LandingFeed = {
+    aj500Count: finite(raw.aj500Count) ?? fallback.aj500Count,
+    indexes: raw.indexes
+      .filter(isRecord)
+      .flatMap((index) => {
+        const id = text(index.id), name = text(index.name), ticker = text(index.ticker), count = finite(index.count);
+        return id && name && ticker && count !== null ? [{ id, name, ticker, count }] : [];
+      }),
+    ticker: rows(raw.ticker).map((row) => ({ symbol: row.symbol as string, price: finite(row.price), change24h: finite(row.change24h) })),
+    top: rows(raw.top).map((row) => ({ symbol: row.symbol as string, price: finite(row.price), change24h: finite(row.change24h), weight: finite(row.weight) ?? 0 })),
+    logos: rows(raw.logos).map((row) => ({ symbol: row.symbol as string, icon: text(row.icon) })),
+  };
+  return { feed, live: raw.live === true };
+}
+
 export function formatPrice(price: number | null): string | null {
   if (price === null || !Number.isFinite(price) || price <= 0) return null;
   if (price >= 1000) return `$${Math.round(price).toLocaleString("en-US")}`;

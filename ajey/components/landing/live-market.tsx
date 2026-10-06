@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { liveFeed, type LandingFeed } from "@/lib/landing/market-feed";
+import { readLandingPayload, type LandingFeed } from "@/lib/landing/market-feed";
 
 export type MarketStatus = "snapshot" | "live" | "unavailable";
 type LiveMarket = { feed: LandingFeed; status: MarketStatus };
@@ -11,11 +11,11 @@ export function LiveMarketProvider({ initial, children }: { initial: LandingFeed
   const [market, setMarket] = useState<LiveMarket>({ feed: initial, status: "snapshot" });
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/markets", { signal: controller.signal })
+    fetch("/api/landing", { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error(`markets ${response.status}`);
-        const feed = liveFeed(await response.json(), initial);
-        setMarket({ feed, status: feed === initial ? "unavailable" : "live" });
+        if (!response.ok) throw new Error(`landing ${response.status}`);
+        const { feed, live } = readLandingPayload(await response.json(), initial);
+        setMarket({ feed, status: live ? "live" : "unavailable" });
       })
       .catch(() => {
         if (!controller.signal.aborted) setMarket((m) => ({ ...m, status: "unavailable" }));

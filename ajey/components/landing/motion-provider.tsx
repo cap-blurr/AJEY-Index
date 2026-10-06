@@ -1,10 +1,22 @@
 "use client";
-import { useEffect, type ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import Lenis from "lenis";
 import { gsap, MQ, ScrollTrigger } from "./gsap";
+import { armSectionMotion, flushSectionMotion, layoutSectionMotion, wireSectionMotion } from "./motion";
 
 export default function MotionProvider({ children }: { children: ReactNode }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    // The page is live: pinned sections get their sticky wrappers (landing.css) and the lore row its pan distance.
+    html.classList.add("motion-live");
+    layoutSectionMotion();
+    wireSectionMotion();
+    // A page that did not open at the top (restored scroll, #hash) may be showing any section, so set them all up now.
+    // Otherwise the hero intro arms the observer when it finishes; this timer covers a page with no intro.
+    const atTop = window.scrollY === 0 && location.hash.length < 2;
+    if (!atTop) flushSectionMotion();
+    const fallback = window.setTimeout(armSectionMotion, 3000);
+
     const mm = gsap.matchMedia();
     mm.add(MQ.desktop, () => {
       // Lenis already honours each section's scroll-margin-top (72px, landing.css), so no extra offset here.
@@ -22,14 +34,21 @@ export default function MotionProvider({ children }: { children: ReactNode }) {
     });
     mm.add(MQ.reduced, () => {
       // The boot script hid intro elements for motion; reduced users must see them.
-      document.documentElement.classList.remove("motion-ok");
+      html.classList.remove("motion-ok");
     });
-    const refresh = () => ScrollTrigger.refresh();
-    document.fonts?.ready.then(refresh);
-    window.addEventListener("load", refresh);
+    // ScrollTrigger refreshes itself on window load and resize. Web fonts are the one thing it cannot see:
+    // if any are still loading now, the triggers that exist by the time they land were measured with fallback metrics.
+    let live = true;
+    if (document.fonts && document.fonts.status !== "loaded") {
+      document.fonts.ready.then(() => {
+        if (live && ScrollTrigger.getAll().length) ScrollTrigger.refresh();
+      });
+    }
     return () => {
-      window.removeEventListener("load", refresh);
+      live = false;
+      window.clearTimeout(fallback);
       mm.revert();
+      html.classList.remove("motion-live");
     };
   }, []);
   return <>{children}</>;

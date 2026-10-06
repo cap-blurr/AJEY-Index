@@ -73,7 +73,7 @@
   background: linear-gradient(160deg, #ffd6ec, #c9f4ff);
   box-shadow: 0 0 0 2px currentColor;
 }
-.faceImg { object-fit: cover; transform: scale(4); }
+.faceImg { object-fit: cover; }
 .bubble {
   display: inline-flex;
   align-items: center;

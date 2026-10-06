@@ -12,6 +12,7 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "next typegen && tsc --noEmit",
+    "images": "node scripts/build-images.mjs",
     "test:protocol": "node --experimental-strip-types protocol/tests/local-validator.mjs"
   },
   "dependencies": {

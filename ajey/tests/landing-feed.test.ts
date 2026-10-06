@@ -4,7 +4,9 @@ import {
   displaySymbol,
   formatChange,
   formatPrice,
+  landingPayload,
   liveFeed,
+  readLandingPayload,
   snapshotFeed,
   type SnapshotLike,
 } from "../lib/landing/market-feed.ts";
@@ -107,6 +109,42 @@ test("liveFeed returns the fallback object for unusable responses", () => {
     { indexes: [{ id: "aj500", name: "AJ 500", ticker: "AJ500", holdings: [{ weight: 1 }] }] },
   ];
   for (const input of unusable) assert.equal(liveFeed(input, fallback), fallback, JSON.stringify(input));
+});
+
+test("landingPayload round-trips through JSON and says whether prices are live", () => {
+  const overview = {
+    indexes: [
+      {
+        id: "aj500",
+        name: "AJ 500",
+        ticker: "AJ500",
+        holdings: [
+          holding("PENGU", 0.3, 0.25, { symbol: "PENGU", usdPrice: 0.00964305, icon: "https://img.example/pengu.png", stats24h: { priceChange: 4.6 } }, 3),
+          holding("TRUMP", 0.7, 0.75, { symbol: "TRUMP", usdPrice: 2.05473, stats24h: { priceChange: -1.71 } }, 5),
+        ],
+      },
+    ],
+  };
+  const payload = landingPayload(overview, fallback);
+  assert.equal(payload.live, true);
+  const { feed, live } = readLandingPayload(JSON.parse(JSON.stringify(payload)), fallback);
+  assert.equal(live, true);
+  assert.deepEqual(feed, liveFeed(overview, fallback));
+
+  const stale = landingPayload({ error: "down" }, fallback);
+  assert.equal(stale.live, false);
+  assert.deepEqual(readLandingPayload(JSON.parse(JSON.stringify(stale)), fallback), { feed: fallback, live: false });
+});
+
+test("readLandingPayload falls back on malformed JSON", () => {
+  for (const input of [null, "nope", {}, { ticker: [] }, { indexes: [], ticker: "x", top: [], logos: [] }]) {
+    assert.deepEqual(readLandingPayload(input, fallback), { feed: fallback, live: false }, JSON.stringify(input));
+  }
+  const { feed } = readLandingPayload({ live: true, aj500Count: "x", indexes: [{ id: "a" }], ticker: [{ symbol: "OK", price: "1" }, { nope: 1 }], top: [], logos: [{ symbol: "OK", icon: 5 }] }, fallback);
+  assert.equal(feed.aj500Count, fallback.aj500Count);
+  assert.deepEqual(feed.indexes, []);
+  assert.deepEqual(feed.ticker, [{ symbol: "OK", price: null, change24h: null }]);
+  assert.deepEqual(feed.logos, [{ symbol: "OK", icon: null }]);
 });
 
 test("formatPrice picks sensible precision", () => {

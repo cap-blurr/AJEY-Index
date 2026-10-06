@@ -1,8 +1,8 @@
-import Image from "next/image";
 import type { AnchorHTMLAttributes, CSSProperties, HTMLAttributes } from "react";
-import djangoImg from "@/public/landing/03-django-portrait.jpg";
-import porkyImg from "@/public/landing/04-porky-portrait.jpg";
+import faceDjango from "@/public/landing/face-django.jpg";
+import facePorky from "@/public/landing/face-porky.jpg";
 import { hosts, type Who } from "@/lib/landing/copy";
+import { Picture } from "./picture";
 import s from "./ui.module.css";
 
 export function cx(...classes: (string | false | null | undefined)[]): string {
@@ -39,18 +39,18 @@ export function ButtonLink({ variant = "primary", className, children, ...rest }
   );
 }
 
-// focus is both object-position and transform-origin, so at scale(4) the circle's centre shows
-// the portrait point (0.75·x + 12.5%, 0.8·y + 10%). These values centre each face (~53%, ~11%).
+// Each face is a 281px square cut from the host's portrait (scripts/build-images.mjs): the framing
+// the old scale(4) avatar showed, at a fraction of the bytes.
 const FACES = {
-  django: { src: djangoImg, focus: "54% 1%" },
-  porky: { src: porkyImg, focus: "53% 1.5%" },
+  django: { src: faceDjango, set: "face-django" },
+  porky: { src: facePorky, set: "face-porky" },
 } as const;
 
 export function Face({ who, size = 44 }: { who: Who; size?: number }) {
   const face = FACES[who];
   return (
     <span className={s.face} style={{ width: size, height: size }}>
-      <Image src={face.src} alt="" fill sizes={`${size * 4}px`} className={s.faceImg} style={{ objectPosition: face.focus, transformOrigin: face.focus }} />
+      <Picture set={face.set} src={face.src} alt="" fill sizes={`${size}px`} className={s.faceImg} />
     </span>
   );
 }

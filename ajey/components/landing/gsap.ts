@@ -6,6 +6,9 @@ import { useGSAP } from "@gsap/react";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, DrawSVGPlugin);
+  // Sections are set up on demand (motion.ts). One that is created after a jump has already scrolled past it
+  // must still reveal itself when the visitor scrolls back up to it; play() on a finished animation is a no-op.
+  ScrollTrigger.defaults({ toggleActions: "play none play none" });
 }
 
 /**

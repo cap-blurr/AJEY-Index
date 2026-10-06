@@ -71,6 +71,18 @@ html.motion-ok:not(.motion-started) [data-cover] { animation: cover-fallback 0s 
 @keyframes intro-fallback { to { visibility: visible; } }
 @keyframes cover-fallback { to { visibility: hidden; } }
 
+/* Pinned sections. The wrapper's ::after holds the scroll distance a section's timeline scrubs through and
+   position: sticky keeps the section on screen for it, so the layout is final before any script runs.
+   .motion-live arrives with the bundle: without it the page scrolls normally, exactly as it does without scripts. */
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  html.motion-live .pin > section { position: sticky; top: 0; }
+  html.motion-live .pin::after { content: ""; display: block; height: var(--pin, 0px); }
+}
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  html.motion-live .pin-mobile > section { position: sticky; top: 0; }
+  html.motion-live .pin-mobile::after { content: ""; display: block; height: var(--pin-mobile, 0px); }
+}
+
 /* VHS texture over everything. */
 .fx-grain,
 .fx-scan { position: fixed; inset: 0; z-index: 70; pointer-events: none; }

@@ -3,7 +3,8 @@ import { useRef } from "react";
 import { copy } from "@/lib/landing/copy";
 import { formatChange, formatPrice } from "@/lib/landing/market-feed";
 import { useLiveMarket } from "./live-market";
-import { gsap, MQ, ScrollTrigger, useGSAP } from "./gsap";
+import { gsap, MQ, ScrollTrigger } from "./gsap";
+import { useSectionMotion } from "./motion";
 import LogoChip from "./logo-chip";
 import { Bubble, ButtonLink, Chrome, Eyebrow } from "./ui";
 import s from "./proof.module.css";
@@ -14,55 +15,55 @@ export default function Proof() {
   const half = Math.ceil(feed.logos.length / 2);
   const rows = [feed.logos.slice(0, half), feed.logos.slice(half)];
 
-  useGSAP(
-    () => {
-      const q = gsap.utils.selector(root);
-      const mm = gsap.matchMedia();
-      const enter = (velocity: boolean) => {
-        const count = q("[data-count]")[0] as HTMLElement | undefined;
-        const target = Number(count?.dataset.value ?? 0);
-        const counter = { v: 0 };
-        gsap
-          .timeline({ scrollTrigger: { trigger: root.current, start: "top 70%" } })
-          .to(counter, {
-            v: target,
-            duration: 1.4,
-            ease: "power2.out",
-            onUpdate: () => {
-              if (count) count.textContent = Math.round(counter.v).toLocaleString("en-US");
-            },
-          })
-          .from(q("[data-top-row]"), { autoAlpha: 0, x: -24, stagger: 0.07, duration: 0.4 }, 0.3)
-          .from(q("[data-bubble]"), { autoAlpha: 0, y: 16, duration: 0.35 }, ">-0.1");
-        const loops = q("[data-marquee]").map((track, i) =>
-          gsap.fromTo(track, { xPercent: i % 2 ? -50 : 0 }, { xPercent: i % 2 ? 0 : -50, duration: 45, ease: "none", repeat: -1 }),
-        );
-        if (!velocity) return;
-        const speed = { t: 1 };
-        const apply = () => loops.forEach((loop) => loop.timeScale(speed.t));
-        ScrollTrigger.create({
-          trigger: root.current,
-          start: "top bottom",
-          end: "bottom top",
-          onUpdate: (self) => {
-            gsap.to(speed, {
-              t: 1 + Math.min(Math.abs(self.getVelocity()) / 400, 5),
-              duration: 0.2,
-              overwrite: true,
-              onUpdate: apply,
-              onComplete: () => {
-                gsap.to(speed, { t: 1, duration: 0.9, overwrite: true, onUpdate: apply });
-              },
-            });
+  useSectionMotion(root, () => {
+    const q = gsap.utils.selector(root);
+    const mm = gsap.matchMedia();
+    const enter = (velocity: boolean) => {
+      const count = q("[data-count]")[0] as HTMLElement | undefined;
+      const target = Number(count?.dataset.value ?? 0);
+      const counter = { v: 0 };
+      gsap
+        .timeline({ scrollTrigger: { trigger: root.current, start: "top 70%" } })
+        .to(counter, {
+          v: target,
+          duration: 1.4,
+          ease: "power2.out",
+          onUpdate: () => {
+            if (count) count.textContent = Math.round(counter.v).toLocaleString("en-US");
           },
-        });
-      };
-      mm.add(MQ.desktop, () => enter(true));
-      mm.add(MQ.mobile, () => enter(false));
-      return () => mm.revert();
-    },
-    { scope: root },
-  );
+        })
+        .from(q("[data-top-row]"), { autoAlpha: 0, x: -24, stagger: 0.07, duration: 0.4 }, 0.3)
+        .from(q("[data-bubble]"), { autoAlpha: 0, y: 16, duration: 0.35 }, ">-0.1");
+      const loops = q("[data-marquee]").map((track, i) =>
+        gsap.fromTo(track, { xPercent: i % 2 ? -50 : 0 }, { xPercent: i % 2 ? 0 : -50, duration: 45, ease: "none", repeat: -1, paused: true }),
+      );
+      const speed = { t: 1 };
+      const apply = () => loops.forEach((loop) => loop.timeScale(speed.t));
+      ScrollTrigger.create({
+        trigger: root.current,
+        start: "top bottom",
+        end: "bottom top",
+        // The marquees only move while the board is on screen; off screen they would cost a frame of style work for nothing.
+        onToggle: (self) => loops.forEach((loop) => loop.paused(!self.isActive)),
+        onUpdate: velocity
+          ? (self) => {
+              gsap.to(speed, {
+                t: 1 + Math.min(Math.abs(self.getVelocity()) / 400, 5),
+                duration: 0.2,
+                overwrite: true,
+                onUpdate: apply,
+                onComplete: () => {
+                  gsap.to(speed, { t: 1, duration: 0.9, overwrite: true, onUpdate: apply });
+                },
+              });
+            }
+          : undefined,
+      });
+    };
+    mm.add(MQ.desktop, () => enter(true));
+    mm.add(MQ.mobile, () => enter(false));
+    return () => mm.revert();
+  });
 
   return (
     <section ref={root} id="board" className={s.section} aria-labelledby="board-title">

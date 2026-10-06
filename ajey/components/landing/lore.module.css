@@ -21,8 +21,10 @@
   text-shadow: 0 0 6px rgba(255, 120, 40, 0.9), 0 0 2px rgba(0, 0, 0, 0.9), 1px 1px 0 rgba(0, 0, 0, 0.75);
 }
 .caption { padding-top: 0.8rem; font-family: var(--font-script), cursive; font-size: 1.9rem; line-height: 1.1; text-align: center; color: #2a1840; }
-/* Cards wrap by default. The desktop pan adds .row from JS, so a script that never runs cannot strand a card off-screen. */
-.row { flex-wrap: nowrap; justify-content: flex-start; width: max-content; }
+/* Cards wrap by default. The desktop pan lays them out in one row only once the page is live (html.motion-live), so a script that never runs cannot strand a card off-screen. */
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  :global(html.motion-live) .track { flex-wrap: nowrap; justify-content: flex-start; width: max-content; }
+}
 @media (max-width: 899px) {
   .section { min-height: 0; padding: 4.5rem 0; }
   .card { width: 100%; }
