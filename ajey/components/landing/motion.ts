@@ -1,15 +1,23 @@
-import type { RefObject } from "react";
-import { ScrollTrigger, useGSAP } from "./gsap";
+import { useLayoutEffect, type RefObject } from "react";
+import type { ScrollTrigger } from "gsap/ScrollTrigger";
 
 /**
  * Sections below the fold register their GSAP setup here instead of running it while React hydrates.
  * A setup runs the first time its section comes within 1.5 viewports of the screen, or earlier when
  * the visitor jumps (anchor links, scroll keys, a restored scroll position). Setting sections up on
- * demand, top to bottom, keeps the hydration task short and keeps the hero intro smooth.
+ * demand, top to bottom, keeps the hydration task short.
+ *
+ * GSAP itself is not in the page's first bundle: loadMotion() fetches it (with ScrollTrigger, DrawSVG
+ * and Lenis) at the visitor's first scroll, touch or key press, or when the page opens away from the top.
+ * Until then only the hero is on screen, every section below already shows its final, server-rendered
+ * state, and the hero's intro runs from an inline script (hero-player.ts), so nothing waits for it.
  *
  * Pinned sections keep their scroll distance in CSS (see .pin in landing.css), so creating a
  * ScrollTrigger late never changes the page's layout.
  */
+
+/** The motion bundle, gsap.ts. */
+export type Motion = typeof import("./gsap");
 
 type Entry = { el: Element; run: () => void; layout?: () => void; done: boolean };
 
@@ -17,6 +25,32 @@ const entries = new Set<Entry>();
 let observer: IntersectionObserver | null = null;
 let armed = false;
 let wired = false;
+let motion: Promise<Motion> | null = null;
+let resolveLoaded: (value: Motion) => void = () => {};
+const loaded = new Promise<Motion>((resolve) => {
+  resolveLoaded = resolve;
+});
+
+/** Fetches the motion bundle once; a failed fetch can be retried by the next caller. */
+export function loadMotion(): Promise<Motion> {
+  motion ??= import("./gsap").then(
+    (bundle) => {
+      bundle.ScrollTrigger.addEventListener("refreshInit", layoutSectionMotion);
+      resolveLoaded(bundle);
+      return bundle;
+    },
+    (error: unknown) => {
+      motion = null;
+      throw error;
+    },
+  );
+  return motion;
+}
+
+/** Resolves when the motion bundle has loaded, without asking for it. */
+export function motionLoaded(): Promise<Motion> {
+  return loaded;
+}
 
 const JUMP_KEYS = new Set(["End", "Home", "PageDown", "PageUp", "ArrowDown", "ArrowUp", " ", "Tab", "Enter"]);
 
@@ -59,8 +93,14 @@ function observe(entry: Entry) {
 function wire() {
   if (wired) return;
   wired = true;
-  const arm = () => armSectionMotion();
-  const jump = () => flushSectionMotion();
+  const arm = () => {
+    loadMotion().catch(() => {});
+    armSectionMotion();
+  };
+  const jump = () => {
+    loadMotion().catch(() => {});
+    flushSectionMotion();
+  };
   // A scroll means the next section is needed soon; a jump may land anywhere, so everything is set up first.
   window.addEventListener("wheel", arm, { passive: true, once: true });
   window.addEventListener("touchstart", arm, { passive: true, once: true });
@@ -76,7 +116,6 @@ function wire() {
     },
     { capture: true },
   );
-  ScrollTrigger.addEventListener("refreshInit", layoutSectionMotion);
 }
 
 /** Installs the scroll and jump listeners. Scrolling arms the observer; a jump sets everything up at once. */
@@ -126,17 +165,37 @@ export function registerSectionMotion(el: Element, setup: () => void, layout?: (
 }
 
 /**
- * Like useGSAP, but the setup waits until the section is needed. Everything the setup creates still
- * belongs to the component's GSAP context, so unmounting reverts it. `layout` runs synchronously
- * once the page is live and again before every ScrollTrigger refresh.
+ * The section's GSAP setup, run once the section is needed and the motion bundle has loaded. Everything the
+ * setup creates belongs to a GSAP context scoped to the section, so unmounting reverts it, and a cleanup the
+ * setup returns runs then too. `layout` runs once the page is live, in the frame after hydration (MotionProvider),
+ * and again before every ScrollTrigger refresh.
  */
-export function useSectionMotion(root: RefObject<HTMLElement | null>, setup: () => void | (() => void), layout?: () => void) {
-  useGSAP(
-    (_, contextSafe) => {
-      const el = root.current;
-      if (!el || !contextSafe) return;
-      return registerSectionMotion(el, contextSafe(setup), layout);
-    },
-    { scope: root },
-  );
+export function useSectionMotion(root: RefObject<HTMLElement | null>, setup: (motion: Motion) => void | (() => void), layout?: () => void) {
+  // A layout effect, like useGSAP: MotionProvider's own layout effect, which runs after its children's,
+  // expects every section to be registered already.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    let alive = true;
+    let context: { revert: () => void } | undefined;
+    const unregister = registerSectionMotion(
+      el,
+      () => {
+        loadMotion().then(
+          (bundle) => {
+            if (alive) context = bundle.gsap.context(() => setup(bundle), el);
+          },
+          () => {},
+        );
+      },
+      layout,
+    );
+    return () => {
+      alive = false;
+      unregister();
+      context?.revert();
+    };
+    // Set up once per mount, as useGSAP did without dependencies; setups read everything else through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 }

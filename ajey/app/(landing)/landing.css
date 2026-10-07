@@ -2,6 +2,8 @@
   --night: #0d0420;
   --night-2: #1a0838;
   --pink: #ff2e88;
+  /* The pink behind white text (buttons, badges): the brand pink a shade deeper, for 4.6:1 contrast (WCAG AA). */
+  --pink-deep: #df1677;
   --aqua: #00e5ff;
   --sunset: #ff8a3d;
   --bull: #19d27c;
@@ -56,31 +58,37 @@ section[id] { scroll-margin-top: 72px; }
   top: -4rem;
   padding: 0.6rem 1rem;
   border-radius: 8px;
-  background: var(--pink);
+  background: var(--pink-deep);
   color: #fff;
   font-weight: 700;
 }
 .skip-link:focus { top: 1rem; }
 
-/* Hero intro: the boot script adds .motion-ok before paint; GSAP adds .motion-started.
-   If scripts never run, a 3s fallback reveals everything. */
+/* Hero intro: the boot script adds .motion-ok before paint; the hero player (hero-player.ts) adds .motion-started
+   when it takes over, and .hero-played once a phone has seen the whole intro. If it never runs, a 3s fallback reveals everything. */
 html.motion-ok [data-intro] { visibility: hidden; }
 html.motion-ok:not(.motion-started) [data-intro] { animation: intro-fallback 0s 3s forwards; }
 html.motion-ok [data-cover] { display: flex; }
 html.motion-ok:not(.motion-started) [data-cover] { animation: cover-fallback 0s 3s forwards; }
+html.motion-ok.hero-played [data-intro] { visibility: inherit; }
+html.motion-ok.hero-played [data-cover],
+html.motion-ok.hero-uncovered [data-cover] { display: none; }
+/* The hero ticker waits under the cover without scrolling. */
+html.motion-started:not(.hero-open):not(.hero-played) [data-ticker] * { animation-play-state: paused; }
 @keyframes intro-fallback { to { visibility: visible; } }
 @keyframes cover-fallback { to { visibility: hidden; } }
 
 /* Pinned sections. The wrapper's ::after holds the scroll distance a section's timeline scrubs through and
-   position: sticky keeps the section on screen for it, so the layout is final before any script runs.
-   .motion-live arrives with the bundle: without it the page scrolls normally, exactly as it does without scripts. */
+   position: sticky keeps the section on screen for it. Keyed off .motion-ok, which the boot script sets before the
+   first paint, so the first layout is the final one and hydration does not re-lay the whole page out. Without
+   scripts there is no .motion-ok and the page scrolls normally; every section's markup is its final state either way. */
 @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
-  html.motion-live .pin > section { position: sticky; top: 0; }
-  html.motion-live .pin::after { content: ""; display: block; height: var(--pin, 0px); }
+  html.motion-ok .pin > section { position: sticky; top: 0; }
+  html.motion-ok .pin::after { content: ""; display: block; height: var(--pin, 0px); }
 }
 @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
-  html.motion-live .pin-mobile > section { position: sticky; top: 0; }
-  html.motion-live .pin-mobile::after { content: ""; display: block; height: var(--pin-mobile, 0px); }
+  html.motion-ok .pin-mobile > section { position: sticky; top: 0; }
+  html.motion-ok .pin-mobile::after { content: ""; display: block; height: var(--pin-mobile, 0px); }
 }
 
 /* VHS texture over everything. */

@@ -1,6 +1,4 @@
 import type { AnchorHTMLAttributes, CSSProperties, HTMLAttributes } from "react";
-import faceDjango from "@/public/landing/face-django.jpg";
-import facePorky from "@/public/landing/face-porky.jpg";
 import { hosts, type Who } from "@/lib/landing/copy";
 import { Picture } from "./picture";
 import s from "./ui.module.css";
@@ -13,7 +11,7 @@ export function cssVars(vars: Record<`--${string}`, string | number>): CSSProper
   return vars as unknown as CSSProperties;
 }
 
-/** Classes SplitText needs so each split character keeps the chrome fill. */
+/** Classes for a chrome line split into one span per character (the hero title), so each character keeps the fill. */
 export const chromeSplit = { split: s.isSplit, char: s.char };
 
 export function Chrome({ className, children, ...rest }: HTMLAttributes<HTMLSpanElement>) {
@@ -42,15 +40,15 @@ export function ButtonLink({ variant = "primary", className, children, ...rest }
 // Each face is a 281px square cut from the host's portrait (scripts/build-images.mjs): the framing
 // the old scale(4) avatar showed, at a fraction of the bytes.
 const FACES = {
-  django: { src: faceDjango, set: "face-django" },
-  porky: { src: facePorky, set: "face-porky" },
+  django: { set: "face-django" },
+  porky: { set: "face-porky" },
 } as const;
 
 export function Face({ who, size = 44 }: { who: Who; size?: number }) {
   const face = FACES[who];
   return (
     <span className={s.face} style={{ width: size, height: size }}>
-      <Picture set={face.set} src={face.src} alt="" fill sizes={`${size}px`} className={s.faceImg} />
+      <Picture set={face.set} alt="" fill sizes={`${size}px`} className={s.faceImg} />
     </span>
   );
 }

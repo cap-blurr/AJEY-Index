@@ -1,15 +1,13 @@
 "use client";
 import { useRef } from "react";
-import djangoImg from "@/public/landing/03-django-portrait.jpg";
-import porkyImg from "@/public/landing/04-porky-portrait.jpg";
 import { copy, hosts, type Who } from "@/lib/landing/copy";
-import { gsap, MQ } from "./gsap";
+import { MQ } from "./mq";
 import { useSectionMotion } from "./motion";
 import { Picture } from "./picture";
 import { Chrome, Eyebrow, cssVars, cx } from "./ui";
 import s from "./hosts.module.css";
 
-const PORTRAITS = { django: { src: djangoImg, set: "03-django-portrait" }, porky: { src: porkyImg, set: "04-porky-portrait" } } as const;
+const PORTRAITS = { django: { set: "03-django-portrait" }, porky: { set: "04-porky-portrait" } } as const;
 
 function HostCard({ who }: { who: Who }) {
   const host = hosts[who];
@@ -19,7 +17,7 @@ function HostCard({ who }: { who: Who }) {
         <div className={s.inner}>
           <div className={s.portrait}>
             {/* The card is min(400px, 100%) wide, so the photo never exceeds 400px; below 432px it tracks the viewport. */}
-            <Picture set={PORTRAITS[who].set} src={PORTRAITS[who].src} alt={host.imageAlt} fill placeholder="blur" sizes="(max-width: 432px) 92vw, 400px" className={s.photo} />
+            <Picture set={PORTRAITS[who].set} alt={host.imageAlt} fill placeholder="blur" sizes="(max-width: 432px) 92vw, 400px" className={s.photo} />
             <span className={s.role}>{host.role}</span>
           </div>
           <div className={s.body}>
@@ -54,7 +52,7 @@ function HostCard({ who }: { who: Who }) {
 
 export default function Hosts() {
   const root = useRef<HTMLElement>(null);
-  useSectionMotion(root, () => {
+  useSectionMotion(root, ({ gsap }) => {
     const q = gsap.utils.selector(root);
     const mm = gsap.matchMedia();
     mm.add(MQ.desktop, () => {

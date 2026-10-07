@@ -1,8 +1,16 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // inlineCss: the stylesheets ride in the HTML, so first paint no longer waits for a second round trip.
   experimental: { globalNotFound: true, inlineCss: true },
+  webpack(config, { isServer, webpack }) {
+    // Next's client polyfills only patch features every supported browser already has (lib/no-polyfills.js).
+    if (!isServer) {
+      config.plugins.push(new webpack.NormalModuleReplacementPlugin(/[\\/]build[\\/]polyfills[\\/]polyfill-module/, path.join(process.cwd(), "lib", "no-polyfills.js")));
+    }
+    return config;
+  },
   serverExternalPackages: ["@meteora-ag/dlmm", "@coral-xyz/anchor"],
   async headers() {
     return [

@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { copy } from "@/lib/landing/copy";
 import { useLiveMarket } from "./live-market";
-import { gsap, MQ } from "./gsap";
+import { MQ } from "./mq";
 import { pinRange, useSectionMotion } from "./motion";
 import LogoChip from "./logo-chip";
 import { Bubble, Chrome, Eyebrow, cssVars, cx } from "./ui";
@@ -38,7 +38,7 @@ export default function HowItWorks() {
   const { pick, hold, rules } = copy.how;
   const rows = rebalanceRows(feed.ticker.map((r) => r.symbol));
 
-  useSectionMotion(root, () => {
+  useSectionMotion(root, ({ gsap }) => {
     const q = gsap.utils.selector(root);
     const mm = gsap.matchMedia();
     const step = (i: number, tl: gsap.core.Timeline, reveal = true) => {

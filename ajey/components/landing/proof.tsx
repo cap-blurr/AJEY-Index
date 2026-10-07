@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { copy } from "@/lib/landing/copy";
 import { formatChange, formatPrice } from "@/lib/landing/market-feed";
 import { useLiveMarket } from "./live-market";
-import { gsap, MQ, ScrollTrigger } from "./gsap";
+import { MQ } from "./mq";
 import { useSectionMotion } from "./motion";
 import LogoChip from "./logo-chip";
 import { Bubble, ButtonLink, Chrome, Eyebrow } from "./ui";
@@ -15,7 +15,7 @@ export default function Proof() {
   const half = Math.ceil(feed.logos.length / 2);
   const rows = [feed.logos.slice(0, half), feed.logos.slice(half)];
 
-  useSectionMotion(root, () => {
+  useSectionMotion(root, ({ gsap, ScrollTrigger }) => {
     const q = gsap.utils.selector(root);
     const mm = gsap.matchMedia();
     const enter = (velocity: boolean) => {

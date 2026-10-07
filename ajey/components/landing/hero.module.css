@@ -32,6 +32,7 @@
   z-index: 20;
   display: none;
   align-items: flex-start;
+  overflow: hidden;
   padding: 5.5rem var(--gutter);
   background: #05010d;
   font-family: var(--font-vhs), monospace;
@@ -40,16 +41,31 @@
   color: #fff;
   text-shadow: 2px 0 rgba(255, 0, 90, 0.8), -2px 0 rgba(0, 229, 255, 0.8);
 }
+/* Tracking lines. The layer is one 220px band taller than the cover and slides down by that band, which looks
+   exactly like scrolling the background but runs on the compositor instead of repainting the cover each step. */
 .cover::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -220px 0 0;
   background: repeating-linear-gradient(180deg, transparent 0 46%, rgba(255, 255, 255, 0.12) 46% 48%, transparent 48% 100%);
   background-size: 100% 220px;
   animation: tracking 0.9s steps(6) infinite;
 }
-@keyframes tracking { to { background-position: 0 220px; } }
+@keyframes tracking { to { transform: translateY(220px); } }
 @media (max-width: 899px) { .cover::after { display: none; } }
+
+/* Desktop: the pin's extra height is the scroll that plays the intro (hero-player.ts); the hero holds still meanwhile.
+   It keys off .motion-ok, which the boot script sets before the first paint, so the layout is final from the start. */
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  :global(html.motion-ok) .pin > .hero { position: sticky; top: 0; }
+  :global(html.motion-ok) .pin::after { content: ""; display: block; height: var(--pin); }
+  :global(html.hero-open) .scroll,
+  :global(html.hero-open) .zoom { will-change: transform; }
+}
+/* Nothing under the opaque cover is painted until the intro opens it, so the first frame only draws the cover. */
+:global(html.motion-started:not(.hero-open):not(.hero-played)) .stage,
+:global(html.motion-started:not(.hero-open):not(.hero-played)) .fade,
+:global(html.motion-started:not(.hero-open):not(.hero-played)) .grid { visibility: hidden; }
 @media (max-aspect-ratio: 5/4) {
   .hero { height: auto; min-height: 0; display: flex; flex-direction: column; padding-top: 60px; }
   .stage { position: relative; left: auto; top: auto; width: 100%; aspect-ratio: 4 / 3; transform: none; overflow: hidden; }

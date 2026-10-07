@@ -1,8 +1,7 @@
 "use client";
 import { useRef } from "react";
-import carImg from "@/public/landing/09-sendoff-convertible.jpg";
 import { copy, social } from "@/lib/landing/copy";
-import { gsap, MQ } from "./gsap";
+import { MQ } from "./mq";
 import { pinRange, useSectionMotion } from "./motion";
 import { Picture } from "./picture";
 import { ButtonLink, Chrome, RetroGrid, cssVars } from "./ui";
@@ -11,7 +10,7 @@ import s from "./sendoff.module.css";
 export default function SendOff() {
   const root = useRef<HTMLElement>(null);
   const pin = useRef<HTMLDivElement>(null);
-  useSectionMotion(root, () => {
+  useSectionMotion(root, ({ gsap }) => {
     const q = gsap.utils.selector(root);
     const mm = gsap.matchMedia();
     const shine = () =>
@@ -38,7 +37,7 @@ export default function SendOff() {
       <section ref={root} id="join" className={s.section} aria-labelledby="join-title">
         <div className={s.media}>
           <div className={s.pan} data-pan>
-            <Picture set="09-sendoff-convertible" src={carImg} alt={copy.sendoff.imageAlt} fill placeholder="blur" sizes="100vw" className={s.photo} />
+            <Picture set="09-sendoff-convertible" alt={copy.sendoff.imageAlt} fill placeholder="blur" sizes="100vw" className={s.photo} />
           </div>
           <div className={s.wash} aria-hidden="true" />
           <div className={s.streaks} data-streaks aria-hidden="true" />

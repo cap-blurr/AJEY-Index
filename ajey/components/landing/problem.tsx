@@ -1,8 +1,7 @@
 "use client";
 import { useRef } from "react";
-import problemImg from "@/public/landing/01-porky-bad-night.jpg";
 import { copy } from "@/lib/landing/copy";
-import { gsap, MQ } from "./gsap";
+import { MQ } from "./mq";
 import { pinRange, useSectionMotion } from "./motion";
 import { Picture } from "./picture";
 import SlotMachine from "./slot-machine";
@@ -12,7 +11,7 @@ import s from "./problem.module.css";
 export default function Problem() {
   const root = useRef<HTMLElement>(null);
   const pin = useRef<HTMLDivElement>(null);
-  useSectionMotion(root, () => {
+  useSectionMotion(root, ({ gsap }) => {
     const q = gsap.utils.selector(root);
     const mm = gsap.matchMedia();
     const build = (tl: gsap.core.Timeline) =>
@@ -40,7 +39,7 @@ export default function Problem() {
     <div ref={pin} className="pin" style={cssVars({ "--pin": "150svh" })}>
       <section ref={root} id="problem" className={s.section} aria-labelledby="problem-title">
         <div className={s.media}>
-          <Picture set="01-porky-bad-night" src={problemImg} alt={copy.problem.imageAlt} fill placeholder="blur" sizes="100vw" className={s.photo} />
+          <Picture set="01-porky-bad-night" alt={copy.problem.imageAlt} fill placeholder="blur" sizes="100vw" className={s.photo} />
           <div className={s.wash} aria-hidden="true" />
           <div className={s.scrim} aria-hidden="true" />
         </div>

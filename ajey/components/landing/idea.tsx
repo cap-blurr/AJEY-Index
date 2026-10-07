@@ -1,8 +1,7 @@
 "use client";
 import { useRef } from "react";
-import ideaImg from "@/public/landing/02-coin-pool-cannonball.jpg";
 import { copy } from "@/lib/landing/copy";
-import { gsap, MQ } from "./gsap";
+import { MQ } from "./mq";
 import { pinRange, renderFromStates, useSectionMotion } from "./motion";
 import { Picture } from "./picture";
 import GoldCoins from "./gold-coins";
@@ -55,7 +54,7 @@ function staggerByOrder(_: number, target: Element) {
 export default function Idea() {
   const root = useRef<HTMLElement>(null);
   const pin = useRef<HTMLDivElement>(null);
-  useSectionMotion(root, () => {
+  useSectionMotion(root, ({ gsap }) => {
     const q = gsap.utils.selector(root);
     const mm = gsap.matchMedia();
     const offset = splashOffsets();
@@ -86,7 +85,7 @@ export default function Idea() {
       <section ref={root} id="idea" className={s.section} aria-labelledby="idea-title">
         <div className={s.stage}>
           <div className={s.zoom} data-zoom>
-            <Picture set="02-coin-pool-cannonball" src={ideaImg} alt={copy.idea.imageAlt} fill placeholder="blur" sizes="100vw" className={s.photo} />
+            <Picture set="02-coin-pool-cannonball" alt={copy.idea.imageAlt} fill placeholder="blur" sizes="100vw" className={s.photo} />
             <div className={s.wash} aria-hidden="true" />
           </div>
           <GoldCoins />
