@@ -9,12 +9,16 @@
 // first contentful paint is on screen (and, when the hero photo is opening, once it has been painted),
 // at the visitor's first interaction, or after 4 seconds, whichever comes first.
 //
-// The build fails if the HTML does not look the way this step expects, so a Next upgrade cannot quietly
+// Deployment adapters copy the prerendered HTML while `next build` runs (Vercel's writes
+// .vercel/output/functions/index.prerender-fallback.html), so every copy is rewritten, not just Next's own.
+// The build fails if any copy does not look the way this step expects, so a Next upgrade cannot quietly
 // ship a page without its scripts.
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const file = path.join(process.cwd(), ".next", "server", "app", "index.html");
+const nextCopy = path.join(process.cwd(), ".next", "server", "app", "index.html");
+const adapterOutput = path.join(process.cwd(), ".vercel", "output");
+const LANDING_CHUNK = "/_next/static/chunks/app/(landing)/page-";
 const MARK = "data-deferred-hydration";
 
 /** Inserts the framework scripts after the first paint; runs inline at the end of <body>. */
@@ -49,7 +53,7 @@ function loadAfterFirstPaint(list) {
         }
       });
       lcp.observe({ type: "largest-contentful-paint", buffered: true });
-    } catch (error) {
+    } catch {
       return go();
     }
     setTimeout(go, 1500);
@@ -61,7 +65,7 @@ function loadAfterFirstPaint(list) {
       setTimeout(afterPaint);
     });
     paint.observe({ type: "paint", buffered: true });
-  } catch (error) {
+  } catch {
     addEventListener("load", go);
   }
   ["pointerdown", "keydown", "touchstart", "wheel", "scroll"].forEach(function (type) {
@@ -70,30 +74,49 @@ function loadAfterFirstPaint(list) {
   setTimeout(go, 4000);
 }
 
-let html = await readFile(file, "utf8");
-if (html.includes(MARK)) {
-  console.log("defer-hydration: already applied");
-  process.exit(0);
+/** The landing HTML with its framework scripts moved behind the first paint; throws if the markup is not what this step expects. */
+function deferScripts(html, where) {
+  const scripts = [];
+  let out = html.replace(/<script src="(\/_next\/static\/chunks\/[^"]+\.js)"(?: id="([^"]+)")? async=""><\/script>/g, (_, src, id) => {
+    scripts.push([src, id ?? null]);
+    return "";
+  });
+  const preloads = out.match(/<link rel="preload" as="script" fetchPriority="low" href="\/_next\/static\/chunks\/[^"]+\.js"\/>/g) ?? [];
+  for (const tag of preloads) out = out.replace(tag, "");
+  const runtime = scripts.filter(([src]) => /\/webpack-[^/]+\.js$/.test(src));
+  const page = scripts.filter(([src]) => src.startsWith(LANDING_CHUNK));
+  if (scripts.length < 4 || runtime.length !== 1 || page.length !== 1 || !out.includes("</body>")) {
+    throw new Error(
+      `defer-hydration: unexpected markup in ${where} (${scripts.length} async chunk scripts, ${runtime.length} webpack runtime, ${page.length} landing page chunk). ` +
+        "Next's output changed; update scripts/defer-hydration.mjs before shipping.",
+    );
+  }
+  const loader = `<script ${MARK}>(${loadAfterFirstPaint.toString()})(${JSON.stringify(scripts)})</script>`;
+  return { html: out.replace("</body>", `${loader}</body>`), scripts: scripts.length };
 }
 
-const scripts = [];
-html = html.replace(/<script src="(\/_next\/static\/chunks\/[^"]+\.js)"(?: id="([^"]+)")? async=""><\/script>/g, (_, src, id) => {
-  scripts.push([src, id ?? null]);
-  return "";
-});
-const preloads = html.match(/<link rel="preload" as="script" fetchPriority="low" href="\/_next\/static\/chunks\/[^"]+\.js"\/>/g) ?? [];
-for (const tag of preloads) html = html.replace(tag, "");
-
-const runtime = scripts.filter(([src]) => /\/webpack-[^/]+\.js$/.test(src));
-const page = scripts.filter(([src]) => /\/app\/\(landing\)\/page-[^/]+\.js$/.test(src));
-if (scripts.length < 4 || runtime.length !== 1 || page.length !== 1 || !html.includes("</body>")) {
-  throw new Error(
-    `defer-hydration: unexpected markup in ${file} (${scripts.length} async chunk scripts, ${runtime.length} webpack runtime, ${page.length} landing page chunk). ` +
-      "Next's output changed; update scripts/defer-hydration.mjs before shipping.",
-  );
+/** Next's prerendered landing HTML plus every adapter copy of it. */
+async function landingCopies() {
+  const found = [nextCopy];
+  const walk = async (dir) => {
+    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.name.endsWith(".html") && (await readFile(full, "utf8")).includes(LANDING_CHUNK)) found.push(full);
+    }
+  };
+  await walk(adapterOutput);
+  return found;
 }
 
-const loader = `<script ${MARK}>(${loadAfterFirstPaint.toString()})(${JSON.stringify(scripts)})</script>`;
-html = html.replace("</body>", `${loader}</body>`);
-await writeFile(file, html);
-console.log(`defer-hydration: ${scripts.length} framework scripts now load after the first paint (${preloads.length} preload hint removed)`);
+for (const target of await landingCopies()) {
+  const where = path.relative(process.cwd(), target);
+  const html = await readFile(target, "utf8");
+  if (html.includes(MARK)) {
+    console.log(`defer-hydration: ${where} already done`);
+    continue;
+  }
+  const result = deferScripts(html, where);
+  await writeFile(target, result.html);
+  console.log(`defer-hydration: ${where}: ${result.scripts} framework scripts now load after the first paint`);
+}
