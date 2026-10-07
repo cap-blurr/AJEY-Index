@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev --webpack --port 5173",
-    "build": "next build --webpack",
+    "build": "next build --webpack && node scripts/defer-hydration.mjs",
     "start": "next start",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
