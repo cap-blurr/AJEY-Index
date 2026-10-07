@@ -1,12 +1,11 @@
 "use client";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import MarketTerminal from "@/components/market-terminal";
-import Onchain from "@/components/onchain";
 import VhsStrip from "@/components/app/vhs-strip";
 import { HostState } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
 import type { Transaction } from "@solana/web3.js";
-import Lending from "@/components/lending";
+import dynamic from "next/dynamic";
 import {
   parseLending,
   type LendingState,
@@ -41,6 +40,15 @@ import {
   type Position,
   type Holding,
 } from "@/lib/index-engine";
+
+// The on-chain desk carries @solana/web3.js and the lending desk its own engine; neither is on screen when the
+// terminal opens, so their code arrives the first time the view is chosen instead of with every visit.
+const loadingView = (label: string) =>
+  function LoadingView() {
+    return <div className="market-loading">{label}</div>;
+  };
+const Onchain = dynamic(() => import("@/components/onchain"), { loading: loadingView("Loading the on-chain desk…") });
+const Lending = dynamic(() => import("@/components/lending"), { loading: loadingView("Loading lending…") });
 
 type View =
   | "Explore"

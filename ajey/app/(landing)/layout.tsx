@@ -4,11 +4,10 @@ import "./landing.css";
 import { fontVariables } from "@/components/landing/fonts";
 import { InlineScript } from "@/components/landing/inline-script";
 import { copy } from "@/lib/landing/copy";
-
-const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://ajeymarkets.vercel.app";
+import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(site),
+  metadataBase: new URL(siteUrl),
   title: copy.meta.title,
   description: copy.meta.description,
   icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },

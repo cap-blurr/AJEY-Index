@@ -24,7 +24,9 @@ export default function Hero() {
       const intro = (short: boolean) => {
         document.documentElement.classList.add("motion-started");
         const title = q("[data-split]")[0] as HTMLElement;
-        const split = SplitText.create(title, { type: "chars", tag: "span", charsClass: chromeSplit.char });
+        // The line being split is aria-hidden and the title carries a visually hidden copy, so SplitText must not add
+        // its own aria-label: that attribute is not allowed on a plain span, which is what the chrome line is.
+        const split = SplitText.create(q("[data-split-text]"), { type: "chars", tag: "span", charsClass: chromeSplit.char, aria: "none" });
         title.classList.add(chromeSplit.split);
         // Fixed positions keep the whole intro at ≈1.5s; mobile plays the same timeline faster (≈1s).
         // Once it has played, the sections below start setting themselves up as they come into reach.
@@ -71,7 +73,7 @@ export default function Hero() {
       <div className={s.stage}>
         <div className={s.scroll} data-scroll>
           <div className={s.zoom} data-zoom>
-            <Picture set="00-hero-golden-hour" src={heroImg} alt={copy.hero.imageAlt} fill loading="eager" fetchPriority="high" placeholder="blur" sizes="100vw" className={s.photo} />
+            <Picture set="00-hero-golden-hour" src={heroImg} alt={copy.hero.imageAlt} fill priority placeholder="blur" sizes="100vw" className={s.photo} />
             <div className={s.wash} aria-hidden="true" />
           </div>
         </div>
@@ -91,7 +93,10 @@ export default function Hero() {
       <div className={s.copy} data-copy>
         <h1 id="hero-title" className={s.title}>
           <Chrome className={s.top} data-intro data-split>
-            {copy.hero.title}
+            <span className="sr-only">{copy.hero.title}</span>
+            <span aria-hidden="true" data-split-text>
+              {copy.hero.title}
+            </span>
           </Chrome>
           <Neon className={s.punch} data-intro data-flicker>
             {copy.hero.punch}

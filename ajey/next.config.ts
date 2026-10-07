@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: { globalNotFound: true },
+  // inlineCss: the stylesheets ride in the HTML, so first paint no longer waits for a second round trip.
+  experimental: { globalNotFound: true, inlineCss: true },
   serverExternalPackages: ["@meteora-ag/dlmm", "@coral-xyz/anchor"],
   async headers() {
     return [
