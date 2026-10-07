@@ -9,15 +9,17 @@
 // first contentful paint is on screen (and, when the hero photo is opening, once it has been painted),
 // at the visitor's first interaction, or after 4 seconds, whichever comes first.
 //
-// Deployment adapters copy the prerendered HTML while `next build` runs (Vercel's writes
-// .vercel/output/functions/index.prerender-fallback.html), so every copy is rewritten, not just Next's own.
+// Deployment adapters copy the prerendered HTML while `next build` runs (Vercel's writes its Build Output
+// into <distDir>/output, so .next/output/functions/index.prerender-fallback.html), so every copy is
+// rewritten, not just Next's own.
 // The build fails if any copy does not look the way this step expects, so a Next upgrade cannot quietly
 // ship a page without its scripts.
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const nextCopy = path.join(process.cwd(), ".next", "server", "app", "index.html");
-const adapterOutput = path.join(process.cwd(), ".vercel", "output");
+// Where adapters put their copies: Vercel's adapter writes to <distDir>/output; .vercel/output is the classic Build Output path.
+const adapterOutputs = [path.join(process.cwd(), ".next", "output"), path.join(process.cwd(), ".vercel", "output")];
 const LANDING_CHUNK = "/_next/static/chunks/app/(landing)/page-";
 const MARK = "data-deferred-hydration";
 
@@ -105,7 +107,7 @@ async function landingCopies() {
       else if (entry.name.endsWith(".html") && (await readFile(full, "utf8")).includes(LANDING_CHUNK)) found.push(full);
     }
   };
-  await walk(adapterOutput);
+  for (const dir of adapterOutputs) await walk(dir);
   return found;
 }
 
