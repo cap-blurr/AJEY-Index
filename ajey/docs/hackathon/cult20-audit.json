@@ -1,0 +1,241 @@
+{
+  "auditedAt": "2026-12-04T23:03:20.924Z",
+  "rpcEndpoint": "https://api.mainnet-beta.solana.com",
+  "coingeckoEnriched": false,
+  "basket": {
+    "id": "meme20",
+    "ticker": "CULT20",
+    "name": "The Culture 20",
+    "totalConstituents": 20
+  },
+  "standards": {
+    "splCount": 19,
+    "token2022Count": 1,
+    "unknownCount": 0,
+    "token2022Symbols": [
+      "ANSEM"
+    ]
+  },
+  "authorities": {
+    "activeMintAuthoritySymbols": [],
+    "activeFreezeAuthoritySymbols": []
+  },
+  "atomicMintBudget": {
+    "normal": {
+      "totalAccounts": 53,
+      "limit": 64,
+      "fitsAtomicTx": true,
+      "headroom": 11,
+      "maxToken2022AllowedAtSize": 12
+    },
+    "duringRebalance": {
+      "totalAccounts": 55,
+      "limit": 64,
+      "fitsAtomicTx": true,
+      "headroom": 9,
+      "maxToken2022AllowedAtSize": 10
+    }
+  },
+  "constituents": [
+    {
+      "symbol": "GOHOME",
+      "mint": "2Wu1g2ft7qZHfTpfzP3wLdfPeV1is4EwQ3CXBfRYAciD",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "PENGU",
+      "mint": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "TRUMP",
+      "mint": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "Bonk",
+      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 5,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "USELESS",
+      "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "$WIF",
+      "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "Fartcoin",
+      "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "ANSEM",
+      "mint": "9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump",
+      "standard": "token-2022",
+      "dataLength": 401,
+      "hasExtensions": true,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "MELANIA",
+      "mint": "FUAfBo2jgks6gB4Z4LfZkqSZgzNucisEHqnNebaRxM1P",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "BOME",
+      "mint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "Ban",
+      "mint": "9PR7nCP9DpcUotnDPVLUBUZKu5WAYkwrCUx9wDnSpump",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "jellyjelly",
+      "mint": "FeR8VBqNRSUD5NtXAj2n3j1dAHkZHfyDktKuLXD4pump",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "POPCAT",
+      "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 9,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "Pnut",
+      "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "TROLL",
+      "mint": "5UUH9RTDiSpq6HKS6bp4NdU9PNJpXRXuiw6ShBTBhgH2",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "MOODENG",
+      "mint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "neet",
+      "mint": "Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "MEW",
+      "mint": "MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 5,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "WOULD",
+      "mint": "J1Wpmugrooj1yMyQKrdZ2vwRXG5rhfx3vTnYE39gpump",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    },
+    {
+      "symbol": "ZEREBRO",
+      "mint": "8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn",
+      "standard": "spl",
+      "dataLength": 82,
+      "hasExtensions": false,
+      "decimals": 6,
+      "mintAuthorityActive": false,
+      "freezeAuthorityActive": false
+    }
+  ]
+}
