@@ -2,9 +2,11 @@
 set -euo pipefail
 
 # Idempotent setup for Solana (Agave) + Anchor CLI 0.31.1 inside WSL Ubuntu.
-# Matches protocol/Anchor.toml (anchor_version = "0.31.1").
+# Matches protocol/Anchor.toml (anchor_version = "0.31.1", solana_version = "4.4.2").
 
-export PATH="$HOME/.local/share/solana/install/active_release/bin:$HOME/.cargo/bin:$HOME/.avm/bin:$PATH"
+export PATH="$HOME/.local/share/solana/install/active_release/bin:$HOME/.avm/bin:$HOME/.cargo/bin:$PATH"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROTOCOL_DIR="$(cd "$SCRIPT_DIR/../protocol" && pwd)"
 
 echo "=== Checking system dependencies ==="
 sudo apt-get update -y
@@ -30,6 +32,10 @@ fi
 echo "=== Installing Anchor 0.31.1 ==="
 avm install 0.31.1
 avm use 0.31.1
+
+# Verify inside protocol/ so AVM respects [toolchain] solana_version in Anchor.toml
+# instead of downgrading Solana CLI to 2.1.0 (which lacks edition2024 support).
+cd "$PROTOCOL_DIR"
 
 echo "=== Verifying toolchain ==="
 rustc --version
