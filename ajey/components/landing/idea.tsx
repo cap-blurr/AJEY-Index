@@ -85,7 +85,7 @@ export default function Idea() {
       <section ref={root} id="idea" className={s.section} aria-labelledby="idea-title">
         <div className={s.stage}>
           <div className={s.zoom} data-zoom>
-            <Picture set="02-coin-pool-cannonball" alt={copy.idea.imageAlt} fill placeholder="blur" sizes="100vw" className={s.photo} />
+            <Picture set="02-coin-pool-cannonball" alt={copy.idea.imageAlt} fill placeholder="blur" sizes="(max-aspect-ratio: 5/4) 220vw, 240vw" className={s.photo} />
             <div className={s.wash} aria-hidden="true" />
           </div>
           <GoldCoins />

@@ -37,7 +37,7 @@ export default function SendOff() {
       <section ref={root} id="join" className={s.section} aria-labelledby="join-title">
         <div className={s.media}>
           <div className={s.pan} data-pan>
-            <Picture set="09-sendoff-convertible" alt={copy.sendoff.imageAlt} fill placeholder="blur" sizes="100vw" className={s.photo} />
+            <Picture set="09-sendoff-convertible" alt={copy.sendoff.imageAlt} fill placeholder="blur" sizes="(max-width: 899px) 170vw, (max-aspect-ratio: 5/4) 170vw, 115vw" className={s.photo} />
           </div>
           <div className={s.wash} aria-hidden="true" />
           <div className={s.streaks} data-streaks aria-hidden="true" />

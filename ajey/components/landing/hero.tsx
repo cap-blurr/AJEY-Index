@@ -39,7 +39,7 @@ export default function Hero() {
         <div className={s.stage}>
           <div className={s.scroll} data-scroll>
             <div className={s.zoom} data-zoom>
-              <Picture set="00-hero-golden-hour" alt={copy.hero.imageAlt} fill priority placeholder="blur" sizes="100vw" className={s.photo} />
+              <Picture set="00-hero-golden-hour" alt={copy.hero.imageAlt} fill priority placeholder="blur" sizes="(max-aspect-ratio: 5/4) 134vw, 115vw" className={s.photo} />
               <div className={s.wash} aria-hidden="true" />
             </div>
           </div>

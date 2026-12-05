@@ -12,24 +12,24 @@ const source = path.join(root, "public", "landing");
 const out = path.join(source, "v");
 const manifest = path.join(root, "lib", "landing", "images.gen.ts");
 
-// Device widths next/image would offer for a full-width photo, capped at the master's own width below.
-const FULL = [640, 750, 828, 1080, 1200];
+// Device widths offered for full-bleed / zoomed photos (up to 4K UHD), capped at the master's own width below.
+const FULL = [640, 750, 828, 1080, 1200, 1600, 1920, 2560, 3840];
 
-/** name → { file, widths } plus optional crops that produce their own master. */
+/** name → { file, widths } plus optional proportional square crops that produce their own master. */
 const SETS = {
   "00-hero-golden-hour": { file: "00-hero-golden-hour.jpg", widths: FULL },
   "01-porky-bad-night": { file: "01-porky-bad-night.jpg", widths: FULL },
   "02-coin-pool-cannonball": { file: "02-coin-pool-cannonball.jpg", widths: FULL },
-  "03-django-portrait": { file: "03-django-portrait.jpg", widths: [400, 480, 600, 800] },
-  "04-porky-portrait": { file: "04-porky-portrait.jpg", widths: [400, 480, 600, 800] },
-  "07a-lore-django-wakes": { file: "07a-lore-django-wakes.jpg", widths: [256, 320, 384, 480, 640] },
-  "07b-lore-porky-wakes": { file: "07b-lore-porky-wakes.jpg", widths: [256, 320, 384, 480, 640, 768] },
-  "08-lore-night-shift": { file: "08-lore-night-shift.jpg", widths: [512, 640, 750, 828, 1080] },
+  "03-django-portrait": { file: "03-django-portrait.jpg", widths: [400, 480, 600, 800, 1200, 1600] },
+  "04-porky-portrait": { file: "04-porky-portrait.jpg", widths: [400, 480, 600, 800, 1200, 1600] },
+  "07a-lore-django-wakes": { file: "07a-lore-django-wakes.jpg", widths: [256, 320, 384, 480, 640, 768, 1080, 1440] },
+  "07b-lore-porky-wakes": { file: "07b-lore-porky-wakes.jpg", widths: [256, 320, 384, 480, 640, 768, 1080, 1600] },
+  "08-lore-night-shift": { file: "08-lore-night-shift.jpg", widths: [512, 640, 750, 828, 1080, 1440, 1920, 2400] },
   "09-sendoff-convertible": { file: "09-sendoff-convertible.jpg", widths: FULL },
   "10-pool-daylight-original": { file: "10-pool-daylight-original.jpg", widths: FULL },
-  // The speech-bubble faces: the square the old scale(4) avatar showed, cut from each portrait (see ui.tsx).
-  "face-django": { file: "face-django.jpg", from: "03-django-portrait.jpg", crop: { left: 454, top: 11, width: 281, height: 281 }, widths: [64, 96, 128, 160, 192] },
-  "face-porky": { file: "face-porky.jpg", from: "04-porky-portrait.jpg", crop: { left: 446, top: 17, width: 281, height: 281 }, widths: [64, 96, 128, 160, 192] },
+  // The speech-bubble faces: proportional square crops from each portrait, independent of master resolution (see ui.tsx).
+  "face-django": { file: "face-django.jpg", from: "03-django-portrait.jpg", crop: { left: 454 / 1122, top: 11 / 1402, size: 281 / 1122 }, widths: [64, 96, 128, 160, 192, 256] },
+  "face-porky": { file: "face-porky.jpg", from: "04-porky-portrait.jpg", crop: { left: 446 / 1122, top: 17 / 1402, size: 281 / 1122 }, widths: [64, 96, 128, 160, 192, 256] },
 };
 
 // Quality targets match what next/image produced for quality=75: WebP 75 and AVIF scaled by sharp's 50/80 ratio.
@@ -47,7 +47,16 @@ async function main() {
   const entries = {};
   for (const [name, set] of Object.entries(SETS)) {
     if (set.crop) {
-      const master = await sharp(path.join(source, set.from)).extract(set.crop).jpeg({ quality: 92, progressive: true, mozjpeg: true }).toBuffer();
+      const srcPath = path.join(source, set.from);
+      const srcMeta = await sharp(srcPath).metadata();
+      const size = Math.round(srcMeta.width * set.crop.size);
+      const region = {
+        left: Math.round(srcMeta.width * set.crop.left),
+        top: Math.round(srcMeta.height * set.crop.top),
+        width: size,
+        height: size,
+      };
+      const master = await sharp(srcPath).extract(region).jpeg({ quality: 92, progressive: true, mozjpeg: true }).toBuffer();
       await writeFile(path.join(source, set.file), master);
     }
     const buffer = await readFile(path.join(source, set.file));
