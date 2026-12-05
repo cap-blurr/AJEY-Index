@@ -26,33 +26,274 @@
 .sub { margin: 1.1rem 0 1.5rem; max-width: 34rem; font-size: clamp(1.02rem, 1.25vw, 1.22rem); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7); }
 .ctas { display: flex; flex-wrap: wrap; gap: 0.8rem; }
 .ticker { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; }
+
+/* Interactive VHS Cold-Open Title Screen: translucent blurred dark-violet glass scrim lets the
+   4K sunset hero bleed through while keeping display type, primary actions, and scroll cue unmistakably clear. */
 .cover {
   position: absolute;
   inset: 0;
   z-index: 20;
   display: none;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
-  padding: 5.5rem var(--gutter);
-  background: #05010d;
-  font-family: var(--font-vhs), monospace;
-  font-size: 2rem;
-  letter-spacing: 0.1em;
-  color: #fff;
-  text-shadow: 2px 0 rgba(255, 0, 90, 0.8), -2px 0 rgba(0, 229, 255, 0.8);
+  padding: 4.8rem var(--gutter) 2.2rem;
+  background:
+    radial-gradient(ellipse 75% 60% at 50% 42%, rgba(255, 46, 136, 0.2), transparent 68%),
+    linear-gradient(180deg, rgba(8, 2, 20, 0.8) 0%, rgba(11, 3, 26, 0.72) 50%, rgba(7, 2, 18, 0.9) 100%);
+  backdrop-filter: blur(10px) saturate(1.25);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  text-align: center;
 }
-/* Tracking lines. The layer is one 220px band taller than the cover and slides down by that band, which looks
-   exactly like scrolling the background but runs on the compositor instead of repainting the cover each step. */
-.cover::after {
+/* Tracking lines on the compositor instead of repainting the cover each step. */
+.cover::before {
   content: "";
   position: absolute;
   inset: -220px 0 0;
-  background: repeating-linear-gradient(180deg, transparent 0 46%, rgba(255, 255, 255, 0.12) 46% 48%, transparent 48% 100%);
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, transparent 0 46%, rgba(255, 255, 255, 0.08) 46% 48%, transparent 48% 100%);
   background-size: 100% 220px;
-  animation: tracking 0.9s steps(6) infinite;
+  animation: tracking 1.1s steps(6) infinite;
 }
 @keyframes tracking { to { transform: translateY(220px); } }
-@media (max-width: 899px) { .cover::after { display: none; } }
+
+.coverOsd {
+  position: absolute;
+  top: 5.5rem;
+  left: var(--gutter);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-vhs), monospace;
+  font-size: clamp(1.3rem, 2.1vw, 1.9rem);
+  line-height: 1;
+  letter-spacing: 0.1em;
+  color: #fff;
+  text-shadow: 2px 0 rgba(255, 0, 90, 0.8), -2px 0 rgba(0, 229, 255, 0.8);
+  user-select: none;
+}
+.osdState {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.osdMeta {
+  margin-left: 0.35rem;
+  padding: 0.12rem 0.45rem;
+  border: 1px solid rgba(255, 244, 251, 0.32);
+  border-radius: 4px;
+  background: rgba(13, 4, 32, 0.5);
+  font-size: 0.72em;
+  letter-spacing: 0.12em;
+  color: rgba(255, 244, 251, 0.9);
+  text-shadow: none;
+}
+
+.coverCenter {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 44rem;
+}
+.coverHeading {
+  display: grid;
+  justify-items: center;
+  line-height: 0.96;
+}
+.coverTop { font-size: clamp(2.2rem, 5.2vw, 5.3rem); }
+.coverPunch { font-size: clamp(2.7rem, 6.2vw, 6.2rem); line-height: 1; margin-top: -0.1em; }
+.coverSub {
+  margin: clamp(0.85rem, 2vh, 1.35rem) 0 clamp(1.25rem, 2.8vh, 1.9rem);
+  max-width: 34rem;
+  font-size: clamp(1rem, 1.25vw, 1.18rem);
+  line-height: 1.55;
+  color: rgba(255, 244, 251, 0.9);
+  text-shadow: 0 2px 14px rgba(5, 1, 13, 0.85);
+}
+.coverActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem;
+}
+.playButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 52px;
+  padding: 0 1.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pink-deep);
+  color: #fff;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 10px 28px rgba(5, 1, 13, 0.55),
+    0 4px 20px rgba(223, 22, 119, 0.45);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s, background-color 0.22s;
+}
+.playButton:hover {
+  background: #ee1d82;
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+    0 14px 34px rgba(5, 1, 13, 0.65),
+    0 6px 26px rgba(255, 46, 136, 0.65);
+}
+.playButton:active { transform: translateY(0); }
+.coverSecondary { min-height: 52px; padding: 0 1.55rem; font-size: 1.02rem; }
+
+/* High-visibility pulsating scroll CTA inviting the visitor to scroll down through the tape. */
+.scrollCta {
+  margin-top: clamp(1.45rem, 3.6vh, 2.5rem);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  border: 0;
+  background: transparent;
+  padding: 0.25rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.scrollPill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  padding: 0.5rem 1.35rem 0.5rem 0.95rem;
+  border-radius: 999px;
+  border: 1.5px solid rgba(0, 229, 255, 0.72);
+  background: rgba(11, 3, 28, 0.8);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 8px 26px rgba(5, 1, 13, 0.62),
+    0 0 22px rgba(0, 229, 255, 0.32);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s, background-color 0.24s, box-shadow 0.24s;
+  animation: scrollCuePulse 2s ease-in-out infinite;
+}
+.scrollPill::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(0, 229, 255, 0.65);
+  pointer-events: none;
+  animation: scrollRingRipple 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.scrollCta:hover .scrollPill {
+  border-color: var(--aqua);
+  background: rgba(16, 6, 40, 0.94);
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.24),
+    0 12px 30px rgba(5, 1, 13, 0.7),
+    0 0 32px rgba(0, 229, 255, 0.55);
+}
+.scrollLabel {
+  font-family: var(--font-vhs), monospace;
+  font-size: clamp(1.25rem, 1.7vw, 1.45rem);
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff4fb;
+  text-shadow: 0 0 12px rgba(0, 229, 255, 0.5);
+}
+.scrollWheel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 244, 251, 0.92);
+}
+.wheelDot {
+  animation: scrollWheelDrop 1.7s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.chevronStack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0;
+}
+.chevTop {
+  color: var(--aqua);
+  animation: chevronCascade 1.5s ease-in-out infinite;
+}
+.chevBottom {
+  margin-top: -10px;
+  color: var(--pink);
+  animation: chevronCascade 1.5s ease-in-out 0.28s infinite;
+}
+
+@keyframes scrollCuePulse {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    border-color: rgba(0, 229, 255, 0.62);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+      0 8px 26px rgba(5, 1, 13, 0.62),
+      0 0 18px rgba(0, 229, 255, 0.25);
+  }
+  50% {
+    transform: translateY(3px) scale(1.035);
+    border-color: rgba(0, 229, 255, 1);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+      0 12px 32px rgba(5, 1, 13, 0.7),
+      0 0 34px rgba(0, 229, 255, 0.58),
+      0 0 18px rgba(255, 46, 136, 0.32);
+  }
+}
+@keyframes scrollRingRipple {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12, 1.38);
+  }
+}
+@keyframes scrollWheelDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(7px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+@keyframes chevronCascade {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(-2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(4px);
+  }
+}
 
 /* Desktop: the pin's extra height is the scroll that plays the intro (hero-player.ts); the hero holds still meanwhile.
    It keys off .motion-ok, which the boot script sets before the first paint, so the layout is final from the start. */
@@ -62,10 +303,18 @@
   :global(html.hero-open) .scroll,
   :global(html.hero-open) .zoom { will-change: transform; }
 }
-/* Nothing under the opaque cover is painted until the intro opens it, so the first frame only draws the cover. */
-:global(html.motion-started:not(.hero-open):not(.hero-played)) .stage,
-:global(html.motion-started:not(.hero-open):not(.hero-played)) .fade,
-:global(html.motion-started:not(.hero-open):not(.hero-played)) .grid { visibility: hidden; }
+
+@media (max-width: 899px) {
+  .cover {
+    position: fixed;
+    z-index: 42;
+    padding: 5rem var(--gutter) 3rem;
+  }
+  .cover::before { display: none; }
+  .coverOsd { top: 4.5rem; font-size: 1.2rem; }
+  .scrollPill { min-height: 46px; padding: 0.45rem 1.15rem 0.45rem 0.85rem; }
+}
+
 @media (max-aspect-ratio: 5/4) {
   .hero { height: auto; min-height: 0; display: flex; flex-direction: column; padding-top: 60px; }
   .stage { position: relative; left: auto; top: auto; width: 100%; aspect-ratio: 4 / 3; transform: none; overflow: hidden; }
@@ -75,4 +324,13 @@
   .grid { display: none; }
   .copy { position: relative; left: auto; right: auto; bottom: auto; padding: 1.4rem var(--gutter) 1.8rem; }
   .ticker { position: relative; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover::before,
+  .scrollPill,
+  .scrollPill::after,
+  .wheelDot,
+  .chevTop,
+  .chevBottom { animation: none; }
 }
