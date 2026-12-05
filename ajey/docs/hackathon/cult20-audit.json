@@ -1,7 +1,17 @@
 {
-  "auditedAt": "2026-12-04T23:03:20.924Z",
+  "auditedAt": "2026-12-05T00:34:49.880Z",
   "rpcEndpoint": "https://api.mainnet-beta.solana.com",
-  "coingeckoEnriched": false,
+  "coingeckoEnriched": true,
+  "computedBy": "AjeyMarkets",
+  "attribution": {
+    "coingecko": "Data provided by CoinGecko",
+    "geckoterminal": "On-chain data provided by GeckoTerminal"
+  },
+  "endpointCounts": {
+    "multi": 1,
+    "info": 20,
+    "topHolders": 20
+  },
   "basket": {
     "id": "meme20",
     "ticker": "CULT20",
@@ -36,6 +46,28 @@
       "maxToken2022AllowedAtSize": 10
     }
   },
+  "weightingComparison": {
+    "equalEffectiveN": 20,
+    "mcapEffectiveN": 9.34,
+    "sqrtCappedEffectiveN": 16.18,
+    "mcapMaxWeightPct": 18.47,
+    "sqrtCappedMaxWeightPct": 10
+  },
+  "capacityCap": {
+    "maxBasketTvlUsd": 118742.84,
+    "bottleneck": {
+      "mint": "2Wu1g2ft7qZHfTpfzP3wLdfPeV1is4EwQ3CXBfRYAciD",
+      "symbol": "GOHOME",
+      "impliedCapUsd": 118742.84
+    }
+  },
+  "verdictCounts": {
+    "ADMIT": 6,
+    "WATCH": 14,
+    "REDEEM_ONLY": 0,
+    "REJECT": 0
+  },
+  "warnings": [],
   "constituents": [
     {
       "symbol": "GOHOME",
@@ -45,7 +77,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 58.9568847893,
+      "marketCapUsd": 30929926.7596508,
+      "fdvUsd": 589546410.138283,
+      "liquidityUsd": 252250.46078688194,
+      "volume24hUsd": 70124.8826036745,
+      "topPoolAddresses": [
+        "Cey9E5WixJCre9qa3nwBB2SZKjPF1PEbh94ingxFeBrs"
+      ],
+      "gtScore": 78.38961038961038,
+      "holderCount": 27159,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "gohome",
+      "rawTop10Pct": 96.1163,
+      "lpAdjustedTop10Pct": 96.1163,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 5045.01,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 96.1% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 4.25
     },
     {
       "symbol": "PENGU",
@@ -55,7 +113,34 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.003310821958,
+      "marketCapUsd": 208119579.656673,
+      "fdvUsd": 254015426.862308,
+      "liquidityUsd": 2217791.5962120583,
+      "volume24hUsd": 2728053.05665627,
+      "topPoolAddresses": [
+        "FAqh648xeeaTqL7du49sztp9nfj5PjRQrfvaMccyd9cz"
+      ],
+      "gtScore": 42.320454545454545,
+      "holderCount": 562473,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "pudgy-penguins",
+      "rawTop10Pct": 42.7045,
+      "lpAdjustedTop10Pct": 42.7045,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 44355.83,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 70,
+        "flags": [
+          "Elevated Top-10 concentration 42.7%",
+          "GT Score 42 (<60)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 10
     },
     {
       "symbol": "TRUMP",
@@ -65,7 +150,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.6885030312,
+      "marketCapUsd": 202329033.32207,
+      "fdvUsd": 688502145.603824,
+      "liquidityUsd": 4085867.471619269,
+      "volume24hUsd": 5316191.01271464,
+      "topPoolAddresses": [
+        "3C5YE97HADPDxZehYq9Cis8AXr9aNyrUsczKzE1nDbW9"
+      ],
+      "gtScore": 87.01298701298701,
+      "holderCount": 694123,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "official-trump",
+      "rawTop10Pct": 88.0433,
+      "lpAdjustedTop10Pct": 88.0433,
+      "excludedPoolHolders": 1,
+      "depthBudgetUsd": 81717.35,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 88.0% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 10
     },
     {
       "symbol": "Bonk",
@@ -75,7 +186,34 @@
       "hasExtensions": false,
       "decimals": 5,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.00000168460922,
+      "marketCapUsd": 148235947.045015,
+      "fdvUsd": 148235947.070291,
+      "liquidityUsd": 1244348.3612756405,
+      "volume24hUsd": 1223891.95520188,
+      "topPoolAddresses": [
+        "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9"
+      ],
+      "gtScore": 59.55863636363637,
+      "holderCount": 1015166,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "bonk",
+      "rawTop10Pct": 40.7219,
+      "lpAdjustedTop10Pct": 40.7219,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 24886.97,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 70,
+        "flags": [
+          "Elevated Top-10 concentration 40.7%",
+          "GT Score 60 (<60)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 9.3
     },
     {
       "symbol": "USELESS",
@@ -85,7 +223,31 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.06672468694,
+      "marketCapUsd": 66720707.612443,
+      "fdvUsd": 66663094.2203055,
+      "liquidityUsd": 1779959.8919675928,
+      "volume24hUsd": 1989864.88937186,
+      "topPoolAddresses": [
+        "Q2sPHPdUWFMg7M7wwrQKLrn619cAucfRsmhVJffodSp"
+      ],
+      "gtScore": 68.45048701298701,
+      "holderCount": 70989,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "useless-3",
+      "rawTop10Pct": 39.1134,
+      "lpAdjustedTop10Pct": 39.1134,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 35599.2,
+      "risk": {
+        "verdict": "ADMIT",
+        "score": 100,
+        "flags": [],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 6.24
     },
     {
       "symbol": "$WIF",
@@ -95,7 +257,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.1137982394,
+      "marketCapUsd": 113676064.651014,
+      "fdvUsd": 113665806.737911,
+      "liquidityUsd": 2293602.675971,
+      "volume24hUsd": 1042785.30205868,
+      "topPoolAddresses": [
+        "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx"
+      ],
+      "gtScore": 89.6103896103896,
+      "holderCount": 264911,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "dogwifcoin",
+      "rawTop10Pct": 45.2367,
+      "lpAdjustedTop10Pct": 45.2367,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 45872.05,
+      "risk": {
+        "verdict": "ADMIT",
+        "score": 90,
+        "flags": [
+          "Elevated Top-10 concentration 45.2%"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 8.15
     },
     {
       "symbol": "Fartcoin",
@@ -105,7 +293,31 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.05701679024,
+      "marketCapUsd": 57011857.8702004,
+      "fdvUsd": 57011857.8702004,
+      "liquidityUsd": 4193932.406685458,
+      "volume24hUsd": 2400741.10574338,
+      "topPoolAddresses": [
+        "Bzc9NZfMqkXR6fz1DBph7BDf9BroyEf6pnzESP7v5iiw"
+      ],
+      "gtScore": 82.58620129870128,
+      "holderCount": 188087,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "fartcoin",
+      "rawTop10Pct": 33.8946,
+      "lpAdjustedTop10Pct": 33.8946,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 83878.65,
+      "risk": {
+        "verdict": "ADMIT",
+        "score": 100,
+        "flags": [],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 5.77
     },
     {
       "symbol": "ANSEM",
@@ -115,7 +327,33 @@
       "hasExtensions": true,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.01491616906,
+      "marketCapUsd": 14876829.2425279,
+      "fdvUsd": 14876660.0467229,
+      "liquidityUsd": 538839.6427175794,
+      "volume24hUsd": 1272845.23883651,
+      "topPoolAddresses": [
+        "FnzKY6x7entQ1eR3D225dQyT7ybfka4PskBMQhb8L3CC"
+      ],
+      "gtScore": 90.64935064935065,
+      "holderCount": 153344,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "the-black-bull",
+      "rawTop10Pct": 59.5116,
+      "lpAdjustedTop10Pct": 57.8991,
+      "excludedPoolHolders": 1,
+      "depthBudgetUsd": 10776.79,
+      "risk": {
+        "verdict": "ADMIT",
+        "score": 90,
+        "flags": [
+          "Elevated Top-10 concentration 57.9%"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 2.95
     },
     {
       "symbol": "MELANIA",
@@ -125,7 +363,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.03966043481,
+      "marketCapUsd": 39660237.0935007,
+      "fdvUsd": 39660237.3107268,
+      "liquidityUsd": 4664770.470138391,
+      "volume24hUsd": 15934.4029097248,
+      "topPoolAddresses": [
+        "9DiruRpjnAnzhn6ts5HGLouHtJrT1JGsPbXNYCrFz2ad"
+      ],
+      "gtScore": 79.01298701298701,
+      "holderCount": 219767,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "melania-meme",
+      "rawTop10Pct": 90.2137,
+      "lpAdjustedTop10Pct": 80.134,
+      "excludedPoolHolders": 1,
+      "depthBudgetUsd": 93295.41,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 80.1% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 4.81
     },
     {
       "symbol": "BOME",
@@ -135,7 +399,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.0003824615525,
+      "marketCapUsd": 26389716.9204891,
+      "fdvUsd": 26338900.4607948,
+      "liquidityUsd": 3908548.4225670835,
+      "volume24hUsd": 1596718.85705212,
+      "topPoolAddresses": [
+        "DSUvc5qf5LJHHV5e2tD184ixotSnCnwj7i4jJa4Xsrmt"
+      ],
+      "gtScore": 89.6103896103896,
+      "holderCount": 92575,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "book-of-meme",
+      "rawTop10Pct": 70.1244,
+      "lpAdjustedTop10Pct": 70.1244,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 78170.97,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 70.1% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 3.92
     },
     {
       "symbol": "Ban",
@@ -145,7 +435,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.04348949377,
+      "marketCapUsd": 43487835.0454923,
+      "fdvUsd": 41855241.0812515,
+      "liquidityUsd": 914930.2865793717,
+      "volume24hUsd": 547269.767234209,
+      "topPoolAddresses": [
+        "DmAsjXoceoL5vTKZbYpTpXPo7MKm16FMfNMm3PJFiUha"
+      ],
+      "gtScore": 91.68831168831169,
+      "holderCount": 25737,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "comedian",
+      "rawTop10Pct": 61.0838,
+      "lpAdjustedTop10Pct": 61.0838,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 18298.61,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 61.1% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 5.04
     },
     {
       "symbol": "jellyjelly",
@@ -155,7 +471,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.03004504818,
+      "marketCapUsd": 30045021.1164488,
+      "fdvUsd": 30044025.98354,
+      "liquidityUsd": 1717388.158574119,
+      "volume24hUsd": 643852.146350323,
+      "topPoolAddresses": [
+        "3bC2e2RxcfvF9oP22LvbaNsVwoS2T98q6ErCRoayQYdq"
+      ],
+      "gtScore": 91.68831168831169,
+      "holderCount": 33621,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "jelly-my-jelly",
+      "rawTop10Pct": 75.2065,
+      "lpAdjustedTop10Pct": 75.2065,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 34347.76,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 75.2% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 4.19
     },
     {
       "symbol": "POPCAT",
@@ -165,7 +507,34 @@
       "hasExtensions": false,
       "decimals": 9,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.02186382431,
+      "marketCapUsd": 21426081.4688251,
+      "fdvUsd": 21425027.4002004,
+      "liquidityUsd": 4013983.506854963,
+      "volume24hUsd": 1109257.78496125,
+      "topPoolAddresses": [
+        "FRhB8L7Y9Qq41qZXYLtC2nw8An1RJfLLxRF2x9RwLLMo"
+      ],
+      "gtScore": 56.09610389610389,
+      "holderCount": 137241,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "popcat",
+      "rawTop10Pct": 42.1652,
+      "lpAdjustedTop10Pct": 42.1652,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 80279.67,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 70,
+        "flags": [
+          "Elevated Top-10 concentration 42.2%",
+          "GT Score 56 (<60)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 3.54
     },
     {
       "symbol": "Pnut",
@@ -175,7 +544,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.02286552567,
+      "marketCapUsd": 22861879.7416202,
+      "fdvUsd": 22861879.7416202,
+      "liquidityUsd": 1728652.0793685042,
+      "volume24hUsd": 446886.961896562,
+      "topPoolAddresses": [
+        "4AZRPNEfCJ7iw28rJu5aUyeQhYcvdcNm8cswyL51AY9i"
+      ],
+      "gtScore": 84.00000000000001,
+      "holderCount": 83402,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "peanut-the-squirrel",
+      "rawTop10Pct": 71.9476,
+      "lpAdjustedTop10Pct": 71.9476,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 34573.04,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 71.9% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 3.65
     },
     {
       "symbol": "TROLL",
@@ -185,7 +580,31 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.01947625835,
+      "marketCapUsd": 19451768.7538286,
+      "fdvUsd": 19451768.7538286,
+      "liquidityUsd": 1030227.36507154,
+      "volume24hUsd": 419218.96100622,
+      "topPoolAddresses": [
+        "4w2cysotX6czaUGmmWg13hDpY4QEMG2CzeKYEQyK9Ama"
+      ],
+      "gtScore": 81.6795,
+      "holderCount": 68842,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "troll-2",
+      "rawTop10Pct": 30.7741,
+      "lpAdjustedTop10Pct": 27.7785,
+      "excludedPoolHolders": 1,
+      "depthBudgetUsd": 20604.55,
+      "risk": {
+        "verdict": "ADMIT",
+        "score": 100,
+        "flags": [],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 3.37
     },
     {
       "symbol": "MOODENG",
@@ -195,7 +614,34 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.02207700319,
+      "marketCapUsd": 21854823.9617997,
+      "fdvUsd": 21854823.9617997,
+      "liquidityUsd": 1353518.6797249326,
+      "volume24hUsd": 312271.838695369,
+      "topPoolAddresses": [
+        "22WrmyTj8x2TRVQen3fxxi2r4Rn6JDHWoMTpsSmn8RUd"
+      ],
+      "gtScore": 58.4955,
+      "holderCount": 68210,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "moo-deng",
+      "rawTop10Pct": 58.1851,
+      "lpAdjustedTop10Pct": 58.1851,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 27070.37,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 70,
+        "flags": [
+          "Elevated Top-10 concentration 58.2%",
+          "GT Score 58 (<60)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 3.57
     },
     {
       "symbol": "neet",
@@ -205,7 +651,31 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.01843760933,
+      "marketCapUsd": 18432920.1510751,
+      "fdvUsd": 18432920.1510751,
+      "liquidityUsd": 1003610.0814204912,
+      "volume24hUsd": 790081.912614627,
+      "topPoolAddresses": [
+        "5wNu5QhdpRGrL37ffcd6TMMqZugQgxwafgz477rShtHy"
+      ],
+      "gtScore": 84.3417857142857,
+      "holderCount": 35900,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "neet",
+      "rawTop10Pct": 19.5034,
+      "lpAdjustedTop10Pct": 17.687,
+      "excludedPoolHolders": 1,
+      "depthBudgetUsd": 20072.2,
+      "risk": {
+        "verdict": "ADMIT",
+        "score": 100,
+        "flags": [],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 3.28
     },
     {
       "symbol": "MEW",
@@ -215,7 +685,33 @@
       "hasExtensions": false,
       "decimals": 5,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.0002384102706,
+      "marketCapUsd": 21192024.0528311,
+      "fdvUsd": 21191185.3036554,
+      "liquidityUsd": 2862631.6694085137,
+      "volume24hUsd": 857158.790914524,
+      "topPoolAddresses": [
+        "879F697iuDJGMevRkRcnW21fcXiAeLJK1ffsw2ATebce"
+      ],
+      "gtScore": 86.49350649350649,
+      "holderCount": 156483,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "cat-in-a-dogs-world",
+      "rawTop10Pct": 77.3341,
+      "lpAdjustedTop10Pct": 77.3341,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 57252.63,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 77.3% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 3.52
     },
     {
       "symbol": "WOULD",
@@ -225,7 +721,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.002793404365,
+      "marketCapUsd": 2791874.12274598,
+      "fdvUsd": 2791874.12274598,
+      "liquidityUsd": 125691.12483481834,
+      "volume24hUsd": 6148.8922026694,
+      "topPoolAddresses": [
+        "Hga48QXtpCgLSTsfysDirPJzq8aoBPjvePUgmXhFGDro"
+      ],
+      "gtScore": 33.84415584415585,
+      "holderCount": 6456,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "would",
+      "rawTop10Pct": 15.1304,
+      "lpAdjustedTop10Pct": 15.1304,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 2513.82,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 80,
+        "flags": [
+          "GT Score 34 (<60)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 1.28
     },
     {
       "symbol": "ZEREBRO",
@@ -235,7 +757,33 @@
       "hasExtensions": false,
       "decimals": 6,
       "mintAuthorityActive": false,
-      "freezeAuthorityActive": false
+      "freezeAuthorityActive": false,
+      "priceUsd": 0.01739332971,
+      "marketCapUsd": 17392381.8790268,
+      "fdvUsd": 17392381.8790268,
+      "liquidityUsd": 1336637.745636855,
+      "volume24hUsd": 573702.711416875,
+      "topPoolAddresses": [
+        "3sjNoCnkkhWPVXYGDtem8rCciHSGc9jSFZuUAzKbvRVp"
+      ],
+      "gtScore": 91.68831168831169,
+      "holderCount": 52140,
+      "devHoldingPct": null,
+      "isHoneypot": "unknown",
+      "coingeckoCoinId": "zerebro",
+      "rawTop10Pct": 74.72,
+      "lpAdjustedTop10Pct": 74.72,
+      "excludedPoolHolders": 0,
+      "depthBudgetUsd": 26732.75,
+      "risk": {
+        "verdict": "WATCH",
+        "score": 75,
+        "flags": [
+          "LP-adjusted Top-10 concentration 74.7% (>60%)"
+        ],
+        "computedBy": "AjeyMarkets"
+      },
+      "sqrtCappedWeightPct": 3.19
     }
   ]
 }
