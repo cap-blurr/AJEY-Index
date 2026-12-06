@@ -29,6 +29,8 @@ import {
   RefreshCw,
   Download,
   BookOpen,
+  Eye,
+  FlaskConical,
 } from "lucide-react";
 import {
   indexes,
@@ -49,8 +51,25 @@ const loadingView = (label: string) =>
   };
 const Onchain = dynamic(() => import("@/components/onchain"), { loading: loadingView("Loading the on-chain desk…") });
 const Lending = dynamic(() => import("@/components/lending"), { loading: loadingView("Loading lending…") });
+const DiscoverMetas = dynamic(() => import("@/components/lab/discover-metas"), { loading: loadingView("Loading CoinGecko Meta Radar…") });
+const ComposeStudio = dynamic(() => import("@/components/lab/compose-studio"), { loading: loadingView("Loading Compose & Backtest studio…") });
+const WalletAudit = dynamic(() => import("@/components/lab/wallet-audit"), { loading: loadingView("Loading Solana Wallet Risk Audit…") });
+import BasketTray from "@/components/lab/basket-tray";
+import {
+  BASKET_STORAGE_KEY,
+  DEFAULT_BASKET_DRAFT,
+  MAX_BASKET_CONSTITUENTS,
+  type BasketDraft,
+  type BasketDraftItem,
+} from "@/components/lab/basket-state";
+import type { RiskVerdict } from "@/lib/coingecko/risk-engine";
+import type { TokenStandard } from "@/lib/coingecko/solana-mints";
 
 type View =
+  | "Discover & Metas"
+  | "Compose & Backtest"
+  | "Vaults & Trade"
+  | "Wallet Audit"
   | "Explore"
   | "Sandbox"
   | "On-chain"
@@ -58,6 +77,19 @@ type View =
   | "Compose"
   | "Meteora"
   | "Lend & borrow";
+
+const PRIMARY_VIEWS: View[] = [
+  "Discover & Metas",
+  "Compose & Backtest",
+  "Vaults & Trade",
+  "Wallet Audit",
+];
+const PAPER_SANDBOX_VIEWS: Array<{ id: View; label: string }> = [
+  { id: "Sandbox", label: "Sample Catalog" },
+  { id: "My portfolio", label: "Paper Portfolio" },
+  { id: "Compose", label: "Sample Blend" },
+  { id: "Lend & borrow", label: "Paper Lending" },
+];
 type Provider = {
   signTransaction?: (transaction: Transaction) => Promise<Transaction>;
   publicKey?: { toString(): string };
@@ -196,7 +228,11 @@ function Modal({
 }
 
 export default function Home() {
-  const [view, setView] = useState<View>("Explore"),
+  const [view, setView] = useState<View>("Discover & Metas"),
+    [xray, setXray] = useState(false),
+    [vaultDesk, setVaultDesk] = useState<"indexes" | "onchain" | "meteora">("indexes"),
+    [basketDraft, setBasketDraft] = useState<BasketDraft>(DEFAULT_BASKET_DRAFT),
+    [loadingCult20, setLoadingCult20] = useState(false),
     [category, setCategory] = useState("All indexes"),
     [query, setQuery] = useState(""),
     [sort, setSort] = useState("featured"),
@@ -248,7 +284,19 @@ export default function Home() {
       setToast("Saved simulation could not be read. Start a new position.");
     }
     setLoaded(true);
+    try {
+      const savedDraft = JSON.parse(localStorage.getItem(BASKET_STORAGE_KEY) || "null");
+      if (savedDraft && Array.isArray(savedDraft.items)) {
+        setBasketDraft({ ...DEFAULT_BASKET_DRAFT, ...savedDraft });
+      }
+    } catch {}
   }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(BASKET_STORAGE_KEY, JSON.stringify(basketDraft));
+    } catch {}
+  }, [basketDraft, loaded]);
   useEffect(() => {
     if (!loaded) return;
     try {
@@ -413,10 +461,89 @@ export default function Home() {
     }
   }
   useEffect(() => {
-    if (view === "Meteora" && poolState === "idle") void fetchPools(1);
+    if ((view === "Meteora" || (view === "Vaults & Trade" && vaultDesk === "meteora")) && poolState === "idle")
+      void fetchPools(1);
     // Load once when this view opens; manual refresh and pagination own subsequent loads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view]);
+  }, [view, vaultDesk]);
+
+  async function loadCult20IntoTray(openComposerAfter = false) {
+    setLoadingCult20(true);
+    try {
+      const res = await fetch("/api/cg/cult20-audit");
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to load CULT20 recipe.");
+      const items: BasketDraftItem[] = (json.constituents ?? []).map(
+        (c: Record<string, unknown>) => ({
+          mint: String(c.mint),
+          symbol: String(c.symbol),
+          name: String(c.name),
+          imageUrl: null,
+          standard: ((c.standard as TokenStandard) ?? "spl"),
+          decimals: typeof c.decimals === "number" ? c.decimals : 6,
+          priceUsd: Number(c.livePriceUsd ?? c.referencePrice ?? 0),
+          marketCapUsd: Number(c.marketCapUsd ?? 1),
+          liquidityUsd: Number(c.liquidityUsd ?? 25_000),
+          volume24hUsd: Number(c.volume24hUsd ?? 0),
+          gtScore: c.gtScore != null ? Number(c.gtScore) : null,
+          lpAdjustedTop10Pct:
+            c.lpAdjustedTop10Pct != null ? Number(c.lpAdjustedTop10Pct) : null,
+          verdict:
+            ((c.risk as { verdict?: RiskVerdict } | undefined)?.verdict ?? "ADMIT"),
+        }),
+      );
+      setBasketDraft({
+        name: "The Culture 20",
+        ticker: "CULT20",
+        metaTag: "cult20",
+        rule: "sqrt_mcap_capped",
+        maxCapPct: 10,
+        sleeveAsset: "GLDx",
+        sleevePct: 0,
+        mintFeeBps: 10,
+        streamingFeeBps: 200,
+        items,
+      });
+      setToast("Loaded all 20 CULT20 constituents with live Solana & CoinGecko checks.");
+      if (openComposerAfter) {
+        setView("Compose & Backtest");
+      }
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "Could not load CULT20.");
+    } finally {
+      setLoadingCult20(false);
+    }
+  }
+
+  function toggleDraftToken(item: BasketDraftItem) {
+    setBasketDraft((prev) => {
+      const exists = prev.items.some((x) => x.mint === item.mint);
+      if (exists) {
+        return { ...prev, items: prev.items.filter((x) => x.mint !== item.mint) };
+      }
+      if (prev.items.length >= MAX_BASKET_CONSTITUENTS) {
+        return prev;
+      }
+      return { ...prev, items: [...prev.items, item] };
+    });
+  }
+
+  function bunchDraftTokens(
+    meta: { name: string; ticker: string; metaTag: string },
+    items: BasketDraftItem[],
+  ) {
+    setBasketDraft((prev) => ({
+      ...prev,
+      name: meta.name,
+      ticker: meta.ticker,
+      metaTag: meta.metaTag,
+      items: items.slice(0, MAX_BASKET_CONSTITUENTS),
+    }));
+    setToast(`Bunched ${items.length} Solana tokens into ${meta.name}.`);
+    setView("Compose & Backtest");
+  }
+
+  const inPaperSandbox = PAPER_SANDBOX_VIEWS.some((v) => v.id === view);
   function exportBasket() {
     const blob = new Blob(
       [
@@ -459,32 +586,50 @@ export default function Home() {
         <button
           className="brand-button"
           aria-label="Ajey home"
-          onClick={() => setView("Explore")}
+          onClick={() => setView("Discover & Metas")}
         >
           <Logo />
         </button>
         <nav aria-label="Main navigation">
-          {(
-            [
-              "Explore",
-              "On-chain",
-              "My portfolio",
-              "Lend & borrow",
-              "Compose",
-              "Sandbox",
-            ] as View[]
-          ).map((v) => (
-            <button
-              key={v}
-              className={view === v ? "active" : ""}
-              onClick={() => setView(v)}
-            >
-              {v}
-              {v === "Compose" && <span className="nav-new">NEW</span>}
-            </button>
-          ))}
+          {PRIMARY_VIEWS.map((v) => {
+            const isVaultActive =
+              v === "Vaults & Trade" &&
+              (view === "Vaults & Trade" ||
+                view === "Explore" ||
+                view === "On-chain" ||
+                view === "Meteora");
+            const active = view === v || isVaultActive;
+            return (
+              <button
+                key={v}
+                className={active ? "active" : ""}
+                onClick={() => setView(v)}
+              >
+                {v}
+                {v === "Compose & Backtest" && basketDraft.items.length > 0 && (
+                  <span className="nav-new">{basketDraft.items.length}</span>
+                )}
+              </button>
+            );
+          })}
         </nav>
         <div className="header-right">
+          <button
+            type="button"
+            className={xray ? "xray-toggle active" : "xray-toggle"}
+            onClick={() => setXray((x) => !x)}
+            aria-pressed={xray}
+            title="Show live CoinGecko API endpoints powering each view"
+          >
+            <Eye size={14} /> API X-Ray
+          </button>
+          <button
+            type="button"
+            className={inPaperSandbox ? "sandbox-drawer-btn active" : "sandbox-drawer-btn"}
+            onClick={() => setView(inPaperSandbox ? "Discover & Metas" : "Sandbox")}
+          >
+            <FlaskConical size={14} /> Paper Sandbox
+          </button>
           <span className="network">
             <i /> Solana
           </span>
@@ -499,11 +644,164 @@ export default function Home() {
           </button>
         </div>
       </header>
+      {inPaperSandbox && (
+        <div className="paper-sandbox-bar" role="navigation" aria-label="Paper sandbox views">
+          <span className="paper-sandbox-tag">SIMULATED PAPER SANDBOX</span>
+          <div className="paper-sandbox-links">
+            {PAPER_SANDBOX_VIEWS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={view === item.id ? "active" : ""}
+                onClick={() => setView(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="paper-exit-btn"
+            onClick={() => setView("Discover & Metas")}
+          >
+            Exit to Live Markets <ArrowRight size={14} />
+          </button>
+        </div>
+      )}
       <main>
+        {view === "Discover & Metas" && (
+          <div className="discover-layout">
+            <DiscoverMetas
+              draft={basketDraft}
+              xray={xray}
+              onToggleToken={toggleDraftToken}
+              onBunchTokens={bunchDraftTokens}
+              onLoadCult20={loadCult20IntoTray}
+              onNotify={setToast}
+            />
+            <BasketTray
+              draft={basketDraft}
+              onRemoveMint={(mint) =>
+                setBasketDraft((prev) => ({
+                  ...prev,
+                  items: prev.items.filter((i) => i.mint !== mint),
+                }))
+              }
+              onClear={() =>
+                setBasketDraft((prev) => ({ ...prev, items: [] }))
+              }
+              onLoadCult20={() => void loadCult20IntoTray(false)}
+              loadingCult20={loadingCult20}
+              onOpenComposer={() => setView("Compose & Backtest")}
+            />
+          </div>
+        )}
+        {view === "Compose & Backtest" && (
+          <ComposeStudio
+            draft={basketDraft}
+            xray={xray}
+            onChangeDraft={(updater) => setBasketDraft(updater)}
+            onLoadCult20={loadCult20IntoTray}
+            onOpenVaults={() => {
+              setVaultDesk("onchain");
+              setView("Vaults & Trade");
+            }}
+            onBackToDiscover={() => setView("Discover & Metas")}
+            onNotify={setToast}
+          />
+        )}
+        {view === "Wallet Audit" && (
+          <WalletAudit
+            connectedAddress={address}
+            xray={xray}
+            onConnectWallet={() => setWalletModal(true)}
+            onDeriskIntoCult20={() => void loadCult20IntoTray(true)}
+          />
+        )}
+        {view === "Vaults & Trade" && (
+          <div className="vaults-desk-wrap">
+            <div className="vaults-subnav" role="tablist" aria-label="Vaults and trade desks">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vaultDesk === "indexes"}
+                className={vaultDesk === "indexes" ? "active" : ""}
+                onClick={() => setVaultDesk("indexes")}
+              >
+                Reference Indexes &amp; Markets
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vaultDesk === "onchain"}
+                className={vaultDesk === "onchain" ? "active" : ""}
+                onClick={() => setVaultDesk("onchain")}
+              >
+                Solana Devnet Vault Desk
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vaultDesk === "meteora"}
+                className={vaultDesk === "meteora" ? "active" : ""}
+                onClick={() => setVaultDesk("meteora")}
+              >
+                Meteora DLMM Pools
+              </button>
+            </div>
+            {basketDraft.items.length > 0 && vaultDesk === "onchain" && (
+              <div className="staged-recipe-banner">
+                <div>
+                  <strong>
+                    Staged Recipe: {basketDraft.name} ({basketDraft.ticker})
+                  </strong>
+                  <span>
+                    {" "}
+                    · {basketDraft.items.length} constituents ·{" "}
+                    {(basketDraft.mintFeeBps / 100).toFixed(2)}% creator fee (60/40) ·{" "}
+                    {(basketDraft.streamingFeeBps / 100).toFixed(2)}%/yr k stream
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="meta-btn-secondary"
+                  onClick={() => setView("Compose & Backtest")}
+                >
+                  Edit in Composer
+                </button>
+              </div>
+            )}
+            {vaultDesk === "indexes" && (
+              <MarketTerminal
+                onChain={() => setVaultDesk("onchain")}
+                onPools={() => setVaultDesk("meteora")}
+              />
+            )}
+            {vaultDesk === "onchain" && (
+              <Onchain
+                address={address}
+                connect={() => setWalletModal(true)}
+                sign={async (tx) => {
+                  if (!provider.current?.signTransaction)
+                    throw new Error(
+                      "Your wallet does not support Solana transaction signing.",
+                    );
+                  return provider.current.signTransaction(tx);
+                }}
+              />
+            )}
+          </div>
+        )}
         {view === "Explore" && (
           <MarketTerminal
-            onChain={() => setView("On-chain")}
-            onPools={() => setView("Meteora")}
+            onChain={() => {
+              setVaultDesk("onchain");
+              setView("Vaults & Trade");
+            }}
+            onPools={() => {
+              setVaultDesk("meteora");
+              setView("Vaults & Trade");
+            }}
           />
         )}
         {view === "Sandbox" && (
@@ -961,7 +1259,7 @@ export default function Home() {
             onUpdate={setLending}
           />
         )}
-        {view === "Meteora" && (
+        {(view === "Meteora" || (view === "Vaults & Trade" && vaultDesk === "meteora")) && (
           <section className="workspace-section">
             <div className="eyebrow">THE LIQUIDITY LAYER</div>
             <div className="section-heading">

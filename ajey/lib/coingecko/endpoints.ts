@@ -600,3 +600,163 @@ export async function fetchDerivativesUnderlyings(): Promise<{ data: unknown; tr
     plan: "Analyst+",
   });
 }
+
+export type OnchainCategoryRow = {
+  id: string;
+  name: string;
+  description: string;
+  h1VolChangePct: number;
+  h6VolChangePct: number;
+  h12VolChangePct: number;
+  h24VolChangePct: number;
+  reserveUsd: number;
+  fdvUsd: number;
+  h24VolumeUsd: number;
+  h24TxCount: number;
+};
+
+const onchainCategoriesSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      attributes: z
+        .object({
+          name: z.string().default(""),
+          description: z.string().nullable().optional(),
+          volume_change_percentage: z
+            .object({
+              h1: numLike,
+              h6: numLike,
+              h12: numLike,
+              h24: numLike,
+            })
+            .optional(),
+          reserve_in_usd: numLike,
+          fdv_usd: numLike,
+          h24_volume_usd: numLike,
+          h24_tx_count: z.number().nullable().optional(),
+        })
+        .passthrough(),
+    }),
+  ),
+});
+
+export type CategorySort =
+  | "h6_volume_percentage_desc"
+  | "h24_volume_usd_desc"
+  | "h24_tx_count_desc"
+  | "h1_volume_percentage_desc";
+
+export async function fetchOnchainCategories(
+  sort: CategorySort = "h6_volume_percentage_desc",
+  page = 1,
+): Promise<{ categories: OnchainCategoryRow[]; trace: ApiTrace }> {
+  const { data, trace } = await cgFetch<unknown>("/onchain/categories", {
+    params: { sort, page: Math.max(1, Math.trunc(page)) },
+    ttlMs: 90_000,
+    source: "geckoterminal",
+    plan: "Analyst+",
+  });
+  const parsed = onchainCategoriesSchema.parse(data);
+  return {
+    categories: parsed.data.map((row) => ({
+      id: row.id,
+      name: row.attributes.name || row.id,
+      description: row.attributes.description ?? "",
+      h1VolChangePct: row.attributes.volume_change_percentage?.h1 ?? 0,
+      h6VolChangePct: row.attributes.volume_change_percentage?.h6 ?? 0,
+      h12VolChangePct: row.attributes.volume_change_percentage?.h12 ?? 0,
+      h24VolChangePct: row.attributes.volume_change_percentage?.h24 ?? 0,
+      reserveUsd: row.attributes.reserve_in_usd ?? 0,
+      fdvUsd: row.attributes.fdv_usd ?? 0,
+      h24VolumeUsd: row.attributes.h24_volume_usd ?? 0,
+      h24TxCount: row.attributes.h24_tx_count ?? 0,
+    })),
+    trace,
+  };
+}
+
+export async function fetchCategoryPools(
+  categoryId: string,
+  opts: { page?: number; sort?: "h24_volume_usd_desc" | "h6_trending" | "h1_trending" } = {},
+): Promise<{ data: unknown; trace: ApiTrace }> {
+  const safeId = assertCoinGeckoId(categoryId);
+  return cgFetch<unknown>(`/onchain/categories/${safeId}/pools`, {
+    params: {
+      include: "base_token,network",
+      sort: opts.sort ?? "h24_volume_usd_desc",
+      page: Math.max(1, Math.trunc(opts.page ?? 1)),
+    },
+    ttlMs: 60_000,
+    source: "geckoterminal",
+    plan: "Analyst+",
+  });
+}
+
+export async function fetchSolanaTrendingPools(
+  page = 1,
+): Promise<{ data: unknown; trace: ApiTrace }> {
+  return cgFetch<unknown>("/onchain/networks/solana/trending_pools", {
+    params: { include: "base_token", page: Math.max(1, Math.trunc(page)) },
+    ttlMs: 45_000,
+    source: "geckoterminal",
+    plan: "All",
+  });
+}
+
+export async function fetchSolanaNewPools(
+  page = 1,
+): Promise<{ data: unknown; trace: ApiTrace }> {
+  return cgFetch<unknown>("/onchain/networks/solana/new_pools", {
+    params: { include: "base_token", page: Math.max(1, Math.trunc(page)) },
+    ttlMs: 45_000,
+    source: "geckoterminal",
+    plan: "All",
+  });
+}
+
+export async function searchSolanaPools(
+  query: string,
+  page = 1,
+): Promise<{ data: unknown; trace: ApiTrace }> {
+  const clean = query.trim().slice(0, 80);
+  if (!clean) {
+    throw new Error("Search query is empty");
+  }
+  return cgFetch<unknown>("/onchain/search/pools", {
+    params: {
+      query: clean,
+      network: "solana",
+      include: "base_token",
+      page: Math.max(1, Math.trunc(page)),
+    },
+    ttlMs: 60_000,
+    source: "geckoterminal",
+    plan: "All",
+  });
+}
+
+export async function fetchCoinMarketChartById(
+  coinId: string,
+  days = 90,
+): Promise<{ prices: Array<{ timestamp: number; close: number }>; trace: ApiTrace }> {
+  const safeId = assertCoinGeckoId(coinId);
+  const { data, trace } = await cgFetch<unknown>(`/coins/${safeId}/market_chart`, {
+    params: { vs_currency: "usd", days: Math.min(365, Math.max(1, Math.trunc(days))) },
+    ttlMs: 300_000,
+    source: "coingecko",
+    plan: "All",
+  });
+  const schema = z.object({
+    prices: z.array(z.tuple([z.number(), z.number()])).default([]),
+  });
+  const parsed = schema.parse(data);
+  return {
+    prices: parsed.prices.map(([ms, close]) => ({
+      timestamp: Math.floor(ms / 1000),
+      close,
+    })),
+    trace,
+  };
+}
+

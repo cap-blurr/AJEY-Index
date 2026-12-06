@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requestGuard } from "@/lib/server/http";
+import { isCoinGeckoConfigured, type ApiTrace } from "@/lib/coingecko/client";
+import { fetchOnchainCategories } from "@/lib/coingecko/endpoints";
+import { computeMetaHeatScore } from "@/lib/coingecko/discovery";
+
+export const maxDuration = 25;
+
+// Exclude generic infrastructure categories that aren't actionable meme/theme narratives.
+const NON_MEME_INFRA_IDS = new Set([
+  "stablecoins",
+  "wrapped-tokens",
+  "bridged-tokens",
+  "liquid-staking-tokens",
+  "centralized-exchange-token-cex",
+]);
+
+export async function GET(req: NextRequest) {
+  const blocked = requestGuard(req, 40);
+  if (blocked) return blocked;
+
+  if (!isCoinGeckoConfigured()) {
+    return NextResponse.json(
+      {
+        configured: false,
+        error: "COINGECKO_API_KEY is not configured on the server.",
+      },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const sortParam = req.nextUrl.searchParams.get("sort") ?? "heat";
+  const traces: ApiTrace[] = [];
+
+  try {
+    const [surgingRes, volumeRes] = await Promise.all([
+      fetchOnchainCategories("h6_volume_percentage_desc", 1),
+      fetchOnchainCategories("h24_volume_usd_desc", 1),
+    ]);
+    traces.push(surgingRes.trace, volumeRes.trace);
+
+    const byId = new Map<string, (typeof surgingRes.categories)[number]>();
+    for (const row of [...volumeRes.categories, ...surgingRes.categories]) {
+      if (NON_MEME_INFRA_IDS.has(row.id)) continue;
+      if (row.reserveUsd < 25_000) continue;
+      if (!byId.has(row.id)) {
+        byId.set(row.id, row);
+      }
+    }
+
+    const scored = [...byId.values()].map((row) => computeMetaHeatScore(row));
+
+    if (sortParam === "volume") {
+      scored.sort((a, b) => b.h24VolumeUsd - a.h24VolumeUsd);
+    } else if (sortParam === "surge") {
+      scored.sort((a, b) => b.h6VolChangePct - a.h6VolChangePct);
+    } else {
+      scored.sort((a, b) => b.heatScore - a.heatScore || b.h24VolumeUsd - a.h24VolumeUsd);
+    }
+
+    return NextResponse.json(
+      {
+        configured: true,
+        computedBy: "AjeyMarkets",
+        attribution: {
+          coingecko: {
+            text: "Data provided by CoinGecko",
+            url: "https://www.coingecko.com/en/api?utm_source=ajeymarkets&utm_medium=referral",
+          },
+          geckoterminal: {
+            text: "On-chain data provided by GeckoTerminal",
+            url: "https://www.geckoterminal.com?utm_source=ajeymarkets&utm_medium=referral",
+          },
+        },
+        metas: scored.slice(0, 24),
+        _xray: traces,
+      },
+      { headers: { "Cache-Control": "public, max-age=30, s-maxage=60" } },
+    );
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error: error instanceof Error ? error.message : "Failed to load CoinGecko metas",
+      },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+}

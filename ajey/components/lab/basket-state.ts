@@ -1,0 +1,186 @@
+import {
+  computeBasketCapacityCap,
+  computeDepthCapacityUsd,
+  computeKMultiplier,
+  computeWeights,
+  effectiveN,
+  type RiskVerdict,
+  type WeightingRule,
+} from "@/lib/coingecko/risk-engine";
+import { computeAtomicMintBudget, type TokenStandard } from "@/lib/coingecko/solana-mints";
+
+export type SleeveAsset = "GLDx" | "SGOVx" | "SPYx" | "SOL";
+
+export type BasketDraftItem = {
+  mint: string;
+  symbol: string;
+  name: string;
+  imageUrl: string | null;
+  standard: TokenStandard;
+  decimals: number;
+  priceUsd: number;
+  marketCapUsd: number;
+  liquidityUsd: number;
+  volume24hUsd: number;
+  primaryPoolAddress?: string;
+  gtScore: number | null;
+  lpAdjustedTop10Pct: number | null;
+  verdict: RiskVerdict;
+};
+
+export type BasketDraft = {
+  name: string;
+  ticker: string;
+  metaTag: string;
+  rule: WeightingRule;
+  maxCapPct: number;
+  sleeveAsset: SleeveAsset;
+  sleevePct: number; // 0..40
+  mintFeeBps: number; // 10..50 (creator default 30)
+  streamingFeeBps: number; // 25..500 (default 200 = 2.00%/yr)
+  items: BasketDraftItem[];
+};
+
+export const MAX_BASKET_CONSTITUENTS = 20;
+export const MIN_BASKET_CONSTITUENTS = 5;
+export const BASKET_STORAGE_KEY = "ajey-basket-tray-v2";
+
+export const DEFAULT_BASKET_DRAFT: BasketDraft = {
+  name: "Solana Meta Index",
+  ticker: "META",
+  metaTag: "custom",
+  rule: "sqrt_mcap_capped",
+  maxCapPct: 10,
+  sleeveAsset: "GLDx",
+  sleevePct: 0,
+  mintFeeBps: 30,
+  streamingFeeBps: 200,
+  items: [],
+};
+
+export type BasketTelemetry = {
+  constituentCount: number;
+  meetsMinimumCount: boolean;
+  splCount: number;
+  token2022Count: number;
+  atomicNormal: ReturnType<typeof computeAtomicMintBudget>;
+  atomicRebalance: ReturnType<typeof computeAtomicMintBudget>;
+  weightsByMint: Record<string, number>; // Meme weights scaled by (1 - sleevePct/100)
+  effectiveCount: number;
+  meetsMinEffectiveN: boolean;
+  capacityCapUsd: number;
+  bottleneck: { mint: string; symbol: string; impliedCapUsd: number } | null;
+  k30Days: ReturnType<typeof computeKMultiplier>;
+  k365Days: ReturnType<typeof computeKMultiplier>;
+  creatorMintTakeBps: number;
+  protocolMintTakeBps: number;
+  allInUserEntryBps: number;
+  rejectedCount: number;
+  watchCount: number;
+};
+
+export function computeDraftTelemetry(draft: BasketDraft): BasketTelemetry {
+  const n = draft.items.length;
+  const sleeveFrac = Math.max(0, Math.min(0.4, draft.sleevePct / 100));
+  const sleeveAddsSplSlot = sleeveFrac > 0 && draft.sleeveAsset !== "SOL" ? 1 : 0;
+
+  const splCount =
+    draft.items.filter((i) => i.standard !== "token-2022").length + sleeveAddsSplSlot;
+  const token2022Count = draft.items.filter((i) => i.standard === "token-2022").length;
+
+  const atomicNormal = computeAtomicMintBudget({
+    splCount,
+    token2022Count,
+    includeSolRebalanceLeg: false,
+  });
+  const atomicRebalance = computeAtomicMintBudget({
+    splCount,
+    token2022Count,
+    includeSolRebalanceLeg: true,
+  });
+
+  const rawWeights = computeWeights(
+    draft.items.map((i) => ({
+      mint: i.mint,
+      mcap: i.marketCapUsd > 0 ? i.marketCapUsd : Math.max(1, i.liquidityUsd * 4),
+    })),
+    draft.rule,
+    Math.max(0.05, Math.min(1, draft.maxCapPct / 100)),
+  );
+
+  const weightsByMint: Record<string, number> = {};
+  const allPortfolioWeights: number[] = [];
+  for (const w of rawWeights) {
+    const scaled = w.weight * (1 - sleeveFrac);
+    weightsByMint[w.mint] = scaled;
+    if (scaled > 0) allPortfolioWeights.push(scaled);
+  }
+  if (sleeveFrac > 0) {
+    allPortfolioWeights.push(sleeveFrac);
+  }
+
+  const effN = effectiveN(allPortfolioWeights);
+  const capRes = computeBasketCapacityCap(
+    draft.items.map((i) => ({
+      mint: i.mint,
+      symbol: i.symbol,
+      weight: weightsByMint[i.mint] ?? 0,
+      tokenBudgetUsd: computeDepthCapacityUsd(i.liquidityUsd, 0.02),
+    })),
+  );
+
+  const annualRate = Math.max(0, Math.min(0.2, draft.streamingFeeBps / 10_000));
+  const k30Days = computeKMultiplier(annualRate, 30);
+  const k365Days = computeKMultiplier(annualRate, 365);
+
+  // 60/40 creator split on basket fee; 50 bps zap fee stays 100% protocol/host.
+  const creatorMintTakeBps = Number((draft.mintFeeBps * 0.6).toFixed(1));
+  const protocolMintTakeBps = Number((50 + draft.mintFeeBps * 0.4).toFixed(1));
+  const allInUserEntryBps = 50 + draft.mintFeeBps;
+
+  return {
+    constituentCount: n,
+    meetsMinimumCount: n >= MIN_BASKET_CONSTITUENTS,
+    splCount,
+    token2022Count,
+    atomicNormal,
+    atomicRebalance,
+    weightsByMint,
+    effectiveCount: Number(effN.toFixed(2)),
+    meetsMinEffectiveN: effN >= 4,
+    capacityCapUsd: Number(capRes.maxBasketTvlUsd.toFixed(2)),
+    bottleneck: capRes.bottleneck
+      ? {
+          mint: capRes.bottleneck.mint,
+          symbol: capRes.bottleneck.symbol,
+          impliedCapUsd: Number(capRes.bottleneck.impliedCapUsd.toFixed(2)),
+        }
+      : null,
+    k30Days,
+    k365Days,
+    creatorMintTakeBps,
+    protocolMintTakeBps,
+    allInUserEntryBps,
+    rejectedCount: draft.items.filter((i) => i.verdict === "REJECT").length,
+    watchCount: draft.items.filter((i) => i.verdict === "WATCH" || i.verdict === "REDEEM_ONLY")
+      .length,
+  };
+}
+
+export function formatCompactUsd(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  if (abs >= 1_000_000_000) return `${sign}$${(abs / 1_000_000_000).toFixed(2)}B`;
+  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`;
+  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(1)}k`;
+  return `${sign}$${abs.toFixed(2)}`;
+}
+
+export function formatTokenPrice(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return "—";
+  if (value >= 100) return `$${value.toFixed(2)}`;
+  if (value >= 1) return `$${value.toFixed(4)}`;
+  if (value >= 0.001) return `$${value.toFixed(6)}`;
+  return `$${value.toExponential(2)}`;
+}
