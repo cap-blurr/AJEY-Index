@@ -1,8 +1,8 @@
 {
   "network": "devnet",
   "programId": "EjHrwKTiKvTbCYnCpzK3WSHwG4VA7D5rs7RpnPANqpq",
-  "status": "awaiting-deployment",
-  "configPda": null,
+  "status": "deployed",
+  "configPda": "2WHKfFCMtXvT32MPWWjpMCoP7qvYMeEqdHX8TqwoVfYe",
   "admin": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
   "riskKeeper": "CBf7k4E5ZTw76pC1F4iDRmxWBSd5V33rjaGMdhJEFNzG",
   "guardian": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
@@ -10,6 +10,220 @@
   "hostFeeRecipient": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
   "hostFeeBps": 30,
   "zapProtocolFeeBps": 20,
-  "baskets": [],
-  "testMints": []
+  "deployedAt": "2026-12-07T02:57:04.362Z",
+  "baskets": [
+    {
+      "id": "cult20",
+      "basketId": "1",
+      "basketPda": "7GrhiGYZB1jA1EeebigvoC42cLL694M6uc91NkCTzhee",
+      "shareMint": "D7Wn3hbdDiLVzgytuwiKWJ4ECiRVAmUPjsJgWCwSB5Ng",
+      "creator": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
+      "tier": 0,
+      "name": "The Culture 20",
+      "symbol": "CULT20",
+      "metaTag": "cult20",
+      "mintFeeBps": 10,
+      "redeemFeeBps": 10,
+      "streamingFeeBps": 200,
+      "navPerShareUsd": 1,
+      "altAddress": "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn"
+    },
+    {
+      "id": "meta6",
+      "basketId": "1",
+      "basketPda": "4pdy43yeqheCrztsicAUW2oduBD4fdUXYA3m1NErvZP4",
+      "shareMint": "HjpENHuTPQzs59noMTmfwTdX36p14MRKgUkZL2CCjEmv",
+      "creator": "CBf7k4E5ZTw76pC1F4iDRmxWBSd5V33rjaGMdhJEFNzG",
+      "tier": 1,
+      "name": "Solana Breakout Meta 6",
+      "symbol": "META6",
+      "metaTag": "breakout-meta",
+      "mintFeeBps": 25,
+      "redeemFeeBps": 25,
+      "streamingFeeBps": 150,
+      "navPerShareUsd": 1
+    }
+  ],
+  "testMints": [
+    {
+      "mint": "9arfukbmqsXMZspqwGaiqp9hAYHv55wrcM9gDr5WMYYo",
+      "symbol": "GOHOME",
+      "name": "GOHOME",
+      "mainnetMint": "2Wu1g2ft7qZHfTpfzP3wLdfPeV1is4EwQ3CXBfRYAciD",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 58.9568847893
+    },
+    {
+      "mint": "AkXVPhXVg8xd6yaj4xnz9CzDbhQaG2DvfroFw35buc3w",
+      "symbol": "PENGU",
+      "name": "PENGU",
+      "mainnetMint": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.003310821958
+    },
+    {
+      "mint": "4vFkWtudVRgerdHxabF1ofUBZwcjsyZSmMkrbiZibEvg",
+      "symbol": "TRUMP",
+      "name": "TRUMP",
+      "mainnetMint": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.6885030312
+    },
+    {
+      "mint": "EJuZDoFeAeGqVr7VuZEjrD9wTAdX8ZZB6GPax6iiK5yz",
+      "symbol": "Bonk",
+      "name": "Bonk",
+      "mainnetMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "decimals": 5,
+      "isToken2022": false,
+      "referencePriceUsd": 0.00000168460922
+    },
+    {
+      "mint": "E2xyuoTmj8Bs1cPQfBVg76ypVqAMo4vBBUKnXk8z5xTD",
+      "symbol": "USELESS",
+      "name": "USELESS",
+      "mainnetMint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.06672468694
+    },
+    {
+      "mint": "7fbQJBZgH5JjYb9k2DqFz2evt4mnjtDCMB2ELTcUVanS",
+      "symbol": "$WIF",
+      "name": "$WIF",
+      "mainnetMint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.1137982394
+    },
+    {
+      "mint": "2VTUmjdUqdrxhq8xg1mVy9DPWGCSV65z69NjMFyTZxxB",
+      "symbol": "Fartcoin",
+      "name": "Fartcoin",
+      "mainnetMint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.05701679024
+    },
+    {
+      "mint": "B7fiP922scfp9Vm3LmsugFL9vnGo8a3sFep5SAVYB5vn",
+      "symbol": "ANSEM",
+      "name": "ANSEM",
+      "mainnetMint": "9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump",
+      "decimals": 6,
+      "isToken2022": true,
+      "referencePriceUsd": 0.01491616906
+    },
+    {
+      "mint": "u65YHA1VTFPDhNaVWHDa2HY2rau5P7ZAdztdBdXQNgG",
+      "symbol": "MELANIA",
+      "name": "MELANIA",
+      "mainnetMint": "FUAfBo2jgks6gB4Z4LfZkqSZgzNucisEHqnNebaRxM1P",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.03966043481
+    },
+    {
+      "mint": "3AGnSm6c4dC3456m1aTQJRktWCt2RmadhRuyqmeULtjE",
+      "symbol": "BOME",
+      "name": "BOME",
+      "mainnetMint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.0003824615525
+    },
+    {
+      "mint": "HJ3PGuKMYwh3tn29fH4i7kAmkF2JFF7gGFXZBKy2A81C",
+      "symbol": "Ban",
+      "name": "Ban",
+      "mainnetMint": "9PR7nCP9DpcUotnDPVLUBUZKu5WAYkwrCUx9wDnSpump",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.04348949377
+    },
+    {
+      "mint": "AUhG6a6kcw3eiJ4ByXgAbZhh4CNcw2Ph5cR33WSfZtgG",
+      "symbol": "jellyjelly",
+      "name": "jellyjelly",
+      "mainnetMint": "FeR8VBqNRSUD5NtXAj2n3j1dAHkZHfyDktKuLXD4pump",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.03004504818
+    },
+    {
+      "mint": "D3jyJ4ryw9jjkwL3vckYYSUqt9gHwg2jnhRaiamaZdbw",
+      "symbol": "POPCAT",
+      "name": "POPCAT",
+      "mainnetMint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+      "decimals": 9,
+      "isToken2022": false,
+      "referencePriceUsd": 0.02186382431
+    },
+    {
+      "mint": "28x6sPFZY38dwkur5TPtuVXsVgjYFTMHesnC5xJPYcyo",
+      "symbol": "Pnut",
+      "name": "Pnut",
+      "mainnetMint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.02286552567
+    },
+    {
+      "mint": "FZScuUnYoVGcP4afaWfdWK6MGifoV6g8gyo34W6XFqs7",
+      "symbol": "TROLL",
+      "name": "TROLL",
+      "mainnetMint": "5UUH9RTDiSpq6HKS6bp4NdU9PNJpXRXuiw6ShBTBhgH2",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.01947625835
+    },
+    {
+      "mint": "7moW2R4QWtbtGXQnNGnZjquGdQXbijkZbJ6Y7mimAA5J",
+      "symbol": "MOODENG",
+      "name": "MOODENG",
+      "mainnetMint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.02207700319
+    },
+    {
+      "mint": "ChzXa5CqmucLJWwLcgWNr2JBBMPhLM1PfD4GByGK8vAv",
+      "symbol": "neet",
+      "name": "neet",
+      "mainnetMint": "Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.01843760933
+    },
+    {
+      "mint": "CrCfMsUSzzo8XycKfNfoN7N9zTeMixk9EN3X46oQpKfd",
+      "symbol": "MEW",
+      "name": "MEW",
+      "mainnetMint": "MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5",
+      "decimals": 5,
+      "isToken2022": false,
+      "referencePriceUsd": 0.0002384102706
+    },
+    {
+      "mint": "3wnKdCt6tni4a1Vsbh81c4S64wVe1sTfJzfYbwNX3QiX",
+      "symbol": "WOULD",
+      "name": "WOULD",
+      "mainnetMint": "J1Wpmugrooj1yMyQKrdZ2vwRXG5rhfx3vTnYE39gpump",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.002793404365
+    },
+    {
+      "mint": "B2WyCW5ipUoRMHzVwbSrJFiHaExLDKbpFQnP97hJ8Qh",
+      "symbol": "ZEREBRO",
+      "name": "ZEREBRO",
+      "mainnetMint": "8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn",
+      "decimals": 6,
+      "isToken2022": false,
+      "referencePriceUsd": 0.01739332971
+    }
+  ]
 }

@@ -26,6 +26,7 @@ import {
   createInitializeMetadataPointerInstruction,
   createInitializeMintInstruction,
   createMint,
+  createMintToInstruction,
   getAssociatedTokenAddressSync,
   getMintLen,
   mintTo,
@@ -184,6 +185,7 @@ for (const c of cult20Audit.constituents) {
       );
     }
     console.log(`Created devnet ${isT22 ? "Token-2022" : "SPL"} mint ${c.symbol}: ${kp.publicKey.toBase58()}`);
+    await new Promise((r) => setTimeout(r, 250));
   }
 
   testMints.push({
@@ -348,14 +350,16 @@ for (let i = 0; i < testMints.length; i += 6) {
       ),
     );
   }
-  await sendAndConfirmTransaction(connection, tx, [admin]);
-  for (const m of batch) {
+  for (let j = 0; j < batch.length; j++) {
+    const m = batch[j];
     const mintPk = new PublicKey(m.mint);
     const prog = m.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
     const ata = getAssociatedTokenAddressSync(mintPk, riskKeeper.publicKey, false, prog);
-    const needed = BigInt(Math.round((50_000 / Math.max(m.referencePriceUsd, 0.000001)) * 10 ** m.decimals));
-    await mintTo(connection, admin, mintPk, ata, riskKeeper, needed, [], undefined, prog);
+    const needed = cult20Inputs[i + j].baseUnits * 20_000n;
+    tx.add(createMintToInstruction(mintPk, ata, riskKeeper.publicKey, needed, [], prog));
   }
+  await sendAndConfirmTransaction(connection, tx, [admin, riskKeeper]);
+  await new Promise((r) => setTimeout(r, 250));
 }
 
 // Mint 2,000 META6 shares into riskKeeper inventory

@@ -91,9 +91,10 @@ const deployed = spawnSync(
     bufferPath,
     "--max-len",
     String(maxLen),
-    "--use-rpc",
+    "--with-compute-unit-price",
+    "5000",
     "--max-sign-attempts",
-    "5",
+    "15",
   ],
   { stdio: "inherit" },
 );
@@ -104,8 +105,12 @@ if (!info?.executable) {
   throw new Error("Deployed program account is not executable.");
 }
 
-const boot = spawnSync(process.execPath, ["scripts/bootstrap-devnet-v2.mjs"], {
-  stdio: "inherit",
-  env: process.env,
-});
+const boot = spawnSync(
+  process.execPath,
+  ["--experimental-strip-types", "scripts/bootstrap-devnet-v2.mjs"],
+  {
+    stdio: "inherit",
+    env: process.env,
+  },
+);
 process.exit(boot.status ?? 1);
