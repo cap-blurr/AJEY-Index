@@ -13,7 +13,10 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "images": "node scripts/build-images.mjs",
-    "test:protocol": "node --experimental-strip-types protocol/tests/local-validator.mjs"
+    "test:protocol": "node --experimental-strip-types protocol/tests/local-validator.mjs",
+    "test:protocol:v2": "node --experimental-strip-types protocol/tests/local-validator-v2.mjs",
+    "deploy:devnet:v2": "node --experimental-strip-types scripts/deploy-devnet-v2.mjs",
+    "bootstrap:devnet:v2": "node --experimental-strip-types scripts/bootstrap-devnet-v2.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

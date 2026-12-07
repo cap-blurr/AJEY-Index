@@ -1,0 +1,24 @@
+[package]
+name = "ajey_vault_v2"
+version = "0.2.0"
+description = "AjeyMarkets v2 in-kind basket vault, recipe multiplier k rebase, expiring depth caps, burn-then-claim exit, 60/40 splitter, and decaying SOL zap escrow"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "ajey_vault_v2"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "0.31.1"
+anchor-spl = { version = "0.31.1", features = ["token", "token_2022", "associated_token"] }

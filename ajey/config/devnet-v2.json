@@ -1,0 +1,15 @@
+{
+  "network": "devnet",
+  "programId": "EjHrwKTiKvTbCYnCpzK3WSHwG4VA7D5rs7RpnPANqpq",
+  "status": "awaiting-deployment",
+  "configPda": null,
+  "admin": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
+  "riskKeeper": "CBf7k4E5ZTw76pC1F4iDRmxWBSd5V33rjaGMdhJEFNzG",
+  "guardian": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
+  "treasury": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
+  "hostFeeRecipient": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
+  "hostFeeBps": 30,
+  "zapProtocolFeeBps": 20,
+  "baskets": [],
+  "testMints": []
+}

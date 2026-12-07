@@ -1,5 +1,5 @@
 [workspace]
-members = ["programs/ajey"]
+members = ["programs/ajey", "programs/ajey_vault_v2"]
 resolver = "2"
 [profile.release]
 overflow-checks = true

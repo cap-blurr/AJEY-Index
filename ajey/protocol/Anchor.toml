@@ -6,9 +6,11 @@ resolution = true
 skip-lint = false
 [programs.localnet]
 ajey = "8mjyXdPBveBo8rPXZfU7f1gSynXbt94njsthoFHtSGZF"
+ajey_vault_v2 = "EjHrwKTiKvTbCYnCpzK3WSHwG4VA7D5rs7RpnPANqpq"
 [provider]
 cluster = "Localnet"
 wallet = "~/.config/solana/id.json"
 
 [programs.devnet]
 ajey = "8mjyXdPBveBo8rPXZfU7f1gSynXbt94njsthoFHtSGZF"
+ajey_vault_v2 = "EjHrwKTiKvTbCYnCpzK3WSHwG4VA7D5rs7RpnPANqpq"

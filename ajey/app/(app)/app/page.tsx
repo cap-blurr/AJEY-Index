@@ -4,7 +4,7 @@ import MarketTerminal from "@/components/market-terminal";
 import VhsStrip from "@/components/app/vhs-strip";
 import { HostState } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
-import type { Transaction } from "@solana/web3.js";
+import type { Transaction, VersionedTransaction } from "@solana/web3.js";
 import dynamic from "next/dynamic";
 import {
   parseLending,
@@ -50,6 +50,7 @@ const loadingView = (label: string) =>
     return <div className="market-loading">{label}</div>;
   };
 const Onchain = dynamic(() => import("@/components/onchain"), { loading: loadingView("Loading the on-chain desk…") });
+const VaultDesk = dynamic(() => import("@/components/lab/vault-desk"), { loading: loadingView("Loading Solana Devnet Vault Desk (v2)…") });
 const Lending = dynamic(() => import("@/components/lending"), { loading: loadingView("Loading lending…") });
 const DiscoverMetas = dynamic(() => import("@/components/lab/discover-metas"), { loading: loadingView("Loading CoinGecko Meta Radar…") });
 const ComposeStudio = dynamic(() => import("@/components/lab/compose-studio"), { loading: loadingView("Loading Compose & Backtest studio…") });
@@ -91,7 +92,9 @@ const PAPER_SANDBOX_VIEWS: Array<{ id: View; label: string }> = [
   { id: "Lend & borrow", label: "Paper Lending" },
 ];
 type Provider = {
-  signTransaction?: (transaction: Transaction) => Promise<Transaction>;
+  signTransaction?: <T extends Transaction | VersionedTransaction>(
+    transaction: T,
+  ) => Promise<T>;
   publicKey?: { toString(): string };
   connect: () => Promise<{ publicKey: { toString(): string } }>;
   disconnect?: () => Promise<void>;
@@ -230,7 +233,7 @@ function Modal({
 export default function Home() {
   const [view, setView] = useState<View>("Discover & Metas"),
     [xray, setXray] = useState(false),
-    [vaultDesk, setVaultDesk] = useState<"indexes" | "onchain" | "meteora">("indexes"),
+    [vaultDesk, setVaultDesk] = useState<"onchain" | "indexes" | "meteora" | "v1">("onchain"),
     [basketDraft, setBasketDraft] = useState<BasketDraft>(DEFAULT_BASKET_DRAFT),
     [loadingCult20, setLoadingCult20] = useState(false),
     [category, setCategory] = useState("All indexes"),
@@ -724,20 +727,20 @@ export default function Home() {
               <button
                 type="button"
                 role="tab"
+                aria-selected={vaultDesk === "onchain"}
+                className={vaultDesk === "onchain" ? "active" : ""}
+                onClick={() => setVaultDesk("onchain")}
+              >
+                Solana Devnet Vault Desk (v2)
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={vaultDesk === "indexes"}
                 className={vaultDesk === "indexes" ? "active" : ""}
                 onClick={() => setVaultDesk("indexes")}
               >
                 Reference Indexes &amp; Markets
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={vaultDesk === "onchain"}
-                className={vaultDesk === "onchain" ? "active" : ""}
-                onClick={() => setVaultDesk("onchain")}
-              >
-                Solana Devnet Vault Desk
               </button>
               <button
                 type="button"
@@ -748,29 +751,18 @@ export default function Home() {
               >
                 Meteora DLMM Pools
               </button>
-            </div>
-            {basketDraft.items.length > 0 && vaultDesk === "onchain" && (
-              <div className="staged-recipe-banner">
-                <div>
-                  <strong>
-                    Staged Recipe: {basketDraft.name} ({basketDraft.ticker})
-                  </strong>
-                  <span>
-                    {" "}
-                    · {basketDraft.items.length} constituents ·{" "}
-                    {(basketDraft.mintFeeBps / 100).toFixed(2)}% creator fee (60/40) ·{" "}
-                    {(basketDraft.streamingFeeBps / 100).toFixed(2)}%/yr k stream
-                  </span>
-                </div>
+              {vaultDesk === "v1" && (
                 <button
                   type="button"
-                  className="meta-btn-secondary"
-                  onClick={() => setView("Compose & Backtest")}
+                  role="tab"
+                  aria-selected
+                  className="active"
+                  onClick={() => setVaultDesk("v1")}
                 >
-                  Edit in Composer
+                  Legacy v1 Prototype
                 </button>
-              </div>
-            )}
+              )}
+            </div>
             {vaultDesk === "indexes" && (
               <MarketTerminal
                 onChain={() => setVaultDesk("onchain")}
@@ -778,6 +770,23 @@ export default function Home() {
               />
             )}
             {vaultDesk === "onchain" && (
+              <VaultDesk
+                address={address}
+                xray={xray}
+                draft={basketDraft}
+                onConnectWallet={() => setWalletModal(true)}
+                signTransaction={async (tx) => {
+                  if (!provider.current?.signTransaction)
+                    throw new Error(
+                      "Your wallet does not support Solana transaction signing.",
+                    );
+                  return provider.current.signTransaction(tx);
+                }}
+                onOpenLegacyLending={() => setVaultDesk("v1")}
+                onNotify={setToast}
+              />
+            )}
+            {vaultDesk === "v1" && (
               <Onchain
                 address={address}
                 connect={() => setWalletModal(true)}
