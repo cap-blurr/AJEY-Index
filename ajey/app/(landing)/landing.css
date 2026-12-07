@@ -75,6 +75,12 @@ html.motion-ok.hero-played [data-cover],
 html.motion-ok.hero-uncovered [data-cover] { display: none; }
 html.motion-ok.hero-open [data-osd-pause] { display: none; }
 html.motion-ok:not(.hero-open) [data-osd-play] { display: none; }
+html.hero-unmuted [data-mute-off],
+html.hero-unmuted [data-hero-watch] { display: none; }
+html:not(.hero-unmuted) [data-mute-on] { display: none; }
+html.hero-cinema [data-cinema-hide] { display: none; }
+html:not(.hero-cinema) [data-cinema-show] { display: none; }
+html.motion-ok:not(.hero-uncovered):not(.hero-played) [data-video-hud] { opacity: 0; pointer-events: none; }
 /* The hero ticker waits under the cover without scrolling. */
 html.motion-started:not(.hero-open):not(.hero-played) [data-ticker] * { animation-play-state: paused; }
 @keyframes intro-fallback { to { visibility: visible; } }
