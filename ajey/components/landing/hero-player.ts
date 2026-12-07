@@ -45,14 +45,6 @@ function heroPlayer() {
     { s: 10.6, e: 14.55, who: "django", name: "DJANGO", text: "But thank god AjeyMarkets is a thing now\u2014so that can't happen anymore." },
   ];
 
-  const CUES = [
-    { s: 0.45, e: 3.15, who: "django", name: "DJANGO", text: "Bro, remember that dog coin I aped last week?" },
-    { s: 3.35, e: 6.45, who: "django", name: "DJANGO", text: "Looked away for five minutes\u2014boom, totally rugged." },
-    { s: 6.8, e: 8.15, who: "porky", name: "PORKY", text: "Like you always do." },
-    { s: 8.45, e: 10.35, who: "django", name: "DJANGO", text: "Yeah, alright, it sucked!" },
-    { s: 10.6, e: 14.55, who: "django", name: "DJANGO", text: "But thank god AjeyMarkets is a thing now\u2014so that can't happen anymore." },
-  ];
-
   const cover = one("[data-cover]");
   const copyBox = one("[data-copy]");
   const copyStage = one("[data-copy-stage]");
