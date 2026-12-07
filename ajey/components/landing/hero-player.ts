@@ -1,13 +1,17 @@
 /**
- * The hero intro, video playback, and synced podcast subtitles, played without React or GSAP so nothing
- * waits for the framework bundle. hero.tsx inlines it right after the hero's markup, so it runs while the
- * HTML is parsed, before the first paint.
+ * The hero intro, ON AIR cinema mode, video playback, and synced podcast subtitles, played without React
+ * or GSAP so nothing waits for the framework bundle. hero.tsx inlines it right after the hero's markup,
+ * so it runs while the HTML is parsed, before the first paint.
  *
- * Desktop: the interactive VHS title card stays up over the blurred 4K sunset hero. Scrolling through
- * the 70svh pin scrubs the intro in step with the scroll (scrolling back rewinds), and clicking
- * "Play tape" or the pulsating "Scroll down to play" CTA smoothly eases through the pin into the
- * uncovered hero while starting the muted podcast video from 0:00 with synced subtitles.
- * Query `?nocover=1` opens directly into the uncovered autoplaying hero video for side-by-side previewing.
+ * ON AIR Cinema Choreography:
+ * - Default (`/`): Once uncovered, the hero flashes the neon lockup briefly (~0.95s), then powers it down
+ *   like a Miami neon sign (`hero-cinema`) and lifts the bottom terrace shadow so Django & Porky's skit
+ *   plays completely unobstructed with synced subtitles. Right at 13.85s—as Django lands the "thank god
+ *   AjeyMarkets is a thing now" punchline—the neon headline & CTAs ignite back onto the screen as the
+ *   end-card, holding for 4.5s on mute before looping (or holding cleanly on the final frame if unmuted).
+ * - `?cinema=unmute`: Keeps the hero headline visible on muted loop, and triggers the neon power-down +
+ *   13.85s end-card ignition as soon as the visitor clicks "Unmute podcast" or "Watch with sound".
+ * - `?nocover=1`: Skips the VHS title card to preview direct-load behavior.
  *
  * Self-contained on purpose: it is stringified with Function#toString, so no imports or outer names.
  */
@@ -30,6 +34,16 @@ function heroPlayer() {
   const OUT_QUART = "cubic-bezier(0.25, 1, 0.5, 1)";
   const INOUT1 = "cubic-bezier(0.455, 0.03, 0.515, 0.955)";
   const INTRO = 1400; // ms at desktop speed
+  const ENDCARD_AT = 13.85; // seconds into the 15s clip when Django lands the AjeyMarkets punchline
+  const MUTED_HOLD_MS = 4500; // ms to showcase the lit-up hero end-card before restarting the muted loop
+
+  const CUES = [
+    { s: 0.45, e: 3.15, who: "django", name: "DJANGO", text: "Bro, remember that dog coin I aped last week?" },
+    { s: 3.35, e: 6.45, who: "django", name: "DJANGO", text: "Looked away for five minutes\u2014boom, totally rugged." },
+    { s: 6.8, e: 8.15, who: "porky", name: "PORKY", text: "Like you always do." },
+    { s: 8.45, e: 10.35, who: "django", name: "DJANGO", text: "Yeah, alright, it sucked!" },
+    { s: 10.6, e: 14.55, who: "django", name: "DJANGO", text: "But thank god AjeyMarkets is a thing now\u2014so that can't happen anymore." },
+  ];
 
   const CUES = [
     { s: 0.45, e: 3.15, who: "django", name: "DJANGO", text: "Bro, remember that dog coin I aped last week?" },
@@ -41,17 +55,25 @@ function heroPlayer() {
 
   const cover = one("[data-cover]");
   const copyBox = one("[data-copy]");
+  const copyStage = one("[data-copy-stage]");
   const video = one("[data-hero-video]") as HTMLVideoElement | null;
   const captions = one("[data-captions]");
   const captionsExit = one("[data-captions-exit]");
   const captionWho = one("[data-caption-who]");
   const captionText = one("[data-caption-text]");
   const videoControls = one("[data-video-controls]");
+  const videoControlsExit = one("[data-video-controls-exit]");
   const muteBtn = one("[data-hero-mute]");
+  const watchBtn = one("[data-hero-watch]");
+  const cinemaToggleBtn = one("[data-hero-cinema-toggle]");
   const restartBtn = one("[data-hero-restart]");
-  const noCover = /(?:^\?|&)nocover=1(?:&|$)/.test(window.location.search);
+
+  const search = window.location.search;
+  const noCover = /(?:^\?|&)nocover=1(?:&|$)/.test(search);
+  const unmuteOnlyCinema = /(?:^\?|&)cinema=unmute(?:&|$)/.test(search);
 
   const desktop = window.matchMedia("(min-width: 900px)");
+  const landscape = window.matchMedia("(min-aspect-ratio: 5/4)");
   let anims: Animation[] = [];
   let exits: Animation[] = [];
   let mode = "";
@@ -59,8 +81,57 @@ function heroPlayer() {
   let cueRaf = 0;
   let activeCueIdx = -1;
   let videoStarted = false;
+  let isUncovered = false;
+  let isRevealed = false;
+  let cinema = false;
+  let manualCinema: boolean | null = null;
+  let endcardShown = false;
+  let autoHideTimer = 0;
+  let loopHoldTimer = 0;
 
-  // Hide native browser cue overlay so only the styled AjeyMarkets subtitle pill renders.
+  function clearCinemaTimers() {
+    if (autoHideTimer) {
+      clearTimeout(autoHideTimer);
+      autoHideTimer = 0;
+    }
+    if (loopHoldTimer) {
+      clearTimeout(loopHoldTimer);
+      loopHoldTimer = 0;
+    }
+  }
+
+  function syncCopyInteractivity() {
+    if (!copyStage) return;
+    const hiddenByCinema = cinema && landscape.matches;
+    if (!isUncovered || hiddenByCinema) copyStage.setAttribute("inert", "");
+    else copyStage.removeAttribute("inert");
+  }
+
+  function setCinema(next: boolean, wakeAnimation: boolean) {
+    if (cinema === next) return;
+    cinema = next;
+    if (next) {
+      html.classList.remove("hero-cinema-wake");
+      html.classList.add("hero-cinema");
+    } else {
+      html.classList.remove("hero-cinema");
+      if (wakeAnimation) html.classList.add("hero-cinema-wake");
+    }
+    if (cinemaToggleBtn) cinemaToggleBtn.setAttribute("aria-pressed", next ? "true" : "false");
+    syncCopyInteractivity();
+  }
+
+  function scheduleAutoHide(delayMs: number) {
+    if (autoHideTimer) clearTimeout(autoHideTimer);
+    autoHideTimer = window.setTimeout(function () {
+      autoHideTimer = 0;
+      if (!isUncovered || manualCinema !== null) return;
+      if (video && !video.paused && video.currentTime < ENDCARD_AT - 0.5) {
+        setCinema(true, false);
+      }
+    }, delayMs);
+  }
+
   if (video) {
     video.muted = true;
     const hideTracks = function () {
@@ -81,16 +152,24 @@ function heroPlayer() {
         break;
       }
     }
-    if (found === activeCueIdx) return;
-    activeCueIdx = found;
-    if (found === -1) {
-      captions.setAttribute("data-cue-active", "false");
-    } else {
-      const cue = CUES[found];
-      captions.setAttribute("data-speaker", cue.who);
-      captionWho.textContent = cue.name;
-      captionText.textContent = cue.text;
-      captions.setAttribute("data-cue-active", "true");
+    if (found !== activeCueIdx) {
+      activeCueIdx = found;
+      if (found === -1) {
+        captions.setAttribute("data-cue-active", "false");
+      } else {
+        const cue = CUES[found];
+        captions.setAttribute("data-speaker", cue.who);
+        captionWho.textContent = cue.name;
+        captionText.textContent = cue.text;
+        captions.setAttribute("data-cue-active", "true");
+      }
+    }
+
+    // Ignite the neon hero end-card right as Django lands the AjeyMarkets punchline (~13.85s).
+    const autoActive = !unmuteOnlyCinema || !video.muted;
+    if (autoActive && manualCinema === null && cinema && !endcardShown && t >= ENDCARD_AT) {
+      endcardShown = true;
+      setCinema(false, true);
     }
   }
 
@@ -104,7 +183,12 @@ function heroPlayer() {
 
   function startVideo(fromZero: boolean) {
     if (!video) return;
+    if (loopHoldTimer) {
+      clearTimeout(loopHoldTimer);
+      loopHoldTimer = 0;
+    }
     if (fromZero) {
+      endcardShown = false;
       try {
         video.currentTime = 0;
       } catch {}
@@ -125,7 +209,14 @@ function heroPlayer() {
       cueRaf = 0;
     }
     if (rewind) {
+      clearCinemaTimers();
       videoStarted = false;
+      isRevealed = false;
+      endcardShown = false;
+      manualCinema = null;
+      html.classList.remove("hero-cinema", "hero-cinema-wake");
+      cinema = false;
+      if (cinemaToggleBtn) cinemaToggleBtn.setAttribute("aria-pressed", "false");
       try {
         video.currentTime = 0;
       } catch {}
@@ -140,25 +231,99 @@ function heroPlayer() {
     });
     video.addEventListener("timeupdate", updateCue);
     video.addEventListener("seeked", updateCue);
+    video.addEventListener("ended", function () {
+      activeCueIdx = -1;
+      if (captions) captions.setAttribute("data-cue-active", "false");
+      // Make sure the hero end-card is lit up at the end of the take.
+      if (manualCinema === null && cinema) {
+        endcardShown = true;
+        setCinema(false, true);
+      }
+      // If unmuted, rest cleanly on the final frame + lit end-card instead of looping loud dialogue.
+      if (!video.muted) return;
+
+      // In ?cinema=unmute while muted, loop immediately since the headline stayed up the whole time.
+      if (unmuteOnlyCinema && manualCinema === null) {
+        startVideo(true);
+        return;
+      }
+
+      // Default muted cycle: hold the lit-up hero end-card for 4.5s so visitors can read & click CTAs,
+      // then power the neon sign down and play the next loop.
+      loopHoldTimer = window.setTimeout(function () {
+        loopHoldTimer = 0;
+        if (!isUncovered || !video.muted) return;
+        if (manualCinema === null) setCinema(true, false);
+        startVideo(true);
+      }, MUTED_HOLD_MS);
+    });
+  }
+
+  function enterSoundCinema() {
+    if (!video) return;
+    clearCinemaTimers();
+    manualCinema = null;
+    if (mode === "desktop" && !noCover) {
+      if (!measured) measure();
+      if (window.scrollY < pin.offsetTop + pinLength) {
+        stopAutoScroll();
+        window.scrollTo(0, pin.offsetTop + pinLength);
+        scrub();
+      }
+    }
+    video.muted = false;
+    html.classList.add("hero-unmuted");
+    if (muteBtn) muteBtn.setAttribute("aria-pressed", "true");
+    setCinema(true, false);
+    startVideo(true);
   }
 
   if (muteBtn && video) {
     muteBtn.addEventListener("click", function () {
-      video.muted = !video.muted;
-      const unmuted = !video.muted;
-      html.classList.toggle("hero-unmuted", unmuted);
-      muteBtn.setAttribute("aria-pressed", unmuted ? "true" : "false");
-      if (video.paused) startVideo(false);
+      if (video.muted) {
+        enterSoundCinema();
+      } else {
+        video.muted = true;
+        html.classList.remove("hero-unmuted");
+        muteBtn.setAttribute("aria-pressed", "false");
+        if (unmuteOnlyCinema && manualCinema === null) setCinema(false, true);
+      }
+    });
+  }
+
+  if (watchBtn) {
+    watchBtn.addEventListener("click", enterSoundCinema);
+  }
+
+  if (cinemaToggleBtn) {
+    cinemaToggleBtn.addEventListener("click", function () {
+      clearCinemaTimers();
+      const next = !cinema;
+      manualCinema = next;
+      setCinema(next, !next);
     });
   }
 
   if (restartBtn && video) {
     restartBtn.addEventListener("click", function () {
+      clearCinemaTimers();
+      manualCinema = null;
+      const shouldHide = !unmuteOnlyCinema || !video.muted;
+      if (shouldHide) setCinema(true, false);
       startVideo(true);
     });
   }
 
+  function markRevealed(revealed: boolean) {
+    const was = isRevealed;
+    isRevealed = revealed;
+    if (revealed && !was && !unmuteOnlyCinema && manualCinema === null) {
+      scheduleAutoHide(1050);
+    }
+  }
+
   function syncA11y(uncovered: boolean) {
+    isUncovered = uncovered;
     if (cover) {
       if (uncovered) cover.setAttribute("aria-hidden", "true");
       else cover.removeAttribute("aria-hidden");
@@ -176,6 +341,7 @@ function heroPlayer() {
       if (uncovered) videoControls.removeAttribute("inert");
       else videoControls.setAttribute("inert", "");
     }
+    syncCopyInteractivity();
   }
 
   /** speed: 1 on desktop, 1.5 on phones. */
@@ -293,12 +459,12 @@ function heroPlayer() {
         html.classList.add("hero-played");
         clear();
         syncA11y(true);
+        markRevealed(true);
       },
       function () {},
     );
   }
 
-  // Desktop: the scroll through the pin is the playhead.
   let pinLength = 0;
   let heroHeight = 1;
   let measured = false;
@@ -320,7 +486,7 @@ function heroPlayer() {
         for (let i = 1; i < exits.length; i++) exits[i].currentTime = fadeT;
       }
       if (y > heroHeight) pauseVideo(false);
-      else if (video && video.paused) startVideo(false);
+      else if (video && video.paused && !loopHoldTimer && (!video.ended || video.muted)) startVideo(false);
       return;
     }
     if (!anims.length) return;
@@ -338,20 +504,19 @@ function heroPlayer() {
     html.classList.toggle("hero-open", opened);
     html.classList.toggle("hero-uncovered", uncovered);
     syncA11y(uncovered);
+    markRevealed(t >= 1250);
 
-    // Video lifecycle synced to the tape position:
     if (!opened) {
       if (videoStarted || (video && !video.paused)) pauseVideo(true);
     } else if (y > pinLength + heroHeight) {
       pauseVideo(false);
     } else if (!videoStarted) {
       startVideo(true);
-    } else if (video && video.paused) {
+    } else if (video && video.paused && !loopHoldTimer && !video.ended) {
       startVideo(false);
     }
   }
 
-  // Click handler for both "Play tape" and the pulsating "Scroll down to play" CTA.
   function openTape() {
     if (mode === "desktop") {
       if (!measured) measure();
@@ -412,7 +577,7 @@ function heroPlayer() {
       (copyBox as HTMLElement).animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-25%)", opacity: 0, visibility: "hidden" }], { duration: 1000, fill: "both" }),
     ];
     if (captionsExit) list.push(captionsExit.animate([{ opacity: 1 }, { opacity: 0, visibility: "hidden" }], { duration: 1000, fill: "both" }));
-    if (videoControls) list.push(videoControls.animate([{ opacity: 1 }, { opacity: 0, visibility: "hidden" }], { duration: 1000, fill: "both" }));
+    if (videoControlsExit) list.push(videoControlsExit.animate([{ opacity: 1 }, { opacity: 0, visibility: "hidden" }], { duration: 1000, fill: "both" }));
     return list;
   }
 
@@ -427,6 +592,7 @@ function heroPlayer() {
       pin.style.setProperty("--pin", "0px");
       html.classList.add("hero-played", "hero-uncovered", "hero-open");
       syncA11y(true);
+      markRevealed(true);
       if (mode === "desktop") {
         exits = buildExits();
         exits.forEach(function (a) {
@@ -466,6 +632,7 @@ function heroPlayer() {
 
   setMode();
   if (desktop.addEventListener) desktop.addEventListener("change", setMode);
+  if (landscape.addEventListener) landscape.addEventListener("change", syncCopyInteractivity);
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   if (reduce.addEventListener)
     reduce.addEventListener("change", function () {

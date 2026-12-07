@@ -18,40 +18,150 @@
   background: linear-gradient(180deg, rgba(255, 63, 164, 0.28), rgba(255, 138, 61, 0.1) 40%, rgba(60, 10, 120, 0.32));
   mix-blend-mode: soft-light;
 }
-.tag { z-index: 2; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); translate: var(--shift) 0; }
+.tag {
+  z-index: 2;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  translate: var(--shift) 0;
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
 .fade {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
   background: linear-gradient(180deg, rgba(13, 4, 32, 0.6) 0%, transparent 14%, transparent 42%, rgba(13, 4, 32, 0.72) 70%, var(--night) 100%);
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.grid { z-index: 1; height: 28%; opacity: 0.45; }
+.grid {
+  z-index: 1;
+  height: 28%;
+  opacity: 0.45;
+  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
 .copy { position: absolute; z-index: 3; left: var(--gutter); right: var(--gutter); bottom: calc(82px + 5.5svh); max-width: 46rem; }
+.copyStage { transform-origin: left center; }
 .title { display: grid; justify-items: start; line-height: 0.95; }
 .top { font-size: clamp(2.5rem, 6vw, 6.2rem); }
 .punch { font-size: clamp(3rem, 7vw, 7.2rem); line-height: 1; margin: -0.12em 0 0 0.25em; }
 .sub { margin: 1.1rem 0 1.5rem; max-width: 34rem; font-size: clamp(1.02rem, 1.25vw, 1.22rem); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7); }
 .ctas { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.watchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  background: rgba(11, 3, 28, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.96rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(5, 1, 13, 0.45);
+  transition: border-color 0.22s, background-color 0.22s, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s;
+}
+.watchBtn:hover {
+  border-color: var(--aqua);
+  background: rgba(16, 6, 40, 0.88);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(5, 1, 13, 0.6), 0 0 20px rgba(0, 229, 255, 0.32);
+}
 .ticker { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; }
 
-/* Steady top-right audio + replay control pill for the podcast hero video. */
-.videoControls {
+/* Landscape/Desktop "ON AIR" Cinema Mode: powers down the hero headline like a Miami neon sign
+   switching off and lifts the bottom terrace shadow so the podcast skit plays completely unobstructed,
+   then re-ignites right on Django's AjeyMarkets punchline at 13.9s. */
+@media (min-aspect-ratio: 5/4) {
+  :global(html.hero-cinema) .copyStage {
+    pointer-events: none;
+    animation: neonSignOff 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  :global(html.hero-cinema-wake:not(.hero-cinema)) .copyStage {
+    animation: neonSignOn 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  :global(html.hero-cinema) .fade { opacity: 0.34; }
+  :global(html.hero-cinema) .grid { opacity: 0; }
+  :global(html.hero-cinema) .tag { opacity: 0.78; }
+}
+
+@keyframes neonSignOff {
+  0% {
+    opacity: 1;
+    transform: translateY(0) skewX(0deg);
+    filter: blur(0px) brightness(1);
+  }
+  18% {
+    opacity: 0.32;
+    transform: translateY(0) skewX(-1.4deg);
+    filter: blur(1px) brightness(1.35);
+  }
+  34% {
+    opacity: 0.86;
+    transform: translateY(1px) skewX(0.7deg);
+    filter: blur(0px) brightness(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(14px) skewX(0deg);
+    filter: blur(8px) brightness(0.65);
+  }
+}
+
+@keyframes neonSignOn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(8px) brightness(0.7);
+  }
+  28% {
+    opacity: 0.94;
+    transform: translateY(0);
+    filter: blur(0px) brightness(1.4);
+  }
+  44% {
+    opacity: 0.28;
+    transform: translateY(0);
+    filter: blur(1px) brightness(0.88);
+  }
+  66% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0px) brightness(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0px) brightness(1);
+  }
+}
+
+/* Steady top-right audio + cinema view + replay control pill for the podcast hero video. */
+.videoControlsSlot {
   position: absolute;
   z-index: 6;
   top: 5.05rem;
   right: var(--gutter);
+}
+.videoControls {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .muteBtn,
+.cinemaBtn,
 .restartBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.48rem;
   min-height: 40px;
   border-radius: 999px;
   border: 1px solid rgba(166, 225, 255, 0.38);
@@ -60,16 +170,26 @@
   -webkit-backdrop-filter: blur(10px);
   color: var(--ink);
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 600;
   letter-spacing: 0.01em;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(5, 1, 13, 0.55);
-  transition: border-color 0.2s, background-color 0.2s, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.2s, background-color 0.2s, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s;
 }
-.muteBtn { padding: 0 0.95rem 0 0.8rem; }
+.muteBtn {
+  padding: 0 0.95rem 0 0.8rem;
+  border-color: rgba(0, 229, 255, 0.58);
+}
+:global(html.hero-unmuted) .muteBtn {
+  border-color: rgba(255, 46, 136, 0.72);
+  box-shadow: 0 8px 24px rgba(5, 1, 13, 0.6), 0 0 18px rgba(255, 46, 136, 0.28);
+}
+.cinemaBtn { padding: 0 0.85rem; }
 .restartBtn { width: 40px; padding: 0; }
 .muteBtn:hover,
+.cinemaBtn:hover,
 .restartBtn:hover {
   border-color: var(--aqua);
   background: rgba(18, 7, 42, 0.94);
@@ -79,6 +199,18 @@
   display: inline-flex;
   align-items: center;
   gap: 0.48rem;
+}
+.onAirDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bear);
+  box-shadow: 0 0 10px var(--bear);
+  animation: onAirBlink 1.4s ease-in-out infinite;
+}
+@keyframes onAirBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 .eqBars {
   display: inline-flex;
@@ -171,7 +303,6 @@
   -webkit-backdrop-filter: blur(10px) saturate(1.25);
   text-align: center;
 }
-/* Tracking lines on the compositor instead of repainting the cover each step. */
 .cover::before {
   content: "";
   position: absolute;
@@ -420,8 +551,7 @@
   }
 }
 
-/* Desktop: the pin's extra height is the scroll that plays the intro (hero-player.ts); the hero holds still meanwhile.
-   It keys off .motion-ok, which the boot script sets before the first paint, so the layout is final from the start. */
+/* Desktop: the pin's extra height is the scroll that plays the intro (hero-player.ts); the hero holds still meanwhile. */
 @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
   :global(html.motion-ok) .pin > .hero { position: sticky; top: 0; }
   :global(html.motion-ok) .pin::after { content: ""; display: block; height: var(--pin); }
@@ -449,7 +579,8 @@
   .tag { left: calc((var(--x) - 12.5) / 0.75 * 1%); font-size: 0.78rem; }
   .fade { background: linear-gradient(180deg, transparent 72%, var(--night) 100%); }
   .grid { display: none; }
-  .videoControls { top: calc(60px + 0.65rem); right: 0.75rem; }
+  .videoControlsSlot { top: calc(60px + 0.65rem); right: 0.75rem; }
+  .cinemaBtn { display: none; }
   .muteBtn { min-height: 36px; padding: 0 0.75rem; font-size: 0.8rem; }
   .restartBtn { width: 36px; min-height: 36px; }
   .captionsSlot {
@@ -469,13 +600,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .video,
-  .videoControls,
-  .captionsSlot { display: none; }
+  .videoControlsSlot,
+  .captionsSlot,
+  .watchBtn { display: none; }
   .cover::before,
   .scrollPill,
   .scrollPill::after,
   .wheelDot,
   .chevTop,
   .chevBottom,
-  .eqBar { animation: none; }
+  .eqBar,
+  .onAirDot,
+  .copyStage { animation: none; }
 }

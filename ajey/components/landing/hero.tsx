@@ -89,6 +89,25 @@ function SpeakerOffIcon() {
   );
 }
 
+function SpeakerWaveIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8.5 3.25 5 6H2.75v4H5l3.5 2.75V3.25Z" />
+      <path d="M11.2 5.6a3.4 3.4 0 0 1 0 4.8" />
+      <path d="M13.2 3.8a6 6 0 0 1 0 8.4" />
+    </svg>
+  );
+}
+
+function ScreenIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="3" width="12" height="10" rx="2" />
+      <path d="M5 10.2h6" />
+    </svg>
+  );
+}
+
 function ReplayIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -99,9 +118,8 @@ function ReplayIcon() {
 }
 
 /**
- * The intro and hero video + synced podcast subtitles are driven by hero-player.ts, inlined at the end of
- * the section so everything runs before React hydrates. On desktop the section sits in a 70svh scroll pin;
- * clicking Play tape or scrolling opens the tape and autoplays the muted podcast video from 0:00 with captions.
+ * The intro, ON AIR cinema mode, video playback, and synced podcast subtitles are driven by hero-player.ts,
+ * inlined at the end of the section so everything runs before React hydrates.
  */
 export default function Hero() {
   return (
@@ -116,7 +134,6 @@ export default function Hero() {
                 data-hero-video
                 src="/landing/hero-podcast.mp4"
                 muted
-                loop
                 playsInline
                 preload="auto"
                 aria-label="Django and Porky recording the AjeyMarkets podcast by a Miami sunset pool"
@@ -140,25 +157,33 @@ export default function Hero() {
         <div className={s.fade} aria-hidden="true" />
         <RetroGrid className={s.grid} />
 
-        {/* Audio / replay controls for the muted-autoplay podcast clip */}
-        <div className={s.videoControls} data-video-hud data-video-controls>
-          <button type="button" className={s.muteBtn} data-hero-mute aria-pressed="false">
-            <span className={s.muteState} data-mute-off>
-              <SpeakerOffIcon />
-              <span>{copy.hero.unmute}</span>
-            </span>
-            <span className={s.muteState} data-mute-on>
-              <span className={s.eqBars} aria-hidden="true">
-                <span className={s.eqBar} />
-                <span className={s.eqBar} />
-                <span className={s.eqBar} />
+        {/* Audio + Cinema View + Replay controls */}
+        <div className={s.videoControlsSlot} data-video-controls-exit>
+          <div className={s.videoControls} data-video-hud data-video-controls>
+            <button type="button" className={s.muteBtn} data-hero-mute aria-pressed="false">
+              <span className={s.muteState} data-mute-off>
+                <SpeakerOffIcon />
+                <span>{copy.hero.unmute}</span>
               </span>
-              <span>{copy.hero.soundOn}</span>
-            </span>
-          </button>
-          <button type="button" className={s.restartBtn} data-hero-restart aria-label={copy.hero.restartVideo} title={copy.hero.restartVideo}>
-            <ReplayIcon />
-          </button>
+              <span className={s.muteState} data-mute-on>
+                <span className={s.onAirDot} aria-hidden="true" />
+                <span className={s.eqBars} aria-hidden="true">
+                  <span className={s.eqBar} />
+                  <span className={s.eqBar} />
+                  <span className={s.eqBar} />
+                </span>
+                <span>{copy.hero.soundOn}</span>
+              </span>
+            </button>
+            <button type="button" className={s.cinemaBtn} data-hero-cinema-toggle aria-pressed="false">
+              <ScreenIcon />
+              <span data-cinema-hide>{copy.hero.cinemaView}</span>
+              <span data-cinema-show>{copy.hero.showTitle}</span>
+            </button>
+            <button type="button" className={s.restartBtn} data-hero-restart aria-label={copy.hero.restartVideo} title={copy.hero.restartVideo}>
+              <ReplayIcon />
+            </button>
+          </div>
         </div>
 
         {/* Synced Bull/Bear podcast subtitles */}
@@ -174,27 +199,33 @@ export default function Hero() {
         </div>
 
         <div className={s.copy} data-copy>
-          <h1 id="hero-title" className={s.title}>
-            <Chrome className={cx(s.top, chromeSplit.split)} data-intro data-split>
-              <span className="sr-only">{copy.hero.title}</span>
-              <SplitLine text={copy.hero.title} />
-            </Chrome>
-            <Neon className={s.punch} data-intro data-flicker>
-              {copy.hero.punch}
-            </Neon>
-          </h1>
-          <p className={s.sub} data-intro data-rise>
-            {copy.hero.sub}
-          </p>
-          <div className={s.ctas} data-intro data-rise>
-            <ButtonLink href="/app">
-              {copy.hero.primary}
-              <ArrowUpRightIcon />
-            </ButtonLink>
-            <ButtonLink href="#hosts" variant="secondary">
-              {copy.hero.secondary}
-              <ArrowDownIcon />
-            </ButtonLink>
+          <div className={s.copyStage} data-copy-stage>
+            <h1 id="hero-title" className={s.title}>
+              <Chrome className={cx(s.top, chromeSplit.split)} data-intro data-split>
+                <span className="sr-only">{copy.hero.title}</span>
+                <SplitLine text={copy.hero.title} />
+              </Chrome>
+              <Neon className={s.punch} data-intro data-flicker>
+                {copy.hero.punch}
+              </Neon>
+            </h1>
+            <p className={s.sub} data-intro data-rise>
+              {copy.hero.sub}
+            </p>
+            <div className={s.ctas} data-intro data-rise>
+              <ButtonLink href="/app">
+                {copy.hero.primary}
+                <ArrowUpRightIcon />
+              </ButtonLink>
+              <ButtonLink href="#hosts" variant="secondary">
+                {copy.hero.secondary}
+                <ArrowDownIcon />
+              </ButtonLink>
+              <button type="button" className={s.watchBtn} data-hero-watch>
+                <SpeakerWaveIcon />
+                <span>{copy.hero.watchWithSound}</span>
+              </button>
+            </div>
           </div>
         </div>
         <div className={s.ticker} data-intro data-ticker>
