@@ -33,11 +33,21 @@ pub mod ajey_vault_v2 {
     use super::*;
 
     pub fn initialize_config(ctx: Context<InitializeConfig>, args: InitConfigArgs) -> Result<()> {
+        let admin_key = ctx.accounts.admin.key();
         require!(
-            args.guardian != Pubkey::default()
+            admin_key != Pubkey::default()
+                && args.guardian != Pubkey::default()
                 && args.risk_keeper != Pubkey::default()
                 && args.treasury != Pubkey::default(),
             VaultError::InvalidRoleKey
+        );
+        require!(
+            admin_key != args.guardian
+                && admin_key != args.risk_keeper
+                && args.guardian != args.risk_keeper
+                && args.treasury != args.risk_keeper
+                && args.treasury != args.guardian,
+            VaultError::RoleSeparationViolation
         );
         require!(
             args.zap_protocol_fee_bps <= 200
@@ -49,7 +59,7 @@ pub mod ajey_vault_v2 {
         );
 
         let cfg = &mut ctx.accounts.config;
-        cfg.admin = ctx.accounts.admin.key();
+        cfg.admin = admin_key;
         cfg.guardian = args.guardian;
         cfg.risk_keeper = args.risk_keeper;
         cfg.treasury = args.treasury;
@@ -61,6 +71,134 @@ pub mod ajey_vault_v2 {
         cfg.mint_paused = false;
         cfg.require_revoked_mint_authority = args.require_revoked_mint_authority;
         cfg.bump = ctx.bumps.config;
+        Ok(())
+    }
+
+    pub fn initialize_governance(
+        ctx: Context<InitializeGovernance>,
+        new_guardian: Pubkey,
+        new_risk_keeper: Pubkey,
+        new_treasury: Pubkey,
+        host_fee_recipient: Pubkey,
+    ) -> Result<()> {
+        let cfg = &mut ctx.accounts.config;
+        require_keys_eq!(
+            ctx.accounts.admin.key(),
+            cfg.admin,
+            VaultError::Unauthorized
+        );
+        validate_role_separation(
+            cfg.admin,
+            new_guardian,
+            new_risk_keeper,
+            new_treasury,
+            host_fee_recipient,
+        )?;
+
+        cfg.guardian = new_guardian;
+        cfg.risk_keeper = new_risk_keeper;
+        cfg.treasury = new_treasury;
+
+        let now = Clock::get()?.unix_timestamp;
+        let gov = &mut ctx.accounts.governance;
+        gov.pending_admin = Pubkey::default();
+        gov.host_fee_recipient = host_fee_recipient;
+        gov.admin_transfer_proposed_at = 0;
+        gov.role_rotations_count = 1;
+        gov.last_rotation_at = now;
+        gov.bump = ctx.bumps.governance;
+        Ok(())
+    }
+
+    pub fn rotate_roles(
+        ctx: Context<RotateRoles>,
+        new_guardian: Pubkey,
+        new_risk_keeper: Pubkey,
+        new_treasury: Pubkey,
+        new_host_fee_recipient: Pubkey,
+    ) -> Result<()> {
+        let cfg = &mut ctx.accounts.config;
+        require_keys_eq!(
+            ctx.accounts.admin.key(),
+            cfg.admin,
+            VaultError::Unauthorized
+        );
+        validate_role_separation(
+            cfg.admin,
+            new_guardian,
+            new_risk_keeper,
+            new_treasury,
+            new_host_fee_recipient,
+        )?;
+
+        cfg.guardian = new_guardian;
+        cfg.risk_keeper = new_risk_keeper;
+        cfg.treasury = new_treasury;
+
+        let now = Clock::get()?.unix_timestamp;
+        let gov = &mut ctx.accounts.governance;
+        gov.host_fee_recipient = new_host_fee_recipient;
+        gov.role_rotations_count = gov
+            .role_rotations_count
+            .checked_add(1)
+            .ok_or(VaultError::MathOverflow)?;
+        gov.last_rotation_at = now;
+        Ok(())
+    }
+
+    pub fn propose_admin_transfer(
+        ctx: Context<ProposeAdminTransfer>,
+        proposed_admin: Pubkey,
+    ) -> Result<()> {
+        let cfg = &ctx.accounts.config;
+        require_keys_eq!(
+            ctx.accounts.admin.key(),
+            cfg.admin,
+            VaultError::Unauthorized
+        );
+        let gov = &mut ctx.accounts.governance;
+        // Passing Pubkey::default() or current admin cancels an open pending transfer.
+        if proposed_admin == Pubkey::default() || proposed_admin == cfg.admin {
+            gov.pending_admin = Pubkey::default();
+            gov.admin_transfer_proposed_at = 0;
+            return Ok(());
+        }
+        validate_role_separation(
+            proposed_admin,
+            cfg.guardian,
+            cfg.risk_keeper,
+            cfg.treasury,
+            gov.host_fee_recipient,
+        )?;
+        gov.pending_admin = proposed_admin;
+        gov.admin_transfer_proposed_at = Clock::get()?.unix_timestamp;
+        Ok(())
+    }
+
+    pub fn accept_admin_transfer(ctx: Context<AcceptAdminTransfer>) -> Result<()> {
+        let cfg = &mut ctx.accounts.config;
+        let gov = &mut ctx.accounts.governance;
+        let caller = ctx.accounts.new_admin.key();
+        require!(
+            gov.pending_admin != Pubkey::default() && caller == gov.pending_admin,
+            VaultError::NoPendingAdminTransfer
+        );
+        validate_role_separation(
+            caller,
+            cfg.guardian,
+            cfg.risk_keeper,
+            cfg.treasury,
+            gov.host_fee_recipient,
+        )?;
+
+        cfg.admin = caller;
+        gov.pending_admin = Pubkey::default();
+        gov.admin_transfer_proposed_at = 0;
+        gov.role_rotations_count = gov
+            .role_rotations_count
+            .checked_add(1)
+            .ok_or(VaultError::MathOverflow)?;
+        gov.last_rotation_at = Clock::get()?.unix_timestamp;
         Ok(())
     }
 
@@ -866,11 +1004,223 @@ pub mod ajey_vault_v2 {
         p.vetoed = true;
         Ok(())
     }
+
+    /// Executes an unvetoed Flagship rebalance proposal after the >=24h timelock while
+    /// settling exact physical token deltas so active shares AND open RedemptionClaims stay 100% backed.
+    pub fn execute_rebalance<'info>(
+        ctx: Context<'_, '_, '_, 'info, ExecuteRebalance<'info>>,
+    ) -> Result<()> {
+        let cfg = &ctx.accounts.config;
+        let caller = ctx.accounts.executor.key();
+        require!(
+            caller == cfg.risk_keeper || caller == cfg.admin,
+            VaultError::Unauthorized
+        );
+        require!(!cfg.mint_paused, VaultError::MintPaused);
+
+        let p = &ctx.accounts.proposal;
+        require!(!p.vetoed, VaultError::ProposalAlreadyVetoed);
+
+        let now = Clock::get()?.unix_timestamp;
+        require!(now >= p.executable_after, VaultError::TimelockNotElapsed);
+
+        let b = &mut ctx.accounts.basket;
+        require!(b.tier == TIER_FLAGSHIP, VaultError::StaticBasketImmutable);
+        require!(
+            p.proposed_units.len() == b.constituents.len(),
+            VaultError::InvalidArgumentLength
+        );
+
+        accrue_streaming_fee(b, ctx.accounts.share_mint.supply, now)?;
+        let s_eff = ctx
+            .accounts
+            .share_mint
+            .supply
+            .checked_add(b.pending_fee_shares)
+            .ok_or(VaultError::MathOverflow)?;
+
+        let has_t22 = b
+            .constituents
+            .iter()
+            .any(|c| c.is_token_2022 && !c.written_off);
+        if has_t22 {
+            require_keys_eq!(
+                ctx.accounts.token_2022_program.key(),
+                token_2022::ID,
+                VaultError::UnsupportedTokenProgram
+            );
+        }
+
+        let expected_rem: usize = b
+            .constituents
+            .iter()
+            .map(|c| if c.is_token_2022 { 3 } else { 2 })
+            .sum();
+        require!(
+            ctx.remaining_accounts.len() == expected_rem,
+            VaultError::AccountCountMismatch
+        );
+
+        let basket_key = b.key();
+        let id_bytes = b.basket_id.to_le_bytes();
+        let bump = [b.bump];
+        let creator_bytes = b.creator;
+        let signer_seeds: &[&[u8]] = &[b"basket", creator_bytes.as_ref(), &id_bytes, &bump];
+        let k_scale = b.k_scale;
+
+        let mut cursor = 0usize;
+        for (i, c) in b.constituents.iter().enumerate() {
+            let step = if c.is_token_2022 { 3 } else { 2 };
+            let target_units = p.proposed_units[i];
+            if c.written_off {
+                require!(target_units == 0, VaultError::InvalidRebalanceTarget);
+                cursor += step;
+                continue;
+            }
+
+            let executor_ata = &ctx.remaining_accounts[cursor];
+            let vault_ata = &ctx.remaining_accounts[cursor + 1];
+            require_keys_eq!(vault_ata.key(), c.vault_ata, VaultError::AccountMismatch);
+
+            let (delta_in, delta_out) =
+                compute_rebalance_collateral_delta(s_eff, c.base_units, target_units, k_scale)?;
+
+            if !c.is_token_2022 {
+                verify_token_account(executor_ata, &token::ID, &c.mint, &caller)?;
+                verify_token_account(vault_ata, &token::ID, &c.mint, &basket_key)?;
+                if delta_in > 0 {
+                    token::transfer(
+                        CpiContext::new(
+                            ctx.accounts.token_program.to_account_info(),
+                            Transfer {
+                                from: executor_ata.clone(),
+                                to: vault_ata.clone(),
+                                authority: ctx.accounts.executor.to_account_info(),
+                            },
+                        ),
+                        delta_in,
+                    )?;
+                } else if delta_out > 0 {
+                    token::transfer(
+                        CpiContext::new_with_signer(
+                            ctx.accounts.token_program.to_account_info(),
+                            Transfer {
+                                from: vault_ata.clone(),
+                                to: executor_ata.clone(),
+                                authority: b.to_account_info(),
+                            },
+                            &[signer_seeds],
+                        ),
+                        delta_out,
+                    )?;
+                }
+            } else {
+                let mint_info = &ctx.remaining_accounts[cursor + 2];
+                require_keys_eq!(mint_info.key(), c.mint, VaultError::AccountMismatch);
+                verify_token_account(executor_ata, &token_2022::ID, &c.mint, &caller)?;
+                verify_token_account(vault_ata, &token_2022::ID, &c.mint, &basket_key)?;
+                if delta_in > 0 {
+                    token_2022::transfer_checked(
+                        CpiContext::new(
+                            ctx.accounts.token_2022_program.to_account_info(),
+                            TransferChecked2022 {
+                                from: executor_ata.clone(),
+                                mint: mint_info.clone(),
+                                to: vault_ata.clone(),
+                                authority: ctx.accounts.executor.to_account_info(),
+                            },
+                        ),
+                        delta_in,
+                        c.decimals,
+                    )?;
+                } else if delta_out > 0 {
+                    token_2022::transfer_checked(
+                        CpiContext::new_with_signer(
+                            ctx.accounts.token_2022_program.to_account_info(),
+                            TransferChecked2022 {
+                                from: vault_ata.clone(),
+                                mint: mint_info.clone(),
+                                to: executor_ata.clone(),
+                                authority: b.to_account_info(),
+                            },
+                            &[signer_seeds],
+                        ),
+                        delta_out,
+                        c.decimals,
+                    )?;
+                }
+            }
+
+            cursor += step;
+        }
+
+        for (i, &target_units) in p.proposed_units.iter().enumerate() {
+            if !b.constituents[i].written_off {
+                b.constituents[i].base_units = target_units;
+            }
+        }
+        b.units_nonce = b
+            .units_nonce
+            .checked_add(1)
+            .ok_or(VaultError::MathOverflow)?;
+
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Pure Fixed-Point, Accrual & Account Inspection Helpers
 // ---------------------------------------------------------------------------
+
+pub fn validate_role_separation(
+    admin: Pubkey,
+    guardian: Pubkey,
+    risk_keeper: Pubkey,
+    treasury: Pubkey,
+    host_fee_recipient: Pubkey,
+) -> Result<()> {
+    require!(
+        admin != Pubkey::default()
+            && guardian != Pubkey::default()
+            && risk_keeper != Pubkey::default()
+            && treasury != Pubkey::default()
+            && host_fee_recipient != Pubkey::default(),
+        VaultError::InvalidRoleKey
+    );
+    require!(
+        admin != guardian
+            && admin != risk_keeper
+            && admin != treasury
+            && guardian != risk_keeper
+            && guardian != treasury
+            && guardian != host_fee_recipient
+            && risk_keeper != treasury
+            && risk_keeper != host_fee_recipient
+            && treasury != host_fee_recipient,
+        VaultError::RoleSeparationViolation
+    );
+    Ok(())
+}
+
+/// Computes exact `(delta_in, delta_out)` physical collateral adjustment for `s_eff` active shares
+/// without ever dipping into unclaimed `RedemptionClaim` reserves sitting inside `vault_ata`.
+pub fn compute_rebalance_collateral_delta(
+    s_eff: u64,
+    old_base_units: u64,
+    new_base_units: u64,
+    k_scale: u128,
+) -> Result<(u64, u64)> {
+    if s_eff == 0 || old_base_units == new_base_units {
+        return Ok((0, 0));
+    }
+    let old_floor = compute_constituent_amount(s_eff, old_base_units, k_scale, false)?;
+    let new_ceil = compute_constituent_amount(s_eff, new_base_units, k_scale, true)?;
+    if new_ceil >= old_floor {
+        Ok((new_ceil - old_floor, 0))
+    } else {
+        Ok((0, old_floor - new_ceil))
+    }
+}
 
 pub fn mul_1e18(a: u128, b: u128) -> Result<u128> {
     // Valid for 0 <= a, b <= 2 * 1e18 (product <= 4e36 < u128::MAX = 3.40e38).
@@ -1173,6 +1523,20 @@ impl ProtocolConfig {
     pub const SPACE: usize = 8 + 32 * 4 + 2 * 5 + 1 + 1 + 1;
 }
 
+#[account]
+pub struct GovernanceConfig {
+    pub pending_admin: Pubkey,
+    pub host_fee_recipient: Pubkey,
+    pub admin_transfer_proposed_at: i64,
+    pub role_rotations_count: u64,
+    pub last_rotation_at: i64,
+    pub bump: u8,
+}
+
+impl GovernanceConfig {
+    pub const SPACE: usize = 8 + 32 + 32 + 8 + 8 + 8 + 1;
+}
+
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ConstituentSpec {
     pub mint: Pubkey,
@@ -1299,6 +1663,50 @@ pub struct InitializeConfig<'info> {
     )]
     pub config: Account<'info, ProtocolConfig>,
     pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct InitializeGovernance<'info> {
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ProtocolConfig>,
+    #[account(
+        init,
+        payer = admin,
+        space = GovernanceConfig::SPACE,
+        seeds = [b"governance"],
+        bump
+    )]
+    pub governance: Account<'info, GovernanceConfig>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct RotateRoles<'info> {
+    pub admin: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ProtocolConfig>,
+    #[account(mut, seeds = [b"governance"], bump = governance.bump)]
+    pub governance: Account<'info, GovernanceConfig>,
+}
+
+#[derive(Accounts)]
+pub struct ProposeAdminTransfer<'info> {
+    pub admin: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ProtocolConfig>,
+    #[account(mut, seeds = [b"governance"], bump = governance.bump)]
+    pub governance: Account<'info, GovernanceConfig>,
+}
+
+#[derive(Accounts)]
+pub struct AcceptAdminTransfer<'info> {
+    pub new_admin: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ProtocolConfig>,
+    #[account(mut, seeds = [b"governance"], bump = governance.bump)]
+    pub governance: Account<'info, GovernanceConfig>,
 }
 
 #[derive(Accounts)]
@@ -1592,6 +2000,36 @@ pub struct VetoRebalance<'info> {
     pub proposal: Box<Account<'info, RebalanceProposal>>,
 }
 
+#[derive(Accounts)]
+pub struct ExecuteRebalance<'info> {
+    #[account(mut)]
+    pub executor: Signer<'info>,
+    /// CHECK: Verified against `proposal.proposer`; receives proposal PDA rent refund on close.
+    #[account(mut, address = proposal.proposer @ VaultError::AccountMismatch)]
+    pub proposer: UncheckedAccount<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, ProtocolConfig>>,
+    #[account(
+        mut,
+        address = proposal.basket @ VaultError::AccountMismatch,
+        seeds = [b"basket", basket.creator.as_ref(), &basket.basket_id.to_le_bytes()],
+        bump = basket.bump
+    )]
+    pub basket: Box<Account<'info, Basket>>,
+    #[account(address = basket.share_mint)]
+    pub share_mint: Box<Account<'info, Mint>>,
+    #[account(
+        mut,
+        close = proposer,
+        seeds = [b"rebalance", proposal.basket.as_ref(), &proposal.proposal_nonce.to_le_bytes()],
+        bump = proposal.bump
+    )]
+    pub proposal: Box<Account<'info, RebalanceProposal>>,
+    pub token_program: Program<'info, Token>,
+    /// CHECK: Verified against `anchor_spl::token_2022::ID` when any active constituent uses Token-2022.
+    pub token_2022_program: UncheckedAccount<'info>,
+}
+
 // ---------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------
@@ -1686,6 +2124,12 @@ pub enum VaultError {
     RebalanceStepTooLarge,
     #[msg("Rebalance proposal has already been vetoed.")]
     ProposalAlreadyVetoed,
+    #[msg("Rebalance timelock has not elapsed yet.")]
+    TimelockNotElapsed,
+    #[msg("Protocol admin, guardian, risk keeper, treasury, and host fee roles must be distinct public keys.")]
+    RoleSeparationViolation,
+    #[msg("Caller does not match an active pending 2-step admin transfer.")]
+    NoPendingAdminTransfer,
     #[msg("Checked integer math overflow.")]
     MathOverflow,
 }
@@ -1873,5 +2317,49 @@ mod tests {
         hook_mint[166..168].copy_from_slice(&14u16.to_le_bytes());
         hook_mint[168..170].copy_from_slice(&64u16.to_le_bytes());
         assert!(validate_token_2022_extensions(&hook_mint).is_err());
+    }
+
+    #[test]
+    fn role_separation_rejects_colliding_keys_and_admits_5_distinct_domains() {
+        let admin = Pubkey::new_unique();
+        let guardian = Pubkey::new_unique();
+        let keeper = Pubkey::new_unique();
+        let treasury = Pubkey::new_unique();
+        let host = Pubkey::new_unique();
+
+        assert!(validate_role_separation(admin, guardian, keeper, treasury, host).is_ok());
+        // Collisions must fail closed
+        assert!(validate_role_separation(admin, admin, keeper, treasury, host).is_err());
+        assert!(validate_role_separation(admin, guardian, admin, treasury, host).is_err());
+        assert!(validate_role_separation(admin, guardian, keeper, admin, host).is_err());
+        assert!(validate_role_separation(admin, guardian, keeper, keeper, host).is_err());
+        assert!(validate_role_separation(admin, guardian, keeper, treasury, treasury).is_err());
+    }
+
+    #[test]
+    fn rebalance_collateral_delta_preserves_active_and_unclaimed_redemption_backing() {
+        let s_eff = 2_500 * SHARE_SCALE;
+        let unclaimed_claims_reserve = 777_777u64;
+        let old_units = 10_000_000u64;
+        let old_active = compute_constituent_amount(s_eff, old_units, DECAY_2PCT, false).unwrap();
+        let pre_vault_bal = old_active + unclaimed_claims_reserve;
+
+        // Increase leg by +40%
+        let up_units = 14_000_000u64;
+        let (d_in, d_out) =
+            compute_rebalance_collateral_delta(s_eff, old_units, up_units, DECAY_2PCT).unwrap();
+        assert_eq!(d_out, 0);
+        let post_up = pre_vault_bal + d_in;
+        let req_up = compute_constituent_amount(s_eff, up_units, DECAY_2PCT, false).unwrap();
+        assert!(post_up >= req_up + unclaimed_claims_reserve);
+
+        // Decrease leg by -35%
+        let down_units = 6_500_000u64;
+        let (d_in2, d_out2) =
+            compute_rebalance_collateral_delta(s_eff, old_units, down_units, DECAY_2PCT).unwrap();
+        assert_eq!(d_in2, 0);
+        let post_down = pre_vault_bal - d_out2;
+        let req_down = compute_constituent_amount(s_eff, down_units, DECAY_2PCT, false).unwrap();
+        assert!(post_down >= req_down + unclaimed_claims_reserve);
     }
 }

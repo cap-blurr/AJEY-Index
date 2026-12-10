@@ -58,6 +58,22 @@ test("weighting rules conserve total weight and cap sqrt(mcap) at 10%", () => {
   }
   const effSqrt = effectiveN(sqrtCapped.map((x) => x.weight));
   assert.ok(effSqrt > effMcap, `Expected sqrtCapped effN (${effSqrt}) > mcap effN (${effMcap})`);
+
+  // Small baskets (N < 10, e.g. 6-coin starter meme index) must NOT collapse to flat 1/N equal weight!
+  const sixCoins = [
+    { mint: "M1", mcap: 1_500_000_000 },
+    { mint: "M2", mcap: 900_000_000 },
+    { mint: "M3", mcap: 400_000_000 },
+    { mint: "M4", mcap: 120_000_000 },
+    { mint: "M5", mcap: 45_000_000 },
+    { mint: "M6", mcap: 15_000_000 },
+  ];
+  const w6 = computeWeights(sixCoins, "sqrt_mcap_capped", 0.1);
+  assert.ok(Math.abs(w6.reduce((s, x) => s + x.weight, 0) - 1) < 1e-9);
+  assert.ok(w6[0].weight > w6[5].weight + 0.05, "6-coin capped sqrt(MCap) must preserve dispersion");
+  for (const w of w6) {
+    assert.ok(w.weight <= 1.4 / 6 + 1e-9, `Expected weight <= 23.33%, got ${w.weight}`);
+  }
 });
 
 test("LP-adjusted Top-10 concentration excludes DEX pools and system labels", () => {

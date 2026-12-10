@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d0420"/>
+      <stop offset="55%" stop-color="#150730"/>
+      <stop offset="100%" stop-color="#1e083f"/>
+    </linearGradient>
+    <linearGradient id="pinkAqua" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff2e88"/>
+      <stop offset="100%" stop-color="#00e5ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="620" rx="18" fill="url(#bg1)"/>
+  <rect x="1" y="1" width="1198" height="618" rx="17" fill="none" stroke="#2e1650" stroke-width="2"/>
+
+  <!-- VHS Header -->
+  <rect x="0" y="0" width="1200" height="36" rx="18" fill="#090218"/>
+  <circle cx="32" cy="18" r="5" fill="#ff3b5c"/>
+  <text x="46" y="23" fill="#ff3b5c" font-family="monospace" font-size="13" font-weight="700">REC</text>
+  <text x="108" y="23" fill="#00e5ff" font-family="monospace" font-size="13">CH 01 · DISCOVER &amp; STARTER MEME PACKS</text>
+  <rect x="960" y="7" width="106" height="22" rx="11" fill="#051a24" stroke="#00e5ff"/>
+  <text x="976" y="22" fill="#00e5ff" font-family="sans-serif" font-size="11" font-weight="700">API X-RAY ON</text>
+  <text x="1084" y="22" fill="#19d27c" font-family="sans-serif" font-size="11" font-weight="700">Solana Devnet</text>
+
+  <!-- Title -->
+  <text x="42" y="88" fill="#fff4fb" font-family="system-ui, sans-serif" font-size="32" font-weight="800">Discover &amp; Bunch Live Solana Memes</text>
+  <text x="42" y="116" fill="#a996b4" font-family="system-ui, sans-serif" font-size="15">Powered by CoinGecko Analyst (/onchain/categories, /pools/megafilter, /new_pools, /tokens/info) + SPL/Token-2022 Authority Gate</text>
+
+  <!-- API X-Ray Bar -->
+  <rect x="42" y="134" width="1116" height="44" rx="10" fill="#051422" stroke="#00e5ff" stroke-opacity="0.55"/>
+  <text x="60" y="161" fill="#00e5ff" font-family="monospace" font-size="13" font-weight="700">X-RAY TRACE:</text>
+  <text x="172" y="161" fill="#fff4fb" font-family="monospace" font-size="12.5">GET /onchain/categories (200 · 48ms) · GET /onchain/pools/megafilter?networks=solana (200 · 63ms) · 0 client keys exposed</text>
+
+  <!-- 3 Starter Meme Pack Cards -->
+  <g transform="translate(42, 198)">
+    <rect width="356" height="196" rx="14" fill="#170835" stroke="#00e5ff" stroke-opacity="0.65"/>
+    <rect x="18" y="16" width="110" height="22" rx="11" fill="#00e5ff" fill-opacity="0.16"/>
+    <text x="30" y="31" fill="#00e5ff" font-family="sans-serif" font-size="11" font-weight="800">FLAGSHIP 20</text>
+    <text x="266" y="31" fill="#19d27c" font-family="monospace" font-size="12" font-weight="700">53/64 ACCTS</text>
+    <text x="18" y="64" fill="#fff4fb" font-family="sans-serif" font-size="20" font-weight="800">The Culture 20 ($CULT20)</text>
+    <text x="18" y="88" fill="#a996b4" font-family="sans-serif" font-size="12.5">All 20 liquid Solana meme heavyweights in 1 tx.</text>
+    <text x="18" y="114" fill="#00e5ff" font-family="monospace" font-size="12">BONK · $WIF · POPCAT · PENGU · FARTCOIN +15</text>
+    <text x="18" y="142" fill="#fff4fb" font-family="monospace" font-size="12.5">Eff N: 16.18  |  NAV: $1.1288  |  0 Active Auth</text>
+    <rect x="18" y="156" width="152" height="28" rx="7" fill="url(#pinkAqua)"/>
+    <text x="52" y="174" fill="#0d0420" font-family="sans-serif" font-size="12" font-weight="800">Zap / Trade Live</text>
+    <rect x="182" y="156" width="154" height="28" rx="7" fill="#0d0420" stroke="#2e1650"/>
+    <text x="220" y="174" fill="#fff4fb" font-family="sans-serif" font-size="12" font-weight="700">Remix (20)</text>
+  </g>
+
+  <g transform="translate(422, 198)">
+    <rect width="356" height="196" rx="14" fill="#170835" stroke="#ff2e88" stroke-opacity="0.65"/>
+    <rect x="18" y="16" width="96" height="22" rx="11" fill="#ff2e88" fill-opacity="0.18"/>
+    <text x="30" y="31" fill="#ff2e88" font-family="sans-serif" font-size="11" font-weight="800">9 LIVES</text>
+    <text x="254" y="31" fill="#19d27c" font-family="monospace" font-size="12" font-weight="700">+1.21% (24H)</text>
+    <text x="18" y="64" fill="#fff4fb" font-family="sans-serif" font-size="20" font-weight="800">Cat Cabal ($CATCBL)</text>
+    <text x="18" y="88" fill="#a996b4" font-family="sans-serif" font-size="12.5">Nine lives, one basket. Feline hedge vs dogs.</text>
+    <text x="18" y="114" fill="#00e5ff" font-family="monospace" font-size="12">POPCAT · MEW · PENGU · MOODENG · JELLY · BAN</text>
+    <text x="18" y="142" fill="#fff4fb" font-family="monospace" font-size="12.5">60/40 Split  |  NAV: $1.2110  |  2,850 Shares</text>
+    <rect x="18" y="156" width="152" height="28" rx="7" fill="#ff2e88"/>
+    <text x="52" y="174" fill="#fff4fb" font-family="sans-serif" font-size="12" font-weight="800">Zap / Trade Live</text>
+    <rect x="182" y="156" width="154" height="28" rx="7" fill="#0d0420" stroke="#2e1650"/>
+    <text x="224" y="174" fill="#fff4fb" font-family="sans-serif" font-size="12" font-weight="700">Remix (6)</text>
+  </g>
+
+  <g transform="translate(802, 198)">
+    <rect width="356" height="196" rx="14" fill="#170835" stroke="#19d27c" stroke-opacity="0.65"/>
+    <rect x="18" y="16" width="104" height="22" rx="11" fill="#19d27c" fill-opacity="0.18"/>
+    <text x="30" y="31" fill="#19d27c" font-family="sans-serif" font-size="11" font-weight="800">3AM DEGEN</text>
+    <text x="250" y="31" fill="#00e5ff" font-family="monospace" font-size="12" font-weight="700">4,200 SHARES</text>
+    <text x="18" y="64" fill="#fff4fb" font-family="sans-serif" font-size="20" font-weight="800">3AM Trench Survivors ($TRENCH)</text>
+    <text x="18" y="88" fill="#a996b4" font-family="sans-serif" font-size="12.5">Pump.fun graduates that refused to die at 3am.</text>
+    <text x="18" y="114" fill="#00e5ff" font-family="monospace" font-size="12">FARTCOIN · ANSEM (T22) · PNUT · BAN · NEET +2</text>
+    <text x="18" y="142" fill="#fff4fb" font-family="monospace" font-size="12.5">60/40 Split  |  NAV: $1.2071  |  SPL + T22</text>
+    <rect x="18" y="156" width="152" height="28" rx="7" fill="#ff2e88"/>
+    <text x="52" y="174" fill="#fff4fb" font-family="sans-serif" font-size="12" font-weight="800">Zap / Trade Live</text>
+    <rect x="182" y="156" width="154" height="28" rx="7" fill="#0d0420" stroke="#2e1650"/>
+    <text x="224" y="174" fill="#fff4fb" font-family="sans-serif" font-size="12" font-weight="700">Remix (7)</text>
+  </g>
+
+  <!-- Live Screener Table Preview -->
+  <rect x="42" y="414" width="1116" height="170" rx="14" fill="#14062c" stroke="#2e1650"/>
+  <text x="64" y="444" fill="#fff4fb" font-family="sans-serif" font-size="16" font-weight="800">CoinGecko New &amp; Breakout Solana Token Screener</text>
+  <text x="860" y="444" fill="#a996b4" font-family="sans-serif" font-size="12">Data provided by CoinGecko &amp; GeckoTerminal</text>
+  <line x1="60" y1="458" x2="1140" y2="458" stroke="#2e1650"/>
+  <text x="64" y="482" fill="#a996b4" font-family="monospace" font-size="12">TOKEN          STD     LIVE PRICE    24H CHG     MCAP / FDV    POOL DEPTH    2% DEPTH CAP   AJEY AUTHORITY GATE</text>
+  <text x="64" y="510" fill="#fff4fb" font-family="monospace" font-size="12.5">POPCAT         SPL     $0.0241       +4.8%       $23.6M        $4.12M        $82.4k         ADMIT (0 Auth)</text>
+  <text x="64" y="536" fill="#fff4fb" font-family="monospace" font-size="12.5">ANSEM          T22     $0.0154       +2.1%       $15.4M        $610.0k       $12.2k         ADMIT (MetadataOnly)</text>
+  <text x="64" y="562" fill="#ff3b5c" font-family="monospace" font-size="12.5">RUGTRAP        SPL     $0.0009       -68.4%      $91.0k        $8.4k         $168           REJECT (FreezeAuth Active)</text>
+</svg>

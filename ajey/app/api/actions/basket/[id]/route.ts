@@ -218,9 +218,23 @@ export async function POST(
     const basket = decodeBasket(basketPk, basketAcc.data);
     const solUsd = await fetchSolUsdPrice();
 
+    // Compute live per-share NAV from constituent base_units * k and reference/live CoinGecko prices
+    const testMintByDevnet = new Map((registry.testMints ?? []).map((m) => [m.mint, m]));
+    const kNum = Number(basket.kScale) / Number(K_ONE);
+    let navPerShareUsd = 0;
+    for (const c of basket.constituents) {
+      if (c.writtenOff) continue;
+      const metaInfo = testMintByDevnet.get(c.mint);
+      const px = metaInfo?.referencePriceUsd ?? 0.05;
+      navPerShareUsd += (Number(c.baseUnits) / 10 ** c.decimals) * kNum * px;
+    }
+    const safeNav = Math.max(navPerShareUsd, 0.01);
+
     const lamportsIn = BigInt(Math.round(amountRaw * 1_000_000_000));
     const netUsd = amountRaw * solUsd * 0.995; // after 0.20% proto + 0.30% host fee
-    const startShares = BigInt(Math.max(1_000_000, Math.round(netUsd * Number(SHARE_SCALE))));
+    const startShares = BigInt(
+      Math.max(1_000_000, Math.round((netUsd / safeNav) * Number(SHARE_SCALE))),
+    );
     const minShares = (startShares * 9_800n) / 10_000n; // 2% decaying floor over 5 minutes
     const orderId = BigInt(Date.now());
     const hostRecipient = new PublicKey(

@@ -1,15 +1,29 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
+  Check,
+  Copy,
+  Dices,
   Download,
   ExternalLink,
   Play,
+  Share2,
   ShieldCheck,
   Sparkles,
   Trash2,
+  Zap,
 } from "lucide-react";
+import {
+  AddressLookupTableAccount,
+  ComputeBudgetProgram,
+  Connection,
+  PublicKey,
+  Transaction,
+  VersionedTransaction,
+} from "@solana/web3.js";
 import { HostBubble } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
 import {
@@ -27,15 +41,47 @@ import {
 } from "./basket-state";
 import type { BacktestSummary } from "@/lib/coingecko/discovery";
 import type { WeightingRule } from "@/lib/coingecko/risk-engine";
+import {
+  MEME_NAME_SPINNER_POOL,
+  STARTER_MEME_INDEXES,
+  buildVaultSharePermalink,
+  buildVaultXShareUrl,
+  type StarterIndexPack,
+} from "@/lib/starter-indexes";
+import {
+  SHARE_SCALE,
+  TIER_CREATOR_STATIC,
+  buildCreateBasketIx,
+  finalizeUnsignedTx,
+  finalizeVersionedTx,
+  type V2TestMintMeta,
+} from "@/lib/solana/vault-v2";
+import { formatSolanaTxError } from "@/lib/solana/wallet-connector";
+
+type SignableTx = Transaction | VersionedTransaction;
 
 type Props = {
   draft: BasketDraft;
   xray: boolean;
+  address: string;
+  onConnectWallet: () => void;
+  signTransaction: <T extends SignableTx>(tx: T) => Promise<T>;
   onChangeDraft: (updater: (prev: BasketDraft) => BasketDraft) => void;
   onLoadCult20: (openComposerAfter?: boolean) => Promise<void>;
-  onOpenVaults: () => void;
+  onLoadStarterPack: (pack: StarterIndexPack, openComposerAfter?: boolean) => Promise<void>;
+  onOpenVaults: (focusBasketAddress?: string) => void;
+  onOpenLeaderboards: () => void;
   onBackToDiscover: () => void;
   onNotify: (msg: string) => void;
+};
+
+type LaunchedVaultReceipt = {
+  basketPda: string;
+  shareMint: string;
+  name: string;
+  symbol: string;
+  constituentCount: number;
+  signature: string;
 };
 
 function BacktestChart({ summary }: { summary: BacktestSummary }) {
@@ -129,9 +175,14 @@ function BacktestChart({ summary }: { summary: BacktestSummary }) {
 export default function ComposeStudio({
   draft,
   xray,
+  address,
+  onConnectWallet,
+  signTransaction,
   onChangeDraft,
   onLoadCult20,
+  onLoadStarterPack,
   onOpenVaults,
+  onOpenLeaderboards,
   onBackToDiscover,
   onNotify,
 }: Props) {
@@ -143,6 +194,12 @@ export default function ComposeStudio({
   const [btTraces, setBtTraces] = useState<XrayTraceItem[]>([]);
   const [showLegQuotes, setShowLegQuotes] = useState(false);
   const [allocUsd, setAllocUsd] = useState("1000");
+  const [spinIdx, setSpinIdx] = useState(0);
+  const [deployBusy, setDeployBusy] = useState("");
+  const [deployError, setDeployError] = useState("");
+  const [launchedReceipt, setLaunchedReceipt] = useState<LaunchedVaultReceipt | null>(null);
+  const [copiedKind, setCopiedKind] = useState<"link" | "blink" | null>(null);
+  const submittingRef = useRef(false);
 
   const runBacktest = useCallback(
     async (horizon: 30 | 90 | 180) => {
@@ -201,9 +258,230 @@ export default function ComposeStudio({
       }
     }, 0);
     return () => clearTimeout(t);
-    // Re-run automatically when horizon, rule, sleeve, or constituent count changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days, draft.rule, draft.maxCapPct, draft.sleeveAsset, draft.sleevePct, draft.items.length]);
+
+  function handleSpinMemeName() {
+    const next = (spinIdx + 1) % MEME_NAME_SPINNER_POOL.length;
+    setSpinIdx(next);
+    const chosen = MEME_NAME_SPINNER_POOL[next];
+    onChangeDraft((d) => ({
+      ...d,
+      name: chosen.name,
+      ticker: chosen.ticker,
+      metaTag: chosen.metaTag,
+    }));
+    onNotify(`Rolled meme ticker: ${chosen.name} ($${chosen.ticker})`);
+  }
+
+  async function handleLaunchCustomVaultOnChain() {
+    if (submittingRef.current) return;
+    if (!address) return onConnectWallet();
+    if (draft.items.length < MIN_BASKET_CONSTITUENTS) {
+      setDeployError(`Pick at least ${MIN_BASKET_CONSTITUENTS} memes first.`);
+      return;
+    }
+
+    submittingRef.current = true;
+    setDeployError("");
+    setDeployBusy("Fetching live CoinGecko prices & Solana Devnet mint registry…");
+    try {
+      const regRes = await fetch("/api/v2/baskets", { cache: "no-store" });
+      const regJson = (await regRes.json()) as {
+        deployed?: boolean;
+        sharedMintAltAddress?: string | null;
+        testMints?: V2TestMintMeta[];
+        baskets?: Array<{
+          constituents: Array<{ mint: string; priceUsd: number }>;
+        }>;
+        error?: string;
+      };
+      if (!regRes.ok || !regJson.testMints?.length) {
+        throw new Error(regJson.error || "Unable to load Devnet vault registry.");
+      }
+
+      // Live CoinGecko price map across devnet mirror mints
+      const livePxByDevnetMint = new Map<string, number>();
+      for (const b of regJson.baskets ?? []) {
+        for (const c of b.constituents ?? []) {
+          if (c.priceUsd > 0) livePxByDevnetMint.set(c.mint, c.priceUsd);
+        }
+      }
+
+      const usedDevnet = new Set<string>();
+      const count = Math.min(draft.items.length, 20, regJson.testMints.length);
+      const paired: Array<{ draftMint: string; draftPrice: number; tm: V2TestMintMeta }> = [];
+
+      for (let i = 0; i < count; i++) {
+        const item = draft.items[i];
+        const exact = regJson.testMints.find(
+          (tm) =>
+            !usedDevnet.has(tm.mint) &&
+            (tm.mainnetMint === item.mint ||
+              tm.symbol.toUpperCase() === item.symbol.toUpperCase()),
+        );
+        const fallback = regJson.testMints.find((tm) => !usedDevnet.has(tm.mint));
+        const chosen = exact ?? fallback;
+        if (chosen) {
+          usedDevnet.add(chosen.mint);
+          paired.push({
+            draftMint: item.mint,
+            draftPrice: item.priceUsd,
+            tm: chosen,
+          });
+        }
+      }
+
+      // Strictly normalize weights across all mapped constituents so sum(w_hat) === 1.0000 ($1.0000 inception NAV!)
+      const rawWeights = paired.map(
+        (p) => telemetry.weightsByMint[p.draftMint] || 1 / paired.length,
+      );
+      const weightSum = rawWeights.reduce((s, w) => s + w, 0) || 1;
+
+      const constituents = paired.map((p, idx) => {
+        const normWeight = rawWeights[idx] / weightSum;
+        const livePx =
+          livePxByDevnetMint.get(p.tm.mint) ??
+          (p.tm.mainnetMint === p.draftMint && p.draftPrice > 0
+            ? p.draftPrice
+            : p.tm.referencePriceUsd);
+        const safePx = Math.max(livePx, 0.000001);
+        const rawUnits = Math.max(
+          100,
+          Math.round(((1.0 * normWeight) / safePx) * 10 ** p.tm.decimals),
+        );
+        return {
+          mint: new PublicKey(p.tm.mint),
+          baseUnits: BigInt(rawUnits),
+          isToken2022: p.tm.isToken2022,
+        };
+      });
+
+      const connection = new Connection(`${window.location.origin}/api/rpc`, {
+        commitment: "confirmed",
+        disableRetryOnRateLimit: true,
+      });
+      const creatorPk = new PublicKey(address);
+      const basketId = BigInt(Date.now());
+      const cleanName = draft.name.trim().slice(0, 32) || "Custom Meme Index";
+      const cleanSymbol =
+        draft.ticker
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 10) || "MEME";
+
+      const capWhole = BigInt(
+        Math.max(5_000, Math.min(25_000, Math.round(telemetry.capacityCapUsd || 25_000))),
+      );
+
+      const created = buildCreateBasketIx({
+        creator: creatorPk,
+        basketId,
+        tier: TIER_CREATOR_STATIC,
+        name: cleanName,
+        symbol: cleanSymbol,
+        metaTag: draft.metaTag.slice(0, 24) || "creator-meme",
+        mintFeeBps: Math.min(50, Math.max(10, draft.mintFeeBps)),
+        redeemFeeBps: Math.min(50, Math.max(10, draft.mintFeeBps)),
+        streamingFeeBps: Math.min(500, Math.max(25, draft.streamingFeeBps)),
+        initialSupplyCapShares: capWhole * SHARE_SCALE,
+        constituents,
+      });
+
+      let createSig = "";
+
+      if (constituents.length <= 8) {
+        setDeployBusy(`Approve creation of $${cleanSymbol} (${constituents.length} memes) in wallet…`);
+        const built = await finalizeUnsignedTx(connection, creatorPk, [
+          ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+          created.ix,
+          ...created.ataInitIxs,
+        ]);
+        const signed = await signTransaction(built.transaction);
+        createSig = await connection.sendRawTransaction(signed.serialize(), {
+          skipPreflight: false,
+          maxRetries: 3,
+        });
+        await connection.confirmTransaction(
+          {
+            signature: createSig,
+            blockhash: built.transaction.recentBlockhash!,
+            lastValidBlockHeight: built.lastValidBlockHeight,
+          },
+          "confirmed",
+        );
+      } else {
+        // 9..20 constituents: use v0 + shared Devnet ALT for create_basket, then batch ATA inits
+        const altAddr =
+          regJson.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn";
+        const altRes = await connection.getAddressLookupTable(new PublicKey(altAddr));
+        const tables: AddressLookupTableAccount[] = altRes.value ? [altRes.value] : [];
+
+        setDeployBusy(`Step 1/2: Approve ${constituents.length}-coin $${cleanSymbol} vault creation…`);
+        const builtV0 = await finalizeVersionedTx(
+          connection,
+          creatorPk,
+          [ComputeBudgetProgram.setComputeUnitLimit({ units: 450_000 }), created.ix],
+          tables,
+        );
+        const signedV0 = await signTransaction(builtV0.transaction);
+        createSig = await connection.sendRawTransaction(signedV0.serialize(), {
+          skipPreflight: false,
+          maxRetries: 3,
+        });
+        await connection.confirmTransaction(
+          {
+            signature: createSig,
+            blockhash: signedV0.message.recentBlockhash,
+            lastValidBlockHeight: builtV0.lastValidBlockHeight,
+          },
+          "confirmed",
+        );
+
+        for (let i = 0; i < created.ataInitIxs.length; i += 8) {
+          setDeployBusy(
+            `Step 2/2: Initializing vault token accounts (${Math.min(i + 8, created.ataInitIxs.length)}/${created.ataInitIxs.length})…`,
+          );
+          const ataBatch = await finalizeUnsignedTx(
+            connection,
+            creatorPk,
+            created.ataInitIxs.slice(i, i + 8),
+          );
+          const signedAta = await signTransaction(ataBatch.transaction);
+          const ataSig = await connection.sendRawTransaction(signedAta.serialize(), {
+            skipPreflight: false,
+            maxRetries: 3,
+          });
+          await connection.confirmTransaction(
+            {
+              signature: ataSig,
+              blockhash: ataBatch.transaction.recentBlockhash!,
+              lastValidBlockHeight: ataBatch.lastValidBlockHeight,
+            },
+            "confirmed",
+          );
+        }
+      }
+
+      setLaunchedReceipt({
+        basketPda: created.basketPda.toBase58(),
+        shareMint: created.shareMintPda.toBase58(),
+        name: cleanName,
+        symbol: cleanSymbol,
+        constituentCount: constituents.length,
+        signature: createSig,
+      });
+      onNotify(
+        `Launched ${cleanName} ($${cleanSymbol}) on Solana Devnet! Share your link to earn 60% creator fees.`,
+      );
+    } catch (e) {
+      setDeployError(formatSolanaTxError(e));
+    } finally {
+      setDeployBusy("");
+      submittingRef.current = false;
+    }
+  }
 
   function exportRecipeJson() {
     const payload = {
@@ -263,20 +541,40 @@ export default function ComposeStudio({
     return (
       <div className="lab-workspace">
         <h1>
-          <Chrome>Compose</Chrome> <Neon className="h1-punch">&amp; backtest</Neon>
+          <Chrome>Create</Chrome> <Neon className="h1-punch">&amp; backtest index</Neon>
         </h1>
         <div className="lab-empty-hero">
           <p>
-            Your basket recipe is empty. Auto-bunch a surging narrative from Discover &amp; Metas
-            or load the 20-coin CULT20 flagship to inspect real pool OHLCV backtests and v2 vault
-            parameters.
+            Pick a fun starter meme pack below to customize in 1 click, or bunch surging narratives
+            from Discover — then launch your own ticker on-chain and earn 60% of every mint &amp;
+            Zap fee.
           </p>
-          <div className="lab-empty-actions">
-            <button type="button" className="meta-btn-primary" onClick={() => void onLoadCult20(false)}>
+          <div className="starter-quick-pills">
+            {STARTER_MEME_INDEXES.map((pack) => (
+              <button
+                key={pack.id}
+                type="button"
+                className="preset-chip"
+                onClick={() =>
+                  pack.id === "cult20"
+                    ? void onLoadCult20(false)
+                    : void onLoadStarterPack(pack, false)
+                }
+              >
+                <Sparkles size={12} /> {pack.name} (${pack.symbol})
+              </button>
+            ))}
+          </div>
+          <div className="lab-empty-actions" style={{ marginTop: "16px" }}>
+            <button
+              type="button"
+              className="meta-btn-primary"
+              onClick={() => void onLoadCult20(false)}
+            >
               <Sparkles size={15} /> Load CULT20 Flagship
             </button>
             <button type="button" className="meta-btn-secondary" onClick={onBackToDiscover}>
-              Browse Live Metas <ArrowRight size={15} />
+              Spot New Memes on Discover <ArrowRight size={15} />
             </button>
           </div>
         </div>
@@ -285,17 +583,22 @@ export default function ComposeStudio({
   }
 
   const parsedAlloc = Number(allocUsd) > 0 ? Number(allocUsd) : 1000;
+  const canLaunchOnChain =
+    telemetry.meetsMinimumCount &&
+    telemetry.atomicNormal.fitsAtomicTx &&
+    telemetry.rejectedCount === 0 &&
+    !deployBusy;
 
   return (
     <div className="lab-workspace">
       <div className="lab-hero-row">
         <div>
           <h1>
-            <Chrome>Compose</Chrome> <Neon className="h1-punch">&amp; backtest</Neon>
+            <Chrome>Create</Chrome> <Neon className="h1-punch">your meme index</Neon>
           </h1>
           <p className="lab-lead">
-            Tune weighting rules, add a tokenized RWA shock-absorber sleeve, verify Solana&apos;s
-            64-account atomic mint limit, and backtest against real CoinGecko pool history.
+            Name your basket, tune Capped √MCap weights &amp; your 60/40 creator fee split, check
+            the CoinGecko OHLCV backtest, and launch directly on-chain.
           </p>
         </div>
         {telemetry.bottleneck && (
@@ -304,21 +607,160 @@ export default function ComposeStudio({
               telemetry.capacityCapUsd < 200_000
                 ? {
                     who: "porky",
-                    text: `${telemetry.bottleneck.symbol} caps safe vault TVL at ${formatCompactUsd(telemetry.capacityCapUsd)} on a 2% pool-depth budget. Trim or drop thin legs to scale.`,
+                    text: `${telemetry.bottleneck.symbol} caps safe vault TVL at ${formatCompactUsd(telemetry.capacityCapUsd)} on a 2% pool-depth budget. Trim thin legs to scale.`,
                   }
                 : {
                     who: "django",
-                    text: `Eff N = ${telemetry.effectiveCount.toFixed(1)} across ${draft.items.length} names and ${telemetry.atomicNormal.totalAccounts}/64 accounts. Built to run.`,
+                    text: `Eff N = ${telemetry.effectiveCount.toFixed(1)} across ${draft.items.length} memes (${telemetry.atomicNormal.totalAccounts}/64 accts). Ship it and collect 60%.`,
                   }
             }
           />
         )}
       </div>
 
+      {/* QUICK STARTER REMIX STRIP */}
+      <div className="starter-remix-bar">
+        <span className="lab-muted">Quick-load template:</span>
+        {STARTER_MEME_INDEXES.map((pack) => (
+          <button
+            key={pack.id}
+            type="button"
+            className={draft.ticker.toUpperCase() === pack.symbol ? "preset-chip active" : "preset-chip"}
+            onClick={() =>
+              pack.id === "cult20"
+                ? void onLoadCult20(false)
+                : void onLoadStarterPack(pack, false)
+            }
+          >
+            ${pack.symbol} · {pack.name}
+          </button>
+        ))}
+      </div>
+
+      {/* CELEBRATORY VIRAL SHARE CARD WHEN LAUNCHED */}
+      {launchedReceipt && (
+        <section className="viral-launch-card" role="status">
+          <div className="viral-launch-head">
+            <div>
+              <span className="verdict-pill admit">
+                <Check size={12} /> LIVE ON SOLANA DEVNET · 60% CREATOR FEE ACTIVE
+              </span>
+              <h2>
+                {launchedReceipt.name} (${launchedReceipt.symbol}) Is Live!
+              </h2>
+              <p className="lab-sub">
+                {launchedReceipt.constituentCount} memes bundled into Vault PDA{" "}
+                <code>{launchedReceipt.basketPda.slice(0, 8)}…</code> · Tx{" "}
+                <a
+                  href={`https://explorer.solana.com/tx/${launchedReceipt.signature}?cluster=devnet`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-explorer-link"
+                >
+                  {launchedReceipt.signature.slice(0, 8)}… <ExternalLink size={11} />
+                </a>
+              </p>
+            </div>
+          </div>
+
+          <div className="viral-launch-actions">
+            <button
+              type="button"
+              className="meta-btn-primary"
+              onClick={() => onOpenVaults(launchedReceipt.basketPda)}
+            >
+              <Zap size={14} /> Zap SOL / Trade ${launchedReceipt.symbol}
+            </button>
+            <button
+              type="button"
+              className="meta-btn-secondary"
+              onClick={() => {
+                const link = buildVaultSharePermalink(
+                  window.location.origin,
+                  launchedReceipt.basketPda,
+                );
+                void navigator.clipboard.writeText(link);
+                setCopiedKind("link");
+                onNotify("Copied shareable vault permalink!");
+                setTimeout(() => setCopiedKind(null), 2200);
+              }}
+            >
+              {copiedKind === "link" ? <Check size={14} /> : <Copy size={14} />}
+              {copiedKind === "link" ? "Link Copied!" : "Copy Share Link"}
+            </button>
+            <button
+              type="button"
+              className="meta-btn-secondary"
+              onClick={() => {
+                const permalink = buildVaultSharePermalink(
+                  window.location.origin,
+                  launchedReceipt.basketPda,
+                );
+                window.open(
+                  buildVaultXShareUrl({
+                    name: launchedReceipt.name,
+                    symbol: launchedReceipt.symbol,
+                    constituentCount: launchedReceipt.constituentCount,
+                    permalink,
+                  }),
+                  "_blank",
+                  "noopener,noreferrer",
+                );
+              }}
+            >
+              <Share2 size={14} /> Share on X
+            </button>
+            <button
+              type="button"
+              className="meta-btn-secondary"
+              onClick={() => {
+                const actionUrl = `${window.location.origin}/api/actions/basket/${launchedReceipt.basketPda}`;
+                const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}&cluster=devnet`;
+                void navigator.clipboard.writeText(blinkUrl);
+                setCopiedKind("blink");
+                onNotify("Copied Solana Blink URL!");
+                setTimeout(() => setCopiedKind(null), 2200);
+              }}
+            >
+              {copiedKind === "blink" ? <Check size={14} /> : <Sparkles size={14} />}
+              {copiedKind === "blink" ? "Blink Copied!" : "Copy Solana Blink"}
+            </button>
+            <button
+              type="button"
+              className="meta-btn-secondary"
+              onClick={onOpenLeaderboards}
+            >
+              <Award size={14} /> View on Leaderboards
+            </button>
+          </div>
+        </section>
+      )}
+
+      {deployError && (
+        <div className="lab-alert-error" role="alert">
+          {deployError}
+        </div>
+      )}
+      {deployBusy && (
+        <div className="lab-alert-info" role="status">
+          {deployBusy}
+        </div>
+      )}
+
       <div className="compose-workbench">
         {/* LEFT COLUMN: RECIPE & CREATOR ECONOMICS */}
         <section className="lab-section compose-left" aria-label="Basket recipe configuration">
-          <h2>Recipe &amp; Fee Rules</h2>
+          <div className="lab-section-bar">
+            <h2>1. Name, Weighting &amp; Your 60% Fee Split</h2>
+            <button
+              type="button"
+              className="meta-btn-secondary"
+              onClick={handleSpinMemeName}
+              title="Roll a fun memeable index name and ticker"
+            >
+              <Dices size={14} /> Spin Meme Name
+            </button>
+          </div>
 
           <div className="compose-fields-row">
             <label className="lab-field">
@@ -333,7 +775,7 @@ export default function ComposeStudio({
               />
             </label>
             <label className="lab-field short">
-              <span>Ticker</span>
+              <span>$Ticker</span>
               <input
                 type="text"
                 maxLength={8}
@@ -349,7 +791,7 @@ export default function ComposeStudio({
           </div>
 
           <div className="lab-control-block">
-            <span className="lab-label">Weighting Rule</span>
+            <span className="lab-label">Asset Allocation Algorithm</span>
             <div className="lab-segmented full" role="group" aria-label="Weighting rule">
               {(
                 [
@@ -374,7 +816,7 @@ export default function ComposeStudio({
             <div className="lab-slider-head">
               <span className="lab-label">Non-Meme Shock-Absorber Sleeve</span>
               <strong>
-                {draft.sleevePct}% {draft.sleevePct > 0 ? draft.sleeveAsset : "(Pure Meme)"}
+                {draft.sleevePct}% {draft.sleevePct > 0 ? draft.sleeveAsset : "(100% Pure Meme)"}
               </strong>
             </div>
             <input
@@ -418,7 +860,7 @@ export default function ComposeStudio({
 
           <div className="lab-control-block">
             <div className="lab-slider-head">
-              <span className="lab-label">Creator Basket Fee (60% You / 40% Protocol)</span>
+              <span className="lab-label">Creator Mint/Redeem Fee (60% You / 40% Protocol)</span>
               <strong>{(draft.mintFeeBps / 100).toFixed(2)}% each way</strong>
             </div>
             <input
@@ -435,13 +877,13 @@ export default function ComposeStudio({
             />
             <div className="fee-split-summary">
               <span>
-                User Zap all-in: <b>{(telemetry.allInUserEntryBps / 100).toFixed(2)}%</b>
+                Zap all-in: <b>{(telemetry.allInUserEntryBps / 100).toFixed(2)}%</b>
               </span>
               <span>
-                Creator earns: <b>{(telemetry.creatorMintTakeBps / 100).toFixed(2)}%</b>
+                You earn: <b className="lab-pos">{(telemetry.creatorMintTakeBps / 100).toFixed(2)}%</b>
               </span>
               <span>
-                Protocol + Host: <b>{(telemetry.protocolMintTakeBps / 100).toFixed(2)}%</b>
+                Proto + Host: <b>{(telemetry.protocolMintTakeBps / 100).toFixed(2)}%</b>
               </span>
             </div>
           </div>
@@ -472,7 +914,7 @@ export default function ComposeStudio({
           <div className="compose-constituents-head">
             <h3>Constituents ({draft.items.length} / 20)</h3>
             <button type="button" className="text-link-btn" onClick={onBackToDiscover}>
-              + Add more from Discover
+              + Add more live coins from Discover
             </button>
           </div>
           <div className="lab-table-wrap compact">
@@ -556,7 +998,7 @@ export default function ComposeStudio({
           </div>
         </section>
 
-        {/* RIGHT COLUMN: SAFETY TELEMETRY + REAL OHLCV BACKTEST + EXECUTION */}
+        {/* RIGHT COLUMN: SAFETY TELEMETRY + REAL OHLCV BACKTEST + DIRECT LAUNCH */}
         <section
           className={xray ? "lab-section compose-right xray-outline" : "lab-section compose-right"}
           aria-label="Safety telemetry and historical backtest"
@@ -568,8 +1010,7 @@ export default function ComposeStudio({
                 {telemetry.atomicNormal.totalAccounts} / 64 accts
               </strong>
               <small>
-                Rebalance w/ SOL: {telemetry.atomicRebalance.totalAccounts}/64 (
-                {telemetry.splCount} SPL · {telemetry.token2022Count} T22)
+                {telemetry.splCount} SPL · {telemetry.token2022Count} T22 (v0+ALT ready)
               </small>
             </div>
             <div className="safety-kpi">
@@ -580,7 +1021,7 @@ export default function ComposeStudio({
               <small>
                 {telemetry.meetsMinimumCount && telemetry.meetsMinEffectiveN
                   ? "Passes ≥5 coins & Eff N ≥ 4"
-                  : `Minimum ${MIN_BASKET_CONSTITUENTS} coins & Eff N ≥ 4`}
+                  : `Need ≥${MIN_BASKET_CONSTITUENTS} coins & Eff N ≥ 4`}
               </small>
             </div>
             <div className="safety-kpi">
@@ -596,9 +1037,10 @@ export default function ComposeStudio({
 
           <div className="lab-section-bar">
             <div>
-              <h2>Historical Pool OHLCV Backtest</h2>
+              <h2>2. CoinGecko Pool OHLCV Backtest</h2>
               <p className="lab-sub">
-                Fixed units from inception, net of daily k-multiplier decay, vs. single-coin median.
+                Fixed physical units from inception, net of daily k-multiplier decay, vs.
+                single-coin median.
               </p>
             </div>
             <div className="lab-segmented" role="group" aria-label="Backtest window">
@@ -696,7 +1138,7 @@ export default function ComposeStudio({
             <div className="compose-gate-warning" role="status">
               <AlertTriangle size={15} />
               <span>
-                On-chain vault creation requires 5–20 tokens, Effective N ≥ 4.0, ≤64 transaction
+                On-chain vault launch requires 5–20 tokens, Effective N ≥ 4.0, ≤64 transaction
                 accounts, and 0 active mint/freeze authorities.
               </span>
             </div>
@@ -706,17 +1148,27 @@ export default function ComposeStudio({
             <button
               type="button"
               className="meta-btn-primary"
-              onClick={onOpenVaults}
-              disabled={!telemetry.atomicNormal.fitsAtomicTx || telemetry.rejectedCount > 0}
+              onClick={() => void handleLaunchCustomVaultOnChain()}
+              disabled={!canLaunchOnChain}
             >
-              Stage for Vault &amp; Trade Desk <ArrowRight size={15} />
+              <Sparkles size={15} />{" "}
+              {address
+                ? `Launch $${draft.ticker || "INDEX"} On-Chain (Earn 60% Fees)`
+                : `Connect Wallet to Launch $${draft.ticker || "INDEX"}`}
+            </button>
+            <button
+              type="button"
+              className="meta-btn-secondary"
+              onClick={() => onOpenVaults()}
+            >
+              Trade Existing Vaults <ArrowRight size={14} />
             </button>
             <button
               type="button"
               className="meta-btn-secondary"
               onClick={() => setShowLegQuotes((v) => !v)}
             >
-              {showLegQuotes ? "Hide Jupiter Swap Legs" : "Preview Mainnet Jupiter Legs"}
+              {showLegQuotes ? "Hide Jupiter Legs" : "Jupiter Swap Legs"}
             </button>
             <button type="button" className="meta-btn-secondary" onClick={exportRecipeJson}>
               <Download size={14} /> Recipe JSON

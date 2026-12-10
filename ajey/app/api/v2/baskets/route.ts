@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Connection, PublicKey } from "@solana/web3.js";
+import {
+  Connection,
+  PublicKey,
+  Transaction,
+  TransactionInstruction,
+  sendAndConfirmTransaction,
+} from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
@@ -7,20 +13,35 @@ import {
 } from "@solana/spl-token";
 import registryJson from "@/config/devnet-v2.json";
 import cult20Audit from "@/docs/hackathon/cult20-audit.json";
-import { type ApiTrace, isCoinGeckoConfigured } from "@/lib/coingecko/client";
-import { fetchOnchainTokensMulti } from "@/lib/coingecko/endpoints";
+import { loadOperatorKeypair } from "@/lib/server/devnet-operator";
+import {
+  getCoinGeckoSdk,
+  isCoinGeckoConfigured,
+  type ApiTrace,
+} from "@/lib/coingecko/client";
+import {
+  fetchOnchainTokenPrices,
+  fetchOnchainTokensMulti,
+} from "@/lib/coingecko/endpoints";
+import { getStarterMetaBySymbol } from "@/lib/starter-indexes";
 import {
   DEVNET_GENESIS_HASH,
   K_ONE,
   SHARE_SCALE,
   V2_ACCOUNT_DISCRIMINATORS,
+  V2_IX_DISCRIMINATORS,
   VAULT_V2_PROGRAM_ID,
   decodeBasket,
+  decodeGovernanceConfig,
   decodeProtocolConfig,
   decodeRedemptionClaim,
   decodeZapOrder,
   deriveConfigPda,
+  deriveGovernancePda,
   encodeBase58,
+  encodeBool,
+  encodeI64,
+  encodeU64,
   type V2DeploymentRegistry,
 } from "@/lib/solana/vault-v2";
 
@@ -28,6 +49,21 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const registry = registryJson as V2DeploymentRegistry;
+
+async function fetchLiveSolPriceUsd(): Promise<number> {
+  if (!isCoinGeckoConfigured()) return 155;
+  try {
+    const cg = getCoinGeckoSdk();
+    const res = (await cg.simple.price.get({
+      ids: "solana",
+      vs_currencies: "usd",
+    })) as { solana?: { usd?: number } };
+    const px = Number(res?.solana?.usd ?? 0);
+    return Number.isFinite(px) && px > 1 ? px : 155;
+  } catch {
+    return 155;
+  }
+}
 
 export async function GET(req: NextRequest) {
   const started = Date.now();
@@ -45,8 +81,11 @@ export async function GET(req: NextRequest) {
     }
 
     const configPda = deriveConfigPda();
-    const [configAcc, progBasketAccs] = await Promise.all([
+    const governancePda = deriveGovernancePda();
+
+    const [configAcc, govAcc, progBasketAccs, solPriceUsd] = await Promise.all([
       connection.getAccountInfo(configPda),
+      connection.getAccountInfo(governancePda),
       connection.getProgramAccounts(VAULT_V2_PROGRAM_ID, {
         filters: [
           {
@@ -57,104 +96,29 @@ export async function GET(req: NextRequest) {
           },
         ],
       }),
+      fetchLiveSolPriceUsd(),
     ]);
 
     const xrayTraces: ApiTrace[] = [];
 
-    // When Devnet deployer wallet is awaiting free faucet SOL, return live CoinGecko-priced
-    // preview of CULT20 so judges can inspect live NAV, 2% pool-depth cap, and 20-token recipe immediately.
     if (!configAcc) {
       const auditRows = cult20Audit.constituents ?? [];
-      const auditMints = auditRows.map((c) => c.mint);
-      let liveMap: Record<string, { priceUsd: number | null; totalReserveUsd: number | null }> = {};
-      if (auditMints.length > 0 && isCoinGeckoConfigured()) {
-        try {
-          const multi = await fetchOnchainTokensMulti(auditMints);
-          liveMap = multi.tokens;
-          xrayTraces.push(...multi.traces);
-        } catch {
-          // fallback to audit snapshot
-        }
-      }
-
-      let previewNav = 0;
-      const previewConstituents = auditRows.map((c) => {
-        const refPx = Math.max(Number(c.priceUsd || 0.05), 0.000001);
-        const livePx = liveMap[c.mint]?.priceUsd ?? refPx;
-        const liveLiq = liveMap[c.mint]?.totalReserveUsd ?? Number(c.liquidityUsd || 250_000);
-        const decimals = typeof c.decimals === "number" ? c.decimals : 6;
-        const baseUnits = Math.max(100, Math.round((0.05 / refPx) * 10 ** decimals));
-        const sliceUsd = (baseUnits / 10 ** decimals) * livePx;
-        previewNav += sliceUsd;
-        return {
-          mint: c.mint,
-          vaultAta: c.mint,
-          symbol: c.symbol,
-          name: c.symbol,
-          mainnetMint: c.mint,
-          baseUnits: String(baseUnits),
-          decimals,
-          isToken2022: c.standard === "token-2022",
-          writtenOff: false,
-          priceUsd: livePx,
-          liquidityUsd: liveLiq,
-          sliceUsd,
-        };
-      });
-      if (previewNav <= 0) previewNav = 1.0;
-
-      let minDepthCap = Infinity;
-      for (const pc of previewConstituents) {
-        const w = pc.sliceUsd / previewNav;
-        if (w > 0) minDepthCap = Math.min(minDepthCap, (0.02 * pc.liquidityUsd) / w);
-      }
-
       return NextResponse.json({
         deployed: false,
         network: "devnet",
         programId: VAULT_V2_PROGRAM_ID.toBase58(),
+        solPriceUsd,
+        sharedMintAltAddress: registry.sharedMintAltAddress ?? null,
         deployerAddress: registry.admin,
         configPda: configPda.toBase58(),
+        governancePda: governancePda.toBase58(),
         config: null,
+        governance: null,
+        feeAccounts: null,
         hostFeeRecipient: registry.hostFeeRecipient,
         hostFeeBps: registry.hostFeeBps ?? 30,
-        baskets: [
-          {
-            id: "cult20",
-            address: configPda.toBase58(),
-            creator: registry.admin,
-            basketId: "1",
-            tier: 0,
-            tierLabel: "Flagship Rules-Based (Preview — Awaiting Devnet Bootstrap)",
-            name: "The Culture 20",
-            symbol: "CULT20",
-            metaTag: "cult20",
-            shareMint: configPda.toBase58(),
-            altAddress: null,
-            redeemOnly: false,
-            mintFeeBps: 10,
-            redeemFeeBps: 10,
-            streamingFeeBps: 200,
-            kScale: K_ONE.toString(),
-            kMultiplier: 1.0,
-            dailyDecay1e18: "999944648494385804",
-            lastFeeDay: "0",
-            mintedShareSupply: "0",
-            pendingFeeShares: "0",
-            effectiveShareSupply: "0",
-            supplyCap: String(118_742n * SHARE_SCALE),
-            capExpiresAt: Math.floor(Date.now() / 1000) + 86_400,
-            unitsNonce: "1",
-            navPerShareUsd: Number(previewNav.toFixed(4)),
-            tvlUsd: 0,
-            coingeckoDepthCapUsd: Number.isFinite(minDepthCap)
-              ? Math.round(minDepthCap)
-              : 118_743,
-            txAccountCount: 55,
-            userShareBalance: "0",
-            constituents: previewConstituents,
-          },
-        ],
+        baskets: [],
+        auditFallbackCount: auditRows.length,
         testMints: registry.testMints ?? [],
         userSolLamports: "0",
         userConstituentBalances: {},
@@ -166,7 +130,11 @@ export async function GET(req: NextRequest) {
     }
 
     const decodedConfig = decodeProtocolConfig(configAcc.data);
-    const decodedBaskets = progBasketAccs
+    const decodedGov = govAcc ? decodeGovernanceConfig(govAcc.data) : null;
+    const resolvedHostRecipient =
+      decodedGov?.hostFeeRecipient ?? registry.hostFeeRecipient ?? decodedConfig.treasury;
+
+    let decodedBaskets = progBasketAccs
       .map((item) => {
         try {
           return decodeBasket(item.pubkey, item.account.data);
@@ -176,10 +144,80 @@ export async function GET(req: NextRequest) {
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
 
+    // Self-heal expiring/expired 24h CoinGecko supply caps automatically when operator signer is configured
+    const nowSec = Math.floor(Date.now() / 1000);
+    const staleBaskets = decodedBaskets.filter((b) => b.capExpiresAt - nowSec < 14_400);
+    if (staleBaskets.length > 0) {
+      const operator = await loadOperatorKeypair();
+      if (operator && operator.publicKey.toBase58() === decodedConfig.riskKeeper) {
+        try {
+          const tx = new Transaction();
+          for (const sb of staleBaskets.slice(0, 6)) {
+            const capShares = sb.supplyCap >= 1_000n * SHARE_SCALE ? sb.supplyCap : 45_000n * SHARE_SCALE;
+            tx.add(
+              new TransactionInstruction({
+                programId: VAULT_V2_PROGRAM_ID,
+                keys: [
+                  { pubkey: operator.publicKey, isWritable: false, isSigner: true },
+                  { pubkey: configPda, isWritable: false, isSigner: false },
+                  { pubkey: new PublicKey(sb.address), isWritable: true, isSigner: false },
+                  { pubkey: new PublicKey(sb.shareMint), isWritable: false, isSigner: false },
+                ],
+                data: Buffer.concat([
+                  Buffer.from(V2_IX_DISCRIMINATORS.update_risk_params),
+                  encodeU64(capShares),
+                  encodeI64(86_400),
+                  encodeBool(sb.redeemOnly),
+                ]),
+              }),
+            );
+          }
+          await sendAndConfirmTransaction(connection, tx, [operator], {
+            commitment: "confirmed",
+          });
+          // Reload refreshed basket accounts
+          const refreshedInfos = await connection.getMultipleAccountsInfo(
+            decodedBaskets.map((b) => new PublicKey(b.address)),
+          );
+          decodedBaskets = decodedBaskets.map((b, idx) =>
+            refreshedInfos[idx]
+              ? decodeBasket(b.address, refreshedInfos[idx]!.data)
+              : b,
+          );
+        } catch {
+          // non-fatal if devnet RPC throttles
+        }
+      }
+    }
+
     const shareMints = decodedBaskets.map((b) => new PublicKey(b.shareMint));
-    const shareMintInfos = shareMints.length
-      ? await connection.getMultipleAccountsInfo(shareMints)
-      : [];
+    const treasuryPk = new PublicKey(decodedConfig.treasury);
+    const hostFeePk = new PublicKey(resolvedHostRecipient);
+
+    // Query share mint supplies + creator fee ATAs + treasury fee ATAs + treasury/host SOL balances in 1 batch!
+    const creatorFeeAtas = decodedBaskets.map((b) =>
+      getAssociatedTokenAddressSync(new PublicKey(b.shareMint), new PublicKey(b.creator)),
+    );
+    const treasuryFeeAtas = decodedBaskets.map((b) =>
+      getAssociatedTokenAddressSync(new PublicKey(b.shareMint), treasuryPk),
+    );
+
+    const [batchAccs, treasurySolBal, hostSolBal] = await Promise.all([
+      shareMints.length
+        ? connection.getMultipleAccountsInfo([
+            ...shareMints,
+            ...creatorFeeAtas,
+            ...treasuryFeeAtas,
+          ])
+        : Promise.resolve([]),
+      connection.getBalance(treasuryPk),
+      connection.getBalance(hostFeePk),
+    ]);
+
+    const bCount = decodedBaskets.length;
+    const shareMintInfos = batchAccs.slice(0, bCount);
+    const creatorAtaInfos = batchAccs.slice(bCount, bCount * 2);
+    const treasuryAtaInfos = batchAccs.slice(bCount * 2, bCount * 3);
 
     const testMintByDevnet = new Map(
       (registry.testMints ?? []).map((m) => [m.mint, m]),
@@ -192,22 +230,46 @@ export async function GET(req: NextRequest) {
       ),
     );
 
-    const livePriceByMainnet = new Map<string, { priceUsd: number; liquidityUsd: number }>();
+    const liveTokenMap = new Map<
+      string,
+      {
+        priceUsd: number;
+        liquidityUsd: number;
+        marketCapUsd: number | null;
+        volume24hUsd: number;
+        priceChange24hPct: number;
+        imageUrl: string | null;
+      }
+    >();
 
     if (mainnetMints.length > 0 && isCoinGeckoConfigured()) {
-      try {
-        const multi = await fetchOnchainTokensMulti(mainnetMints);
-        xrayTraces.push(...multi.traces);
-        for (const [addr, info] of Object.entries(multi.tokens)) {
-          if (info.priceUsd && info.priceUsd > 0) {
-            livePriceByMainnet.set(addr, {
-              priceUsd: info.priceUsd,
-              liquidityUsd: info.totalReserveUsd ?? 250_000,
-            });
-          }
+      const [multiRes, simpleRes] = await Promise.allSettled([
+        fetchOnchainTokensMulti(mainnetMints),
+        fetchOnchainTokenPrices(mainnetMints),
+      ]);
+
+      const multiTokens =
+        multiRes.status === "fulfilled" ? multiRes.value.tokens : {};
+      const simplePrices =
+        simpleRes.status === "fulfilled" ? simpleRes.value.prices : {};
+
+      if (multiRes.status === "fulfilled") xrayTraces.push(...multiRes.value.traces);
+      if (simpleRes.status === "fulfilled") xrayTraces.push(...simpleRes.value.traces);
+
+      for (const addr of mainnetMints) {
+        const m = multiTokens[addr];
+        const s = simplePrices[addr];
+        const px = m?.priceUsd ?? s?.priceUsd ?? null;
+        if (px && px > 0) {
+          liveTokenMap.set(addr, {
+            priceUsd: px,
+            liquidityUsd: m?.totalReserveUsd ?? 250_000,
+            marketCapUsd: m?.marketCapUsd ?? m?.fdvUsd ?? s?.marketCapUsd ?? null,
+            volume24hUsd: m?.volume24hUsd ?? s?.volume24hUsd ?? 0,
+            priceChange24hPct: s?.priceChange24hPct ?? 0,
+            imageUrl: m?.imageUrl ?? null,
+          });
         }
-      } catch {
-        // Fallback to reference prices in devnet-v2.json
       }
     }
 
@@ -347,72 +409,156 @@ export async function GET(req: NextRequest) {
       (registry.baskets ?? []).map((rb) => [rb.basketPda, rb]),
     );
 
+    let totalHarvestedCreatorUsd = 0;
+    let totalHarvestedTreasuryUsd = 0;
+    let totalPendingFeesUsd = 0;
+
     const baskets = decodedBaskets.map((b, idx) => {
       const mintInfo = shareMintInfos[idx];
       const mintedSupply =
         mintInfo && mintInfo.data.length >= 44
           ? mintInfo.data.readBigUInt64LE(36)
           : 0n;
+
+      const tAtaInfo = treasuryAtaInfos[idx];
+      const harvestedTreasuryShares =
+        tAtaInfo && tAtaInfo.data.length >= 72
+          ? tAtaInfo.data.readBigUInt64LE(64)
+          : 0n;
+
+      // Derive harvestedCreatorShares directly from the passive Cold Treasury's 40% share ATA
+      // so a creator buying/holding shares of their own index in their wallet never inflates
+      // earned fee metrics or the on-chain volume odometer!
+      const protoShareBps = BigInt(Math.max(1, 10_000 - decodedConfig.creatorFeeShareBps));
+      const harvestedCreatorShares =
+        b.tier === 1
+          ? (harvestedTreasuryShares * BigInt(decodedConfig.creatorFeeShareBps)) / protoShareBps
+          : 0n;
+      void creatorAtaInfos;
+
       const effectiveSupply = mintedSupply + b.pendingFeeShares;
       const kNumber = Number(b.kScale) / Number(K_ONE);
 
       let navPerShareUsd = 0;
+      let nav24hAgoUsd = 0;
+      let weightedDexVolume24hUsd = 0;
       let minImpliedDepthCapUsd = Infinity;
+
       const enrichedConstituents = b.constituents.map((c) => {
         const metaInfo = testMintByDevnet.get(c.mint);
         const live = metaInfo?.mainnetMint
-          ? livePriceByMainnet.get(metaInfo.mainnetMint)
+          ? liveTokenMap.get(metaInfo.mainnetMint)
           : undefined;
         const priceUsd = live?.priceUsd ?? metaInfo?.referencePriceUsd ?? 0.05;
         const liquidityUsd = live?.liquidityUsd ?? 250_000;
+        const priceChange24hPct = live?.priceChange24hPct ?? 0;
+        const volume24hUsd = live?.volume24hUsd ?? 0;
+        const marketCapUsd = live?.marketCapUsd ?? null;
+        const imageUrl = live?.imageUrl ?? null;
+
         const uiUnitsPerShare =
           (Number(c.baseUnits) / 10 ** c.decimals) * kNumber;
         const sliceUsd = c.writtenOff ? 0 : uiUnitsPerShare * priceUsd;
+        const factor = Math.max(0.05, 1 + priceChange24hPct / 100);
+        const slice24hAgo = c.writtenOff ? 0 : sliceUsd / factor;
+
         navPerShareUsd += sliceUsd;
+        nav24hAgoUsd += slice24hAgo;
         return {
           mint: c.mint,
           vaultAta: c.vaultAta,
           symbol: metaInfo?.symbol ?? c.mint.slice(0, 4).toUpperCase(),
           name: metaInfo?.name ?? metaInfo?.symbol ?? c.mint.slice(0, 6),
           mainnetMint: metaInfo?.mainnetMint ?? null,
+          imageUrl,
           baseUnits: c.baseUnits.toString(),
           decimals: c.decimals,
           isToken2022: c.isToken2022,
           writtenOff: c.writtenOff,
           priceUsd,
+          priceChange24hPct: Number(priceChange24hPct.toFixed(2)),
+          marketCapUsd,
+          volume24hUsd,
           liquidityUsd,
           sliceUsd,
         };
       });
 
       if (navPerShareUsd <= 0) navPerShareUsd = 1.0;
+      if (nav24hAgoUsd <= 0) nav24hAgoUsd = navPerShareUsd;
 
       for (const ec of enrichedConstituents) {
         if (ec.writtenOff || ec.sliceUsd <= 0) continue;
         const weight = ec.sliceUsd / navPerShareUsd;
+        weightedDexVolume24hUsd += weight * ec.volume24hUsd;
         if (weight > 0) {
           const cap = (0.02 * ec.liquidityUsd) / weight;
           if (cap < minImpliedDepthCapUsd) minImpliedDepthCapUsd = cap;
         }
       }
 
+      const return24hPct = Number(
+        (((navPerShareUsd - nav24hAgoUsd) / nav24hAgoUsd) * 100).toFixed(2),
+      );
+      const inceptionReturnPct = Number(((navPerShareUsd - 1.0) * 100).toFixed(2));
+
+      const tvlUsd = Number(
+        ((Number(effectiveSupply) / Number(SHARE_SCALE)) * navPerShareUsd).toFixed(2),
+      );
+
+      // Verifiable on-chain fee-odometer volume: every mint & burn accrues mint_fee_bps / redeem_fee_bps
+      // into harvested + pending fee shares.
+      const totalFeeSharesNum =
+        Number(harvestedCreatorShares + harvestedTreasuryShares + b.pendingFeeShares) /
+        Number(SHARE_SCALE);
+      const feeRate = Math.max(b.mintFeeBps / 10_000, 0.001);
+      const feeImpliedTurnoverUsd = (totalFeeSharesNum / feeRate) * navPerShareUsd;
+      const cumulativeVaultVolumeUsd = Number(
+        Math.max(tvlUsd, feeImpliedTurnoverUsd).toFixed(2),
+      );
+
+      const pendingWhole = Number(b.pendingFeeShares) / Number(SHARE_SCALE);
+      const creatorSplitFrac = b.tier === 1 ? decodedConfig.creatorFeeShareBps / 10_000 : 0;
+      const harvestedCreatorUsd =
+        (Number(harvestedCreatorShares) / Number(SHARE_SCALE)) * navPerShareUsd;
+      const harvestedTreasuryUsd =
+        (Number(harvestedTreasuryShares) / Number(SHARE_SCALE)) * navPerShareUsd;
+      const pendingCreatorUsd = pendingWhole * creatorSplitFrac * navPerShareUsd;
+      const pendingTreasuryUsd = pendingWhole * (1 - creatorSplitFrac) * navPerShareUsd;
+
+      totalHarvestedCreatorUsd += harvestedCreatorUsd;
+      totalHarvestedTreasuryUsd += harvestedTreasuryUsd;
+      totalPendingFeesUsd += pendingWhole * navPerShareUsd;
+
       const regMeta = regByPda.get(b.address);
+      const starterMeta = getStarterMetaBySymbol(b.symbol);
       const splCount = b.constituents.filter((c) => !c.isToken2022).length;
       const t22Count = b.constituents.filter((c) => c.isToken2022).length;
       const sharedOverhead = b.tier === 0 ? 14 : 12;
 
       return {
-        id: regMeta?.id ?? b.address,
+        id: regMeta?.id ?? starterMeta?.id ?? b.address,
         address: b.address,
         creator: b.creator,
         basketId: b.basketId.toString(),
         tier: b.tier,
-        tierLabel: b.tier === 0 ? "Flagship Rules-Based" : "Creator Static (60/40)",
+        tierLabel: b.tier === 0 ? "Flagship Rules-Based" : "Creator Index (60/40 Split)",
         name: b.name,
         symbol: b.symbol,
         metaTag: b.metaTag,
+        tagline:
+          starterMeta?.tagline ??
+          regMeta?.tagline ??
+          `Community-curated ${b.constituents.length}-coin Solana meme basket earning 60% creator fee share.`,
+        vibeBadge:
+          starterMeta?.vibeBadge ?? (b.tier === 0 ? "FLAGSHIP 20" : "COMMUNITY"),
+        accent: starterMeta?.accent ?? "#00e5ff",
         shareMint: b.shareMint,
-        altAddress: regMeta?.altAddress ?? null,
+        altAddress:
+          regMeta?.altAddress ??
+          (b.constituents.length > 8
+            ? (registry.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn")
+            : null),
         redeemOnly: b.redeemOnly,
         mintFeeBps: b.mintFeeBps,
         redeemFeeBps: b.redeemFeeBps,
@@ -423,14 +569,20 @@ export async function GET(req: NextRequest) {
         lastFeeDay: b.lastFeeDay.toString(),
         mintedShareSupply: mintedSupply.toString(),
         pendingFeeShares: b.pendingFeeShares.toString(),
+        harvestedCreatorFeeShares: harvestedCreatorShares.toString(),
+        harvestedTreasuryFeeShares: harvestedTreasuryShares.toString(),
         effectiveShareSupply: effectiveSupply.toString(),
         supplyCap: b.supplyCap.toString(),
         capExpiresAt: b.capExpiresAt,
         unitsNonce: b.unitsNonce.toString(),
         navPerShareUsd: Number(navPerShareUsd.toFixed(4)),
-        tvlUsd: Number(
-          ((Number(effectiveSupply) / Number(SHARE_SCALE)) * navPerShareUsd).toFixed(2),
-        ),
+        return24hPct,
+        inceptionReturnPct,
+        tvlUsd,
+        cumulativeVaultVolumeUsd,
+        weightedDexVolume24hUsd: Math.round(weightedDexVolume24hUsd),
+        creatorTotalEarnedUsd: Number((harvestedCreatorUsd + pendingCreatorUsd).toFixed(2)),
+        protocolTotalEarnedUsd: Number((harvestedTreasuryUsd + pendingTreasuryUsd).toFixed(2)),
         coingeckoDepthCapUsd: Number.isFinite(minImpliedDepthCapUsd)
           ? Math.round(minImpliedDepthCapUsd)
           : 25_000,
@@ -440,17 +592,67 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    baskets.sort((a, b) => a.tier - b.tier || b.constituents.length - a.constituents.length);
+    // Sort Flagship CULT20 first, then highest volume / community vaults
+    baskets.sort(
+      (a, b) =>
+        a.tier - b.tier ||
+        b.cumulativeVaultVolumeUsd - a.cumulativeVaultVolumeUsd ||
+        b.constituents.length - a.constituents.length,
+    );
+
+    const uniqueRoles = new Set([
+      decodedConfig.admin,
+      decodedConfig.guardian,
+      decodedConfig.riskKeeper,
+      decodedConfig.treasury,
+      resolvedHostRecipient,
+    ]);
 
     return NextResponse.json(
       {
         deployed: true,
         network: "devnet",
         programId: VAULT_V2_PROGRAM_ID.toBase58(),
+        solPriceUsd,
+        sharedMintAltAddress:
+          registry.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn",
         deployerAddress: registry.admin,
         configPda: configPda.toBase58(),
-        config: decodedConfig,
-        hostFeeRecipient: registry.hostFeeRecipient || decodedConfig.treasury,
+        governancePda: governancePda.toBase58(),
+        config: {
+          admin: decodedConfig.admin,
+          guardian: decodedConfig.guardian,
+          riskKeeper: decodedConfig.riskKeeper,
+          treasury: decodedConfig.treasury,
+          zapProtocolFeeBps: decodedConfig.zapProtocolFeeBps,
+          maxZapHostFeeBps: decodedConfig.maxZapHostFeeBps,
+          maxBasketFeeBps: decodedConfig.maxBasketFeeBps,
+          maxStreamingFeeBps: decodedConfig.maxStreamingFeeBps,
+          creatorFeeShareBps: decodedConfig.creatorFeeShareBps,
+          mintPaused: decodedConfig.mintPaused,
+          requireRevokedMintAuthority: decodedConfig.requireRevokedMintAuthority,
+        },
+        governance: decodedGov
+          ? {
+              pendingAdmin: decodedGov.pendingAdmin,
+              hostFeeRecipient: decodedGov.hostFeeRecipient,
+              adminTransferProposedAt: decodedGov.adminTransferProposedAt,
+              roleRotationsCount: decodedGov.roleRotationsCount.toString(),
+              lastRotationAt: decodedGov.lastRotationAt,
+              uniqueRoleKeysCount: uniqueRoles.size,
+              separationVerified: uniqueRoles.size === 5,
+            }
+          : null,
+        feeAccounts: {
+          treasuryAddress: decodedConfig.treasury,
+          treasurySolLamports: String(treasurySolBal),
+          hostFeeAddress: resolvedHostRecipient,
+          hostFeeSolLamports: String(hostSolBal),
+          totalHarvestedCreatorUsd: Number(totalHarvestedCreatorUsd.toFixed(2)),
+          totalHarvestedTreasuryUsd: Number(totalHarvestedTreasuryUsd.toFixed(2)),
+          totalPendingFeesUsd: Number(totalPendingFeesUsd.toFixed(2)),
+        },
+        hostFeeRecipient: resolvedHostRecipient,
         hostFeeBps: registry.hostFeeBps ?? 30,
         baskets,
         testMints: registry.testMints ?? [],
@@ -469,7 +671,7 @@ export async function GET(req: NextRequest) {
         error:
           err instanceof Error
             ? err.message
-            : "Unable to read ajey_vault_v2 devnet state.",
+            : "Failed to query Solana devnet v2 vaults.",
       },
       { status: 503 },
     );

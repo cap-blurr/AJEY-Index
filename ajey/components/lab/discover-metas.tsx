@@ -8,12 +8,19 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import { HostBubble } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
+import {
+  STARTER_MEME_INDEXES,
+  buildVaultSharePermalink,
+  type StarterIndexPack,
+} from "@/lib/starter-indexes";
 import {
   ApiXrayInspector,
   CoinGeckoAttribution,
@@ -82,6 +89,8 @@ type Props = {
   onToggleToken: (item: BasketDraftItem) => void;
   onBunchTokens: (meta: { name: string; ticker: string; metaTag: string }, items: BasketDraftItem[]) => void;
   onLoadCult20: (openComposerAfter?: boolean) => Promise<void>;
+  onLoadStarterPack: (pack: StarterIndexPack, openComposerAfter?: boolean) => Promise<void>;
+  onTradeStarterSymbol: (symbol: string) => void;
   onNotify: (msg: string) => void;
 };
 
@@ -123,8 +132,11 @@ export default function DiscoverMetas({
   onToggleToken,
   onBunchTokens,
   onLoadCult20,
+  onLoadStarterPack,
+  onTradeStarterSymbol,
   onNotify,
 }: Props) {
+  const [copiedStarter, setCopiedStarter] = useState<string | null>(null);
   const [metaSort, setMetaSort] = useState<"heat" | "volume" | "surge">("heat");
   const [metas, setMetas] = useState<MetaRow[]>([]);
   const [metaLoading, setMetaLoading] = useState(true);
@@ -329,6 +341,88 @@ export default function DiscoverMetas({
           />
         )}
       </div>
+
+      {/* SECTION 0: FUN STARTER MEME PACKS (LIVE ON-CHAIN + 1-CLICK REMIX) */}
+      <section className="lab-section" aria-label="Starter meme indexes">
+        <div className="lab-section-bar">
+          <div>
+            <h2>Starter Meme Packs — Trade Live or Remix Yours</h2>
+            <p className="lab-sub">
+              Six live Solana meme baskets priced in real time by CoinGecko. Zap SOL in one click,
+              or remix any pack into your own ticker and earn 60% creator fees.
+            </p>
+          </div>
+        </div>
+
+        <div className="starter-packs-grid">
+          {STARTER_MEME_INDEXES.map((pack) => (
+            <article key={pack.id} className="starter-pack-card">
+              <div className="meta-card-top">
+                <span className="meta-badge flagship-badge">
+                  <Sparkles size={12} /> {pack.vibeBadge}
+                </span>
+                <button
+                  type="button"
+                  className="lab-icon-action"
+                  title={`Copy shareable link for $${pack.symbol}`}
+                  aria-label={`Copy shareable link for ${pack.name}`}
+                  onClick={() => {
+                    const link = buildVaultSharePermalink(window.location.origin, pack.symbol);
+                    void navigator.clipboard.writeText(link);
+                    setCopiedStarter(pack.id);
+                    onNotify(`Copied share link for ${pack.name} ($${pack.symbol}).`);
+                    setTimeout(() => setCopiedStarter(null), 2000);
+                  }}
+                >
+                  {copiedStarter === pack.id ? <Check size={13} /> : <Share2 size={13} />}
+                </button>
+              </div>
+
+              <h3>
+                {pack.name} <span className="meta-symbol-pill">${pack.symbol}</span>
+              </h3>
+              <p className="meta-desc">{pack.tagline}</p>
+
+              <div className="starter-token-strip">
+                {pack.symbols.slice(0, 6).map((sym) => (
+                  <span key={sym} className="starter-tok-chip">
+                    {sym}
+                  </span>
+                ))}
+                {pack.symbols.length > 6 && (
+                  <span className="starter-tok-chip muted">+{pack.symbols.length - 6}</span>
+                )}
+              </div>
+
+              <p className="starter-host-quip">
+                <b>{pack.hostQuote.who === "django" ? "Django:" : "Porky:"}</b> &ldquo;
+                {pack.hostQuote.text}&rdquo;
+              </p>
+
+              <div className="meta-actions">
+                <button
+                  type="button"
+                  className="meta-btn-primary"
+                  onClick={() => onTradeStarterSymbol(pack.symbol)}
+                >
+                  <Zap size={14} /> Zap / Trade
+                </button>
+                <button
+                  type="button"
+                  className="meta-btn-secondary"
+                  onClick={() =>
+                    pack.id === "cult20"
+                      ? void onLoadCult20(true)
+                      : void onLoadStarterPack(pack, true)
+                  }
+                >
+                  <Layers size={14} /> Remix ({pack.symbols.length})
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {/* SECTION 1: LIVE META RADAR */}
       <section className={xray ? "lab-section xray-outline" : "lab-section"} aria-label="On-chain Meta Radar">

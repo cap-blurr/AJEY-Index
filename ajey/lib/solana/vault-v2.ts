@@ -34,6 +34,10 @@ export const TIER_CREATOR_STATIC = 1;
 
 export const V2_IX_DISCRIMINATORS = {
   initialize_config: [208, 127, 21, 1, 194, 190, 196, 70],
+  initialize_governance: [171, 87, 101, 237, 27, 107, 201, 57],
+  rotate_roles: [55, 65, 120, 89, 6, 121, 146, 28],
+  propose_admin_transfer: [218, 178, 115, 190, 80, 107, 95, 158],
+  accept_admin_transfer: [89, 211, 96, 212, 233, 0, 251, 7],
   set_mint_pause: [103, 88, 153, 34, 135, 17, 220, 85],
   create_basket: [47, 105, 155, 148, 15, 169, 202, 211],
   update_risk_params: [106, 101, 226, 66, 22, 113, 174, 212],
@@ -47,10 +51,12 @@ export const V2_IX_DISCRIMINATORS = {
   withdraw_expired_zap: [248, 181, 239, 26, 210, 62, 185, 131],
   propose_rebalance: [11, 89, 222, 191, 238, 93, 94, 177],
   veto_rebalance: [178, 60, 76, 92, 165, 168, 91, 64],
+  execute_rebalance: [36, 232, 110, 192, 96, 226, 100, 120],
 } as const;
 
 export const V2_ACCOUNT_DISCRIMINATORS = {
   ProtocolConfig: [207, 91, 250, 28, 152, 179, 215, 209],
+  GovernanceConfig: [81, 63, 124, 107, 210, 100, 145, 70],
   Basket: [219, 79, 107, 135, 231, 243, 218, 248],
   RedemptionClaim: [149, 237, 45, 152, 22, 195, 42, 72],
   ZapOrder: [109, 157, 139, 148, 25, 235, 57, 188],
@@ -77,6 +83,7 @@ export type V2RegistryBasket = {
   name: string;
   symbol: string;
   metaTag: string;
+  tagline?: string;
   mintFeeBps: number;
   redeemFeeBps: number;
   streamingFeeBps: number;
@@ -89,6 +96,8 @@ export type V2DeploymentRegistry = {
   programId: string;
   status: string;
   configPda: string | null;
+  governancePda?: string | null;
+  sharedMintAltAddress?: string | null;
   admin: string;
   riskKeeper: string;
   guardian: string;
@@ -99,6 +108,15 @@ export type V2DeploymentRegistry = {
   baskets: V2RegistryBasket[];
   testMints: V2TestMintMeta[];
   deployedAt?: string;
+};
+
+export type DecodedGovernanceConfig = {
+  pendingAdmin: string | null;
+  hostFeeRecipient: string;
+  adminTransferProposedAt: number;
+  roleRotationsCount: bigint;
+  lastRotationAt: number;
+  bump: number;
 };
 
 export type DecodedProtocolConfig = {
@@ -339,6 +357,10 @@ export function deriveConfigPda(programId = VAULT_V2_PROGRAM_ID): PublicKey {
   return PublicKey.findProgramAddressSync([Buffer.from("config")], programId)[0];
 }
 
+export function deriveGovernancePda(programId = VAULT_V2_PROGRAM_ID): PublicKey {
+  return PublicKey.findProgramAddressSync([Buffer.from("governance")], programId)[0];
+}
+
 export function deriveBasketPda(
   creator: PublicKey,
   basketId: bigint | number,
@@ -429,6 +451,20 @@ export function decodeProtocolConfig(raw: Buffer | Uint8Array): DecodedProtocolC
     mintPaused: data.readUInt8(146) !== 0,
     requireRevokedMintAuthority: data.readUInt8(147) !== 0,
     bump: data.readUInt8(148),
+  };
+}
+
+export function decodeGovernanceConfig(raw: Buffer | Uint8Array): DecodedGovernanceConfig {
+  const data = Buffer.from(raw);
+  checkDiscriminator(data, "GovernanceConfig");
+  const pendingPk = new PublicKey(data.subarray(8, 40));
+  return {
+    pendingAdmin: pendingPk.equals(PublicKey.default) ? null : pendingPk.toBase58(),
+    hostFeeRecipient: new PublicKey(data.subarray(40, 72)).toBase58(),
+    adminTransferProposedAt: Number(data.readBigInt64LE(72)),
+    roleRotationsCount: data.readBigUInt64LE(80),
+    lastRotationAt: Number(data.readBigInt64LE(88)),
+    bump: data.readUInt8(96),
   };
 }
 
@@ -914,6 +950,127 @@ export function buildDistributeFeesIx(params: {
     }),
     preIxs,
   };
+}
+
+export function buildSetMintPauseIx(params: {
+  authority: PublicKey;
+  paused: boolean;
+  programId?: PublicKey;
+}): TransactionInstruction {
+  const programId = params.programId ?? VAULT_V2_PROGRAM_ID;
+  const configPda = deriveConfigPda(programId);
+  return new TransactionInstruction({
+    programId,
+    keys: [
+      meta(params.authority, false, true),
+      meta(configPda, true, false),
+    ],
+    data: Buffer.concat([
+      Buffer.from(V2_IX_DISCRIMINATORS.set_mint_pause),
+      encodeBool(params.paused),
+    ]),
+  });
+}
+
+export function buildInitializeGovernanceIx(params: {
+  admin: PublicKey;
+  newGuardian: PublicKey;
+  newRiskKeeper: PublicKey;
+  newTreasury: PublicKey;
+  hostFeeRecipient: PublicKey;
+  programId?: PublicKey;
+}): { ix: TransactionInstruction; governancePda: PublicKey } {
+  const programId = params.programId ?? VAULT_V2_PROGRAM_ID;
+  const configPda = deriveConfigPda(programId);
+  const governancePda = deriveGovernancePda(programId);
+  const data = Buffer.concat([
+    Buffer.from(V2_IX_DISCRIMINATORS.initialize_governance),
+    params.newGuardian.toBuffer(),
+    params.newRiskKeeper.toBuffer(),
+    params.newTreasury.toBuffer(),
+    params.hostFeeRecipient.toBuffer(),
+  ]);
+  return {
+    ix: new TransactionInstruction({
+      programId,
+      keys: [
+        meta(params.admin, true, true),
+        meta(configPda, true, false),
+        meta(governancePda, true, false),
+        meta(SystemProgram.programId, false, false),
+      ],
+      data,
+    }),
+    governancePda,
+  };
+}
+
+export function buildRotateRolesIx(params: {
+  admin: PublicKey;
+  newGuardian: PublicKey;
+  newRiskKeeper: PublicKey;
+  newTreasury: PublicKey;
+  newHostFeeRecipient: PublicKey;
+  programId?: PublicKey;
+}): TransactionInstruction {
+  const programId = params.programId ?? VAULT_V2_PROGRAM_ID;
+  const configPda = deriveConfigPda(programId);
+  const governancePda = deriveGovernancePda(programId);
+  return new TransactionInstruction({
+    programId,
+    keys: [
+      meta(params.admin, false, true),
+      meta(configPda, true, false),
+      meta(governancePda, true, false),
+    ],
+    data: Buffer.concat([
+      Buffer.from(V2_IX_DISCRIMINATORS.rotate_roles),
+      params.newGuardian.toBuffer(),
+      params.newRiskKeeper.toBuffer(),
+      params.newTreasury.toBuffer(),
+      params.newHostFeeRecipient.toBuffer(),
+    ]),
+  });
+}
+
+export function buildProposeAdminTransferIx(params: {
+  admin: PublicKey;
+  proposedAdmin: PublicKey;
+  programId?: PublicKey;
+}): TransactionInstruction {
+  const programId = params.programId ?? VAULT_V2_PROGRAM_ID;
+  const configPda = deriveConfigPda(programId);
+  const governancePda = deriveGovernancePda(programId);
+  return new TransactionInstruction({
+    programId,
+    keys: [
+      meta(params.admin, false, true),
+      meta(configPda, false, false),
+      meta(governancePda, true, false),
+    ],
+    data: Buffer.concat([
+      Buffer.from(V2_IX_DISCRIMINATORS.propose_admin_transfer),
+      params.proposedAdmin.toBuffer(),
+    ]),
+  });
+}
+
+export function buildAcceptAdminTransferIx(params: {
+  newAdmin: PublicKey;
+  programId?: PublicKey;
+}): TransactionInstruction {
+  const programId = params.programId ?? VAULT_V2_PROGRAM_ID;
+  const configPda = deriveConfigPda(programId);
+  const governancePda = deriveGovernancePda(programId);
+  return new TransactionInstruction({
+    programId,
+    keys: [
+      meta(params.newAdmin, false, true),
+      meta(configPda, true, false),
+      meta(governancePda, true, false),
+    ],
+    data: Buffer.from(V2_IX_DISCRIMINATORS.accept_admin_transfer),
+  });
 }
 
 export async function finalizeUnsignedTx(

@@ -4,7 +4,6 @@ import MarketTerminal from "@/components/market-terminal";
 import VhsStrip from "@/components/app/vhs-strip";
 import { HostState } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
-import type { Transaction, VersionedTransaction } from "@solana/web3.js";
 import dynamic from "next/dynamic";
 import {
   parseLending,
@@ -29,8 +28,10 @@ import {
   RefreshCw,
   Download,
   BookOpen,
+  Copy,
   Eye,
   FlaskConical,
+  ShieldCheck,
 } from "lucide-react";
 import {
   indexes,
@@ -53,8 +54,10 @@ const Onchain = dynamic(() => import("@/components/onchain"), { loading: loading
 const VaultDesk = dynamic(() => import("@/components/lab/vault-desk"), { loading: loadingView("Loading Solana Devnet Vault Desk (v2)…") });
 const Lending = dynamic(() => import("@/components/lending"), { loading: loadingView("Loading lending…") });
 const DiscoverMetas = dynamic(() => import("@/components/lab/discover-metas"), { loading: loadingView("Loading CoinGecko Meta Radar…") });
-const ComposeStudio = dynamic(() => import("@/components/lab/compose-studio"), { loading: loadingView("Loading Compose & Backtest studio…") });
+const ComposeStudio = dynamic(() => import("@/components/lab/compose-studio"), { loading: loadingView("Loading Create & Backtest studio…") });
+const Leaderboards = dynamic(() => import("@/components/lab/leaderboards"), { loading: loadingView("Loading Live Meme Index Leaderboards…") });
 const WalletAudit = dynamic(() => import("@/components/lab/wallet-audit"), { loading: loadingView("Loading Solana Wallet Risk Audit…") });
+const SecurityAdminConsole = dynamic(() => import("@/components/lab/security-admin"), { loading: loadingView("Loading Distributed Admin & Security Console…") });
 import BasketTray from "@/components/lab/basket-tray";
 import {
   BASKET_STORAGE_KEY,
@@ -63,14 +66,26 @@ import {
   type BasketDraft,
   type BasketDraftItem,
 } from "@/components/lab/basket-state";
+import type { LeaderboardBasket } from "@/components/lab/leaderboards";
 import type { RiskVerdict } from "@/lib/coingecko/risk-engine";
 import type { TokenStandard } from "@/lib/coingecko/solana-mints";
+import {
+  WALLET_STORAGE_KEY,
+  clearSavedWalletSession,
+  connectSolanaWallet,
+  discoverWalletOptions,
+  type InjectedSolanaProvider,
+  type WalletKind,
+  type WalletOption,
+} from "@/lib/solana/wallet-connector";
+import type { StarterIndexPack } from "@/lib/starter-indexes";
 
 type View =
   | "Discover & Metas"
-  | "Compose & Backtest"
+  | "Create Index"
   | "Vaults & Trade"
-  | "Wallet Audit"
+  | "Leaderboards"
+  | "Audit & Security"
   | "Explore"
   | "Sandbox"
   | "On-chain"
@@ -81,9 +96,10 @@ type View =
 
 const PRIMARY_VIEWS: View[] = [
   "Discover & Metas",
-  "Compose & Backtest",
+  "Create Index",
   "Vaults & Trade",
-  "Wallet Audit",
+  "Leaderboards",
+  "Audit & Security",
 ];
 const PAPER_SANDBOX_VIEWS: Array<{ id: View; label: string }> = [
   { id: "Sandbox", label: "Sample Catalog" },
@@ -91,26 +107,6 @@ const PAPER_SANDBOX_VIEWS: Array<{ id: View; label: string }> = [
   { id: "Compose", label: "Sample Blend" },
   { id: "Lend & borrow", label: "Paper Lending" },
 ];
-type Provider = {
-  signTransaction?: <T extends Transaction | VersionedTransaction>(
-    transaction: T,
-  ) => Promise<T>;
-  publicKey?: { toString(): string };
-  connect: () => Promise<{ publicKey: { toString(): string } }>;
-  disconnect?: () => Promise<void>;
-  on?: (event: string, cb: (key?: { toString(): string }) => void) => void;
-  removeListener?: (
-    event: string,
-    cb: (key?: { toString(): string }) => void,
-  ) => void;
-};
-declare global {
-  interface Window {
-    phantom?: { solana?: Provider };
-    solflare?: Provider;
-    solana?: Provider;
-  }
-}
 type Pool = {
   address: string;
   name: string;
@@ -234,6 +230,10 @@ export default function Home() {
   const [view, setView] = useState<View>("Discover & Metas"),
     [xray, setXray] = useState(false),
     [vaultDesk, setVaultDesk] = useState<"onchain" | "indexes" | "meteora" | "v1">("onchain"),
+    [auditTab, setAuditTab] = useState<"security" | "wallet">("security"),
+    [focusVaultQuery, setFocusVaultQuery] = useState<string>(""),
+    [walletOptions, setWalletOptions] = useState<WalletOption[]>([]),
+    [copiedAddr, setCopiedAddr] = useState(false),
     [basketDraft, setBasketDraft] = useState<BasketDraft>(DEFAULT_BASKET_DRAFT),
     [loadingCult20, setLoadingCult20] = useState(false),
     [category, setCategory] = useState("All indexes"),
@@ -275,7 +275,7 @@ export default function Home() {
       );
     } catch {}
   }, []);
-  const provider = useRef<Provider | undefined>(undefined);
+  const provider = useRef<InjectedSolanaProvider | undefined>(undefined);
   useEffect(() => {
     try {
       setPositions(
@@ -291,6 +291,33 @@ export default function Home() {
       const savedDraft = JSON.parse(localStorage.getItem(BASKET_STORAGE_KEY) || "null");
       if (savedDraft && Array.isArray(savedDraft.items)) {
         setBasketDraft({ ...DEFAULT_BASKET_DRAFT, ...savedDraft });
+      }
+    } catch {}
+
+    // Support shareable ?vault=<symbol|id|pda> deep-links from X / Telegram / Blinks
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const sharedVault = sp.get("vault")?.trim();
+      if (sharedVault) {
+        setFocusVaultQuery(sharedVault);
+        setVaultDesk("onchain");
+        setView("Vaults & Trade");
+      }
+    } catch {}
+
+    // Discover installed wallets & silently restore trusted wallet session on reload
+    setWalletOptions(discoverWalletOptions());
+    try {
+      const savedKind = localStorage.getItem(WALLET_STORAGE_KEY) as WalletKind | null;
+      if (savedKind) {
+        void connectSolanaWallet(savedKind, true)
+          .then(({ provider: p, address: addr }) => {
+            provider.current = p;
+            setAddress(addr);
+          })
+          .catch(() => {
+            // Silently ignore if wallet requires manual unlock
+          });
       }
     } catch {}
   }, []);
@@ -319,13 +346,25 @@ export default function Home() {
   useEffect(() => {
     const p = provider.current;
     if (!p) return;
-    const update = (key?: { toString(): string }) =>
-      setAddress(key?.toString() ?? "");
-    p.on?.("accountChanged", update);
-    p.on?.("disconnect", update);
+    const handleAccountChanged = (arg?: unknown) => {
+      const nextKey =
+        arg && typeof arg === "object" && "toString" in arg
+          ? (arg as { toString(): string }).toString()
+          : (p.publicKey?.toString?.() ?? "");
+      setAddress(nextKey);
+      if (!nextKey) clearSavedWalletSession();
+    };
+    const handleDisconnect = () => {
+      setAddress("");
+      clearSavedWalletSession();
+    };
+    p.on?.("accountChanged", handleAccountChanged);
+    p.on?.("disconnect", handleDisconnect);
     return () => {
-      p.removeListener?.("accountChanged", update);
-      p.removeListener?.("disconnect", update);
+      p.removeListener?.("accountChanged", handleAccountChanged);
+      p.removeListener?.("disconnect", handleDisconnect);
+      p.off?.("accountChanged", handleAccountChanged);
+      p.off?.("disconnect", handleDisconnect);
     };
   }, [address]);
   const filtered = useMemo(
@@ -386,30 +425,22 @@ export default function Home() {
     setHoldingQuery("");
     setPage(1);
   }
-  async function connect(kind: string) {
+  async function connect(kind: WalletKind) {
     setWalletError("");
-    const p =
-      kind === "Phantom"
-        ? (window.phantom?.solana ?? window.solana)
-        : window.solflare;
-    if (!p) {
-      setWalletError(
-        `${kind} isn’t available in this browser. Open Ajey in a browser with the ${kind} extension, or explore without connecting.`,
-      );
-      return;
-    }
     setConnecting(true);
     try {
-      const result = await p.connect();
+      const { provider: p, address: connectedAddr } = await connectSolanaWallet(kind, false);
       provider.current = p;
-      setAddress(result.publicKey.toString());
+      setAddress(connectedAddr);
       setWalletModal(false);
       setToast(
-        "Wallet connected. Devnet transactions require a separate wallet approval.",
+        `${kind} connected (${connectedAddr.slice(0, 4)}…${connectedAddr.slice(-4)}). Devnet transactions require explicit approval.`,
       );
-    } catch {
+    } catch (err) {
       setWalletError(
-        "Connection was declined or interrupted. You can try again.",
+        err instanceof Error
+          ? err.message
+          : "Connection was declined or interrupted. You can try again.",
       );
     } finally {
       setConnecting(false);
@@ -509,13 +540,106 @@ export default function Home() {
       });
       setToast("Loaded all 20 CULT20 constituents with live Solana & CoinGecko checks.");
       if (openComposerAfter) {
-        setView("Compose & Backtest");
+        setView("Create Index");
       }
     } catch (e) {
       setToast(e instanceof Error ? e.message : "Could not load CULT20.");
     } finally {
       setLoadingCult20(false);
     }
+  }
+
+  async function loadStarterPackIntoTray(
+    pack: StarterIndexPack,
+    openComposerAfter = true,
+  ) {
+    setLoadingCult20(true);
+    try {
+      const res = await fetch("/api/cg/cult20-audit");
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to load live meme data.");
+      const allConstituents: Array<Record<string, unknown>> = json.constituents ?? [];
+      const wanted = new Set(pack.symbols.map((s) => s.toUpperCase()));
+      const matched = allConstituents.filter((c) =>
+        wanted.has(String(c.symbol).toUpperCase()),
+      );
+      const items: BasketDraftItem[] = matched.map((c) => ({
+        mint: String(c.mint),
+        symbol: String(c.symbol),
+        name: String(c.name),
+        imageUrl: null,
+        standard: ((c.standard as TokenStandard) ?? "spl"),
+        decimals: typeof c.decimals === "number" ? c.decimals : 6,
+        priceUsd: Number(c.livePriceUsd ?? c.referencePrice ?? 0),
+        marketCapUsd: Number(c.marketCapUsd ?? 1),
+        liquidityUsd: Number(c.liquidityUsd ?? 25_000),
+        volume24hUsd: Number(c.volume24hUsd ?? 0),
+        gtScore: c.gtScore != null ? Number(c.gtScore) : null,
+        lpAdjustedTop10Pct:
+          c.lpAdjustedTop10Pct != null ? Number(c.lpAdjustedTop10Pct) : null,
+        verdict:
+          ((c.risk as { verdict?: RiskVerdict } | undefined)?.verdict ?? "ADMIT"),
+      }));
+
+      setBasketDraft({
+        name: `${pack.name} Remix`,
+        ticker: `${pack.symbol.slice(0, 5)}X`,
+        metaTag: pack.metaTag,
+        rule: pack.rule,
+        maxCapPct: pack.maxCapPct,
+        sleeveAsset: "GLDx",
+        sleevePct: 0,
+        mintFeeBps: pack.mintFeeBps,
+        streamingFeeBps: pack.streamingFeeBps,
+        items,
+      });
+      setToast(`Loaded ${items.length} memes from ${pack.name} — spin your own ticker & launch!`);
+      if (openComposerAfter) {
+        setView("Create Index");
+      }
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "Could not load starter pack.");
+    } finally {
+      setLoadingCult20(false);
+    }
+  }
+
+  function jumpToTradeVault(symbolOrAddress: string) {
+    setFocusVaultQuery(symbolOrAddress);
+    setVaultDesk("onchain");
+    setView("Vaults & Trade");
+  }
+
+  function remixLeaderboardVault(b: LeaderboardBasket) {
+    const items: BasketDraftItem[] = b.constituents.map((c) => ({
+      mint: c.mainnetMint ?? c.mint,
+      symbol: c.symbol,
+      name: c.name,
+      imageUrl: c.imageUrl,
+      standard: c.isToken2022 ? "token-2022" : "spl",
+      decimals: c.decimals,
+      priceUsd: c.priceUsd,
+      marketCapUsd: Math.max(1, c.liquidityUsd * 4),
+      liquidityUsd: c.liquidityUsd,
+      volume24hUsd: 0,
+      gtScore: 80,
+      lpAdjustedTop10Pct: 22,
+      verdict: "ADMIT",
+    }));
+    setBasketDraft({
+      name: `${b.name.slice(0, 25)} Remix`,
+      ticker: `${b.symbol.slice(0, 5)}X`,
+      metaTag: b.metaTag,
+      rule: "sqrt_mcap_capped",
+      maxCapPct: 15,
+      sleeveAsset: "GLDx",
+      sleevePct: 0,
+      mintFeeBps: b.mintFeeBps || 30,
+      streamingFeeBps: b.streamingFeeBps || 200,
+      items,
+    });
+    setToast(`Remixed ${b.name} ($${b.symbol}) into Create Index studio.`);
+    setView("Create Index");
   }
 
   function toggleDraftToken(item: BasketDraftItem) {
@@ -543,7 +667,7 @@ export default function Home() {
       items: items.slice(0, MAX_BASKET_CONSTITUENTS),
     }));
     setToast(`Bunched ${items.length} Solana tokens into ${meta.name}.`);
-    setView("Compose & Backtest");
+    setView("Create Index");
   }
 
   const inPaperSandbox = PAPER_SANDBOX_VIEWS.some((v) => v.id === view);
@@ -609,7 +733,7 @@ export default function Home() {
                 onClick={() => setView(v)}
               >
                 {v}
-                {v === "Compose & Backtest" && basketDraft.items.length > 0 && (
+                {v === "Create Index" && basketDraft.items.length > 0 && (
                   <span className="nav-new">{basketDraft.items.length}</span>
                 )}
               </button>
@@ -634,11 +758,15 @@ export default function Home() {
             <FlaskConical size={14} /> Paper Sandbox
           </button>
           <span className="network">
-            <i /> Solana
+            <i /> Solana Devnet
           </span>
           <button
             className="wallet-button"
-            onClick={() => setWalletModal(true)}
+            onClick={() => {
+              setWalletOptions(discoverWalletOptions());
+              setWalletError("");
+              setWalletModal(true);
+            }}
           >
             <Wallet size={15} />
             {address
@@ -680,6 +808,8 @@ export default function Home() {
               onToggleToken={toggleDraftToken}
               onBunchTokens={bunchDraftTokens}
               onLoadCult20={loadCult20IntoTray}
+              onLoadStarterPack={loadStarterPackIntoTray}
+              onTradeStarterSymbol={jumpToTradeVault}
               onNotify={setToast}
             />
             <BasketTray
@@ -695,31 +825,98 @@ export default function Home() {
               }
               onLoadCult20={() => void loadCult20IntoTray(false)}
               loadingCult20={loadingCult20}
-              onOpenComposer={() => setView("Compose & Backtest")}
+              onOpenComposer={() => setView("Create Index")}
             />
           </div>
         )}
-        {view === "Compose & Backtest" && (
+        {view === "Create Index" && (
           <ComposeStudio
             draft={basketDraft}
             xray={xray}
+            address={address}
+            onConnectWallet={() => {
+              setWalletOptions(discoverWalletOptions());
+              setWalletModal(true);
+            }}
+            signTransaction={async (tx) => {
+              if (!provider.current?.signTransaction)
+                throw new Error(
+                  "Your wallet does not support Solana transaction signing.",
+                );
+              return provider.current.signTransaction(tx);
+            }}
             onChangeDraft={(updater) => setBasketDraft(updater)}
             onLoadCult20={loadCult20IntoTray}
-            onOpenVaults={() => {
+            onLoadStarterPack={loadStarterPackIntoTray}
+            onOpenVaults={(focusAddr) => {
+              if (focusAddr) setFocusVaultQuery(focusAddr);
               setVaultDesk("onchain");
               setView("Vaults & Trade");
             }}
+            onOpenLeaderboards={() => setView("Leaderboards")}
             onBackToDiscover={() => setView("Discover & Metas")}
             onNotify={setToast}
           />
         )}
-        {view === "Wallet Audit" && (
-          <WalletAudit
-            connectedAddress={address}
+        {view === "Leaderboards" && (
+          <Leaderboards
             xray={xray}
-            onConnectWallet={() => setWalletModal(true)}
-            onDeriskIntoCult20={() => void loadCult20IntoTray(true)}
+            onTradeVault={jumpToTradeVault}
+            onRemixVault={remixLeaderboardVault}
+            onOpenCreate={() => setView("Create Index")}
+            onNotify={setToast}
           />
+        )}
+        {view === "Audit & Security" && (
+          <div className="vaults-desk-wrap">
+            <div className="vaults-subnav" role="tablist" aria-label="Security and wallet audit tabs">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={auditTab === "security"}
+                className={auditTab === "security" ? "active" : ""}
+                onClick={() => setAuditTab("security")}
+              >
+                Distributed Admin &amp; Fee Security (5-Role Matrix)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={auditTab === "wallet"}
+                className={auditTab === "wallet" ? "active" : ""}
+                onClick={() => setAuditTab("wallet")}
+              >
+                Wallet Rug &amp; Concentration Audit
+              </button>
+            </div>
+            {auditTab === "security" ? (
+              <SecurityAdminConsole
+                connectedAddress={address}
+                onConnectWallet={() => {
+                  setWalletOptions(discoverWalletOptions());
+                  setWalletModal(true);
+                }}
+                signTransaction={async (tx) => {
+                  if (!provider.current?.signTransaction)
+                    throw new Error(
+                      "Your wallet does not support Solana transaction signing.",
+                    );
+                  return provider.current.signTransaction(tx);
+                }}
+                onNotify={setToast}
+              />
+            ) : (
+              <WalletAudit
+                connectedAddress={address}
+                xray={xray}
+                onConnectWallet={() => {
+                  setWalletOptions(discoverWalletOptions());
+                  setWalletModal(true);
+                }}
+                onDeriskIntoCult20={() => void loadCult20IntoTray(true)}
+              />
+            )}
+          </div>
         )}
         {view === "Vaults & Trade" && (
           <div className="vaults-desk-wrap">
@@ -774,7 +971,11 @@ export default function Home() {
                 address={address}
                 xray={xray}
                 draft={basketDraft}
-                onConnectWallet={() => setWalletModal(true)}
+                focusVaultQuery={focusVaultQuery}
+                onConnectWallet={() => {
+                  setWalletOptions(discoverWalletOptions());
+                  setWalletModal(true);
+                }}
                 signTransaction={async (tx) => {
                   if (!provider.current?.signTransaction)
                     throw new Error(
@@ -1571,26 +1772,39 @@ export default function Home() {
           {address ? (
             <>
               <code className="wallet-address">{address}</code>
-              <a
-                className="secondary full"
-                href={`https://solscan.io/account/${address}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View on Solscan <ExternalLink size={15} />
-              </a>
+              <div className="dual-btn-row" style={{ marginBottom: "10px" }}>
+                <button
+                  type="button"
+                  className="secondary full"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(address);
+                    setCopiedAddr(true);
+                    setTimeout(() => setCopiedAddr(false), 2000);
+                  }}
+                >
+                  {copiedAddr ? <Check size={15} /> : <Copy size={15} />}
+                  {copiedAddr ? "Copied" : "Copy address"}
+                </button>
+                <a
+                  className="secondary full"
+                  href={`https://explorer.solana.com/address/${address}?cluster=devnet`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Devnet Explorer <ExternalLink size={15} />
+                </a>
+              </div>
               <button
                 className="text-button full"
                 onClick={async () => {
                   try {
                     await provider.current?.disconnect?.();
-                    setAddress("");
-                    setWalletModal(false);
                   } catch {
-                    setWalletError(
-                      "Could not disconnect. Try again in your wallet.",
-                    );
+                    // clear local session regardless
                   }
+                  clearSavedWalletSession();
+                  setAddress("");
+                  setWalletModal(false);
                 }}
               >
                 Disconnect wallet
@@ -1598,14 +1812,36 @@ export default function Home() {
             </>
           ) : (
             <div className="wallet-options">
-              <button disabled={connecting} onClick={() => connect("Phantom")}>
-                <span className="phantom">👻</span> Phantom{" "}
-                <ArrowRight size={18} />
-              </button>
-              <button disabled={connecting} onClick={() => connect("Solflare")}>
-                <span className="solflare">✺</span> Solflare{" "}
-                <ArrowRight size={18} />
-              </button>
+              {walletOptions.map((opt) => (
+                <button
+                  key={opt.kind}
+                  type="button"
+                  disabled={connecting}
+                  onClick={() => {
+                    if (opt.installed) {
+                      void connect(opt.kind);
+                    } else {
+                      window.open(opt.installUrl, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                >
+                  <span
+                    className="wallet-dot-badge"
+                    style={{ background: opt.accent }}
+                    aria-hidden="true"
+                  >
+                    <ShieldCheck size={14} />
+                  </span>
+                  <span className="wallet-opt-copy">
+                    <strong>{opt.label}</strong>
+                    <small>{opt.tagline}</small>
+                  </span>
+                  <span className={opt.installed ? "wallet-status-tag ready" : "wallet-status-tag"}>
+                    {opt.installed ? "Detected" : "Install"}
+                  </span>
+                  <ArrowRight size={16} />
+                </button>
+              ))}
             </div>
           )}
           {walletError && (

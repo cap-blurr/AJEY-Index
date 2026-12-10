@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d0420"/>
+      <stop offset="100%" stop-color="#190838"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="620" rx="18" fill="url(#bg2)"/>
+  <rect x="1" y="1" width="1198" height="618" rx="17" fill="none" stroke="#2e1650" stroke-width="2"/>
+
+  <rect x="0" y="0" width="1200" height="36" rx="18" fill="#090218"/>
+  <circle cx="32" cy="18" r="5" fill="#ff3b5c"/>
+  <text x="46" y="23" fill="#ff3b5c" font-family="monospace" font-size="13" font-weight="700">REC</text>
+  <text x="108" y="23" fill="#00e5ff" font-family="monospace" font-size="13">CH 02 · CREATE YOUR MEME INDEX · BACKTEST &amp; 60/40 FEE SHARE</text>
+
+  <text x="42" y="86" fill="#fff4fb" font-family="system-ui, sans-serif" font-size="30" font-weight="800">1-Click Custom Meme Index Studio &amp; Viral Share Launch</text>
+  <text x="42" y="113" fill="#a996b4" font-family="system-ui, sans-serif" font-size="14.5">Spin a fun meme ticker, tune Capped sqrt(MCap) + RWA shock absorber, backtest real pool OHLCV, and earn 60% creator fees</text>
+
+  <!-- Celebratory Viral Launch Banner -->
+  <rect x="42" y="132" width="1116" height="84" rx="12" fill="#0e2429" stroke="#19d27c" stroke-width="1.5"/>
+  <text x="64" y="160" fill="#19d27c" font-family="sans-serif" font-size="12" font-weight="800">LIVE ON SOLANA DEVNET · 60% CREATOR FEE SHARE ACTIVE</text>
+  <text x="64" y="186" fill="#fff4fb" font-family="sans-serif" font-size="19" font-weight="800">Ramen to Lambo Basket ($RAMEN) Is Live! · 7 Memes · $1.0000 Inception NAV</text>
+  <rect x="744" y="152" width="124" height="36" rx="8" fill="#ff2e88"/>
+  <text x="766" y="175" fill="#fff4fb" font-family="sans-serif" font-size="12.5" font-weight="800">Zap SOL Live</text>
+  <rect x="880" y="152" width="128" height="36" rx="8" fill="#150730" stroke="#00e5ff"/>
+  <text x="900" y="175" fill="#00e5ff" font-family="sans-serif" font-size="12.5" font-weight="700">Share on X</text>
+  <rect x="1020" y="152" width="118" height="36" rx="8" fill="#150730" stroke="#b98cff"/>
+  <text x="1040" y="175" fill="#fff4fb" font-family="sans-serif" font-size="12.5" font-weight="700">Copy Blink</text>
+
+  <!-- Left Recipe Box -->
+  <rect x="42" y="234" width="520" height="352" rx="14" fill="#150730" stroke="#2e1650"/>
+  <text x="64" y="268" fill="#fff4fb" font-family="sans-serif" font-size="18" font-weight="800">1. Recipe, Weighting &amp; 60/40 Split</text>
+  <rect x="384" y="247" width="154" height="30" rx="8" fill="#0d0420" stroke="#00e5ff"/>
+  <text x="404" y="266" fill="#00e5ff" font-family="sans-serif" font-size="12" font-weight="700">Spin Meme Name</text>
+
+  <rect x="64" y="288" width="330" height="42" rx="8" fill="#0d0420" stroke="#2e1650"/>
+  <text x="78" y="314" fill="#fff4fb" font-family="sans-serif" font-size="14" font-weight="700">Ramen to Lambo Basket</text>
+  <rect x="406" y="288" width="132" height="42" rx="8" fill="#0d0420" stroke="#00e5ff"/>
+  <text x="434" y="314" fill="#00e5ff" font-family="monospace" font-size="15" font-weight="800">$RAMEN</text>
+
+  <text x="64" y="358" fill="#a996b4" font-family="sans-serif" font-size="12.5" font-weight="700">ALLOCATION ALGORITHM: Capped sqrt(MCap) (Adaptive 1.4/N Headroom)</text>
+  <rect x="64" y="370" width="474" height="34" rx="8" fill="#0a0318" stroke="#2e1650"/>
+  <rect x="68" y="374" width="188" height="26" rx="6" fill="#00e5ff" fill-opacity="0.2" stroke="#00e5ff"/>
+  <text x="88" y="391" fill="#fff4fb" font-family="sans-serif" font-size="12" font-weight="700">Capped sqrt(MCap)</text>
+  <text x="286" y="391" fill="#a996b4" font-family="sans-serif" font-size="12">Equal Weight</text>
+  <text x="424" y="391" fill="#a996b4" font-family="sans-serif" font-size="12">Market Cap</text>
+
+  <text x="64" y="434" fill="#a996b4" font-family="sans-serif" font-size="12.5" font-weight="700">CREATOR MINT &amp; STREAMING FEE (60% YOU / 40% PROTOCOL TREASURY)</text>
+  <rect x="64" y="446" width="474" height="52" rx="8" fill="#0d0420" stroke="#2e1650"/>
+  <text x="80" y="477" fill="#fff4fb" font-family="monospace" font-size="13">Mint: 0.30% (You: 0.18% | Proto: 0.12%) · Stream: 2.00%/yr (k=0.9800)</text>
+
+  <rect x="64" y="518" width="474" height="44" rx="10" fill="#ff2e88"/>
+  <text x="134" y="545" fill="#fff4fb" font-family="sans-serif" font-size="14.5" font-weight="800">Launch $RAMEN On-Chain (Earn 60% Creator Fees)</text>
+
+  <!-- Right Backtest Chart Box -->
+  <rect x="582" y="234" width="576" height="352" rx="14" fill="#150730" stroke="#2e1650"/>
+  <text x="606" y="268" fill="#fff4fb" font-family="sans-serif" font-size="18" font-weight="800">2. Survivorship-Honest Pool OHLCV Backtest (90D)</text>
+  <text x="606" y="290" fill="#00e5ff" font-family="monospace" font-size="12">27/64 Tx Accts · Effective N = 6.42 · 2% Pool-Depth Cap = $214.5k</text>
+
+  <rect x="606" y="306" width="528" height="176" rx="10" fill="#0a0318" stroke="#2e1650"/>
+  <line x1="622" y1="414" x2="1118" y2="414" stroke="#fff4fb" stroke-opacity="0.18" stroke-dasharray="4 4"/>
+  <!-- Single coin median red dashed -->
+  <path d="M622,414 L690,398 L760,432 L830,446 L900,455 L970,460 L1045,452 L1118,458" fill="none" stroke="#ff3b5c" stroke-width="2.2" stroke-dasharray="6 4"/>
+  <!-- Basket Net NAV aqua solid -->
+  <path d="M622,414 L690,388 L760,396 L830,364 L900,352 L970,368 L1045,338 L1118,328" fill="none" stroke="#00e5ff" stroke-width="3"/>
+  <text x="628" y="330" fill="#00e5ff" font-family="sans-serif" font-size="12" font-weight="700">— Basket Net NAV (after daily k)</text>
+  <text x="860" y="330" fill="#ff3b5c" font-family="sans-serif" font-size="12" font-weight="700">-- Single-Coin Median (-38.4%)</text>
+
+  <rect x="606" y="498" width="168" height="66" rx="9" fill="#0d0420" stroke="#2e1650"/>
+  <text x="620" y="520" fill="#a996b4" font-family="sans-serif" font-size="11">Basket Net Return</text>
+  <text x="620" y="548" fill="#19d27c" font-family="monospace" font-size="20" font-weight="800">+34.2%</text>
+
+  <rect x="786" y="498" width="168" height="66" rx="9" fill="#0d0420" stroke="#2e1650"/>
+  <text x="800" y="520" fill="#a996b4" font-family="sans-serif" font-size="11">Vol Reduction vs Solo</text>
+  <text x="800" y="548" fill="#00e5ff" font-family="monospace" font-size="20" font-weight="800">-41.8%</text>
+
+  <rect x="966" y="498" width="168" height="66" rx="9" fill="#0d0420" stroke="#2e1650"/>
+  <text x="980" y="520" fill="#a996b4" font-family="sans-serif" font-size="11">RWA Shock Sleeve</text>
+  <text x="980" y="548" fill="#fff4fb" font-family="monospace" font-size="18" font-weight="800">GLDx / SGOVx</text>
+</svg>

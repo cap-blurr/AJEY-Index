@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d0420"/>
+      <stop offset="100%" stop-color="#150830"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="620" rx="18" fill="url(#bg4)"/>
+  <rect x="1" y="1" width="1198" height="618" rx="17" fill="none" stroke="#2e1650" stroke-width="2"/>
+
+  <rect x="0" y="0" width="1200" height="36" rx="18" fill="#090218"/>
+  <circle cx="32" cy="18" r="5" fill="#19d27c"/>
+  <text x="46" y="23" fill="#19d27c" font-family="monospace" font-size="13" font-weight="700">VERIFIED</text>
+  <text x="130" y="23" fill="#00e5ff" font-family="monospace" font-size="13">CH 05 · DISTRIBUTED 5-ROLE ADMIN, FEE WALLETS &amp; NON-CUSTODIAL SOLVENCY</text>
+
+  <text x="42" y="86" fill="#fff4fb" font-family="system-ui, sans-serif" font-size="30" font-weight="800">5-Domain Separation of Duties &amp; Fee-Receiving Wallets</text>
+  <text x="42" y="113" fill="#a996b4" font-family="system-ui, sans-serif" font-size="14.5">Enforced on-chain in ajey_vault_v2 (EjHrwKTiKvTbCYnCpzK3WSHwG4VA7D5rs7RpnPANqpq) · Zero Single Point of Failure</text>
+
+  <rect x="42" y="132" width="1116" height="44" rx="10" fill="#0b241c" stroke="#19d27c"/>
+  <text x="64" y="159" fill="#19d27c" font-family="monospace" font-size="13.5" font-weight="800">5 / 5 DISTINCT ROLE PUBLIC KEYS VERIFIED ON-CHAIN · ZERO ADMIN VAULT DRAIN INSTRUCTIONS · UNSTOPPABLE EXITS</text>
+
+  <!-- 5 Role Cards -->
+  <g transform="translate(42, 194)">
+    <rect width="546" height="114" rx="12" fill="#150730" stroke="#2e1650"/>
+    <text x="18" y="28" fill="#00e5ff" font-family="sans-serif" font-size="14" font-weight="800">1. Protocol Governance Admin (2-Step Squads Multisig Handover)</text>
+    <text x="18" y="52" fill="#fff4fb" font-family="monospace" font-size="12.5">4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s</text>
+    <text x="18" y="76" fill="#19d27c" font-family="sans-serif" font-size="12">Can: 2-step admin transfer, rotate roles, unpause mints, launch Tier-0 Flagships.</text>
+    <text x="18" y="96" fill="#ff8a3d" font-family="sans-serif" font-size="12">Guardrail: ZERO vault withdrawal path; cannot block burn_for_claim exits.</text>
+  </g>
+
+  <g transform="translate(612, 194)">
+    <rect width="546" height="114" rx="12" fill="#150730" stroke="#2e1650"/>
+    <text x="18" y="28" fill="#ff2e88" font-family="sans-serif" font-size="14" font-weight="800">2. Emergency Security Guardian (1-of-N Fast Circuit Breaker)</text>
+    <text x="18" y="52" fill="#fff4fb" font-family="monospace" font-size="12.5">5NftD3FEUCb7DvTGEnfg8evYthrmdtjDCBR7nh6q1qyV</text>
+    <text x="18" y="76" fill="#19d27c" font-family="sans-serif" font-size="12">Can: Instant 1-block set_mint_pause(true), veto Flagship rebalances.</text>
+    <text x="18" y="96" fill="#ff8a3d" font-family="sans-serif" font-size="12">Guardrail: Asymmetric defense only — cannot unpause, raise caps, or touch fees.</text>
+  </g>
+
+  <g transform="translate(42, 322)">
+    <rect width="546" height="114" rx="12" fill="#150730" stroke="#2e1650"/>
+    <text x="18" y="28" fill="#19d27c" font-family="sans-serif" font-size="14" font-weight="800">3. Protocol Cold Fee Treasury (40% Shares + 0.20% SOL Zap)</text>
+    <text x="18" y="52" fill="#fff4fb" font-family="monospace" font-size="12.5">EpvH48K8JKK6j26PiPgcxYahnkr9pdE6Y86rYVw9a8Qh</text>
+    <text x="18" y="76" fill="#19d27c" font-family="sans-serif" font-size="12">Receives: 40% CreatorIndex / 100% Flagship fee shares + 20 bps SOL Zap fee.</text>
+    <text x="18" y="96" fill="#ff8a3d" font-family="sans-serif" font-size="12">Guardrail: Passive cold vault — zero signing privileges over protocol state.</text>
+  </g>
+
+  <g transform="translate(612, 322)">
+    <rect width="546" height="114" rx="12" fill="#150730" stroke="#2e1650"/>
+    <text x="18" y="28" fill="#b98cff" font-family="sans-serif" font-size="14" font-weight="800">4. Blink Host Fee Vault (0.30% SOL) &amp; 5. CoinGecko Risk Keeper</text>
+    <text x="18" y="52" fill="#fff4fb" font-family="monospace" font-size="12">Host: GcPiuzWdmeBZT8zFeUAdwn8PQDPSmeKEu3jdrMj3Ju5Z</text>
+    <text x="18" y="72" fill="#fff4fb" font-family="monospace" font-size="12">Keep: CBf7k4E5ZTw76pC1F4iDRmxWBSd5V33rjaGMdhJEFNzG</text>
+    <text x="18" y="96" fill="#ff8a3d" font-family="sans-serif" font-size="12">Guardrail: Scoped 24h CoinGecko 2% pool-depth caps (mints fail closed if stale).</text>
+  </g>
+
+  <!-- Solvency Formula Footer -->
+  <rect x="42" y="454" width="1116" height="132" rx="12" fill="#120528" stroke="#00e5ff" stroke-opacity="0.45"/>
+  <text x="64" y="486" fill="#00e5ff" font-family="sans-serif" font-size="15" font-weight="800">Formal Non-Custodial Solvency &amp; Fee Routing Guarantees</text>
+  <text x="64" y="514" fill="#fff4fb" font-family="monospace" font-size="12.5">1. Physical Backing: Balance(vault_ata[i]) &gt;= floor((S_minted + S_pending_fee) * b_i * k / 1e24) + UnclaimedRedemptions[i]</text>
+  <text x="64" y="540" fill="#fff4fb" font-family="monospace" font-size="12.5">2. Creator Revenue:  distribute_fees mints 60% directly to ATA(basket.creator) &amp; 40% to ATA(config.treasury) on-chain</text>
+  <text x="64" y="566" fill="#fff4fb" font-family="monospace" font-size="12.5">3. Unstoppable Exit: burn_for_claim -&gt; claim_constituents never checks mint_paused, redeem_only, or cap_expires_at</text>
+</svg>

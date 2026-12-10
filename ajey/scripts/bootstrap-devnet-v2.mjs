@@ -29,7 +29,6 @@ import {
   createMintToInstruction,
   getAssociatedTokenAddressSync,
   getMintLen,
-  mintTo,
 } from "@solana/spl-token";
 import {
   SHARE_SCALE,

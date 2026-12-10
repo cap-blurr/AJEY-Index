@@ -5549,3 +5549,439 @@ td small {
     grid-template-columns: 1fr;
   }
 }
+
+/* Starter Meme Packs, Viral Launch Card, Dual Leaderboards, Multi-Wallet & 5-Role Security Console */
+.starter-packs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.starter-pack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  background:
+    radial-gradient(280px 120px at 100% 0%, rgba(255, 46, 136, 0.14), transparent 72%),
+    rgba(21, 7, 48, 0.82);
+  border: 1px solid rgba(185, 140, 255, 0.25);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.starter-pack-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--aqua);
+}
+
+.starter-pack-card h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.starter-token-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.starter-tok-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  color: var(--ink);
+}
+
+.starter-tok-chip.muted {
+  background: rgba(185, 140, 255, 0.12);
+  border-color: rgba(185, 140, 255, 0.24);
+  color: var(--ink-dim);
+}
+
+.starter-host-quip {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(13, 4, 32, 0.65);
+  border: 1px solid rgba(185, 140, 255, 0.16);
+  margin-top: auto;
+}
+
+.starter-host-quip b {
+  color: var(--sunset);
+}
+
+.starter-remix-bar,
+.starter-quick-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.starter-remix-bar {
+  justify-content: flex-start;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(21, 7, 48, 0.65);
+  border: 1px solid var(--border);
+}
+
+.viral-launch-card {
+  padding: 18px 20px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+  background:
+    radial-gradient(500px 160px at 0% 0%, rgba(25, 210, 124, 0.18), transparent 70%),
+    radial-gradient(500px 160px at 100% 100%, rgba(0, 229, 255, 0.16), transparent 70%),
+    rgba(21, 7, 48, 0.92);
+  border: 1px solid rgba(25, 210, 124, 0.55);
+}
+
+.viral-launch-head h2 {
+  font-size: 20px;
+  font-weight: 800;
+  margin: 8px 0 4px;
+}
+
+.viral-launch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* Leaderboards */
+.inline-head-icon {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 7px;
+  color: var(--aqua);
+}
+
+.lb-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.lb-launch-kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.lb-controls-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lb-podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.lb-podium-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(13, 4, 32, 0.82);
+  border: 1px solid var(--border);
+}
+
+.lb-podium-card.rank-1 {
+  border-color: rgba(0, 229, 255, 0.6);
+  background:
+    radial-gradient(320px 140px at 0% 0%, rgba(0, 229, 255, 0.16), transparent 72%),
+    rgba(13, 4, 32, 0.88);
+}
+
+.lb-podium-card.rank-2 {
+  border-color: rgba(255, 46, 136, 0.48);
+}
+
+.lb-podium-card.rank-3 {
+  border-color: rgba(255, 138, 61, 0.45);
+}
+
+.lb-podium-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lb-rank-medal {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(255, 244, 251, 0.12);
+}
+
+.lb-rank-medal.medal-1 {
+  background: rgba(0, 229, 255, 0.22);
+  color: var(--aqua);
+}
+
+.lb-rank-medal.medal-2 {
+  background: rgba(255, 46, 136, 0.22);
+  color: var(--pink);
+}
+
+.lb-rank-medal.medal-3 {
+  background: rgba(255, 138, 61, 0.22);
+  color: var(--sunset);
+}
+
+.lb-vibe-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  margin-right: auto;
+}
+
+.roi-pill {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.lb-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.lb-table-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: rgba(185, 140, 255, 0.14);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.tok-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.lb-row-btns {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.row-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(0, 229, 255, 0.15);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  color: var(--ink);
+}
+
+.row-add-btn:hover:not(:disabled) {
+  background: rgba(0, 229, 255, 0.26);
+}
+
+.row-add-btn.added {
+  background: rgba(255, 46, 136, 0.14);
+  border-color: rgba(255, 46, 136, 0.38);
+}
+
+.vol-bar-cell {
+  min-width: 150px;
+}
+
+.vol-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(185, 140, 255, 0.14);
+  margin-top: 5px;
+  overflow: hidden;
+}
+
+.vol-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--aqua), var(--pink));
+}
+
+/* Multi-Wallet Modal Options */
+.wallet-dot-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0d0420;
+  flex-shrink: 0;
+}
+
+.wallet-opt-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  margin-right: auto;
+}
+
+.wallet-opt-copy small {
+  font-size: 11.5px;
+  color: var(--ink-dim);
+  font-weight: 400;
+}
+
+.wallet-status-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(185, 140, 255, 0.14);
+  color: var(--ink-dim);
+}
+
+.wallet-status-tag.ready {
+  background: rgba(25, 210, 124, 0.18);
+  color: var(--bull);
+}
+
+/* Distributed 5-Role Admin & Security Console */
+.sec-roles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.sec-role-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(13, 4, 32, 0.78);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sec-role-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sec-pubkey-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: rgba(5, 2, 16, 0.72);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+.sec-pubkey-row code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--aqua);
+  margin-right: auto;
+}
+
+.sec-can,
+.sec-cannot {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+.sec-can b {
+  color: var(--bull);
+}
+
+.sec-cannot b {
+  color: var(--sunset);
+}
+
+.sec-bottom-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 18px;
+}
+
+.sec-proof-box,
+.sec-ops-box {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(13, 4, 32, 0.72);
+  border: 1px solid var(--border);
+}
+
+.sec-proof-box h3,
+.sec-ops-box h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.sec-proof-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.sec-proof-list b {
+  color: var(--ink);
+}
+
+.sec-handover-block {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(185, 140, 255, 0.15);
+}
+
+@media (max-width: 1120px) {
+  .starter-packs-grid,
+  .lb-podium-grid,
+  .lb-summary-strip,
+  .sec-roles-grid,
+  .sec-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}

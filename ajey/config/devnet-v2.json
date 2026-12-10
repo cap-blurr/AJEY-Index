@@ -5,9 +5,9 @@
   "configPda": "2WHKfFCMtXvT32MPWWjpMCoP7qvYMeEqdHX8TqwoVfYe",
   "admin": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
   "riskKeeper": "CBf7k4E5ZTw76pC1F4iDRmxWBSd5V33rjaGMdhJEFNzG",
-  "guardian": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
-  "treasury": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
-  "hostFeeRecipient": "4MsFftUp62dNXAbFTpip1prCWJFaJcQ9i7CqaFoaVp4s",
+  "guardian": "5NftD3FEUCb7DvTGEnfg8evYthrmdtjDCBR7nh6q1qyV",
+  "treasury": "EpvH48K8JKK6j26PiPgcxYahnkr9pdE6Y86rYVw9a8Qh",
+  "hostFeeRecipient": "GcPiuzWdmeBZT8zFeUAdwn8PQDPSmeKEu3jdrMj3Ju5Z",
   "hostFeeBps": 30,
   "zapProtocolFeeBps": 20,
   "deployedAt": "2026-12-07T02:57:04.362Z",
@@ -26,7 +26,8 @@
       "redeemFeeBps": 10,
       "streamingFeeBps": 200,
       "navPerShareUsd": 1,
-      "altAddress": "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn"
+      "altAddress": "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn",
+      "tagline": "All 20 liquid Solana meme heavyweights in one ticker. Zero single-coin funerals."
     },
     {
       "id": "meta6",
@@ -41,6 +42,71 @@
       "mintFeeBps": 25,
       "redeemFeeBps": 25,
       "streamingFeeBps": 150,
+      "navPerShareUsd": 1,
+      "tagline": "PolitiFi fireworks paired with Solana blue-chip liquidity anchors."
+    },
+    {
+      "id": "dogpnd",
+      "basketId": "101",
+      "basketPda": "4nFmASYbTVYBEbTxaopb8ubC1w3hbHLedXho43s2mytz",
+      "shareMint": "4jq7UyEZd7Xyjcvk8DdgaeazGGWStaizQ6fhBWe4wYwe",
+      "creator": "5X6H3VetibCiqtdee8dMNP8CfhMd8zqhedU6H7P4PKqx",
+      "tier": 1,
+      "name": "The Dog Pound",
+      "symbol": "DOGPND",
+      "metaTag": "dog-meta",
+      "tagline": "Every iconic Solana animal runner in one kennel. Hat stays on.",
+      "mintFeeBps": 25,
+      "redeemFeeBps": 25,
+      "streamingFeeBps": 150,
+      "navPerShareUsd": 1
+    },
+    {
+      "id": "catcbl",
+      "basketId": "102",
+      "basketPda": "8HgGcxe9nYpAahr81pLXEc6bQibBZExaiUbYejqsitqb",
+      "shareMint": "82eFRtf6CPSEC5u9ASaZcVz3DzkN3UZT29g857vj9avq",
+      "creator": "AcWJEfUmACj7gWV1wnKx8Zrrf4EJozoybPt2dAojuUTA",
+      "tier": 1,
+      "name": "Cat Cabal",
+      "symbol": "CATCBL",
+      "metaTag": "cat-cabal",
+      "tagline": "Nine lives, one basket. Feline hedge against dog season.",
+      "mintFeeBps": 25,
+      "redeemFeeBps": 25,
+      "streamingFeeBps": 150,
+      "navPerShareUsd": 1
+    },
+    {
+      "id": "trench",
+      "basketId": "103",
+      "basketPda": "2F7wftVtCped2ZX5oAtzMP5uSCAo6QsRZyWRkEwKzTPU",
+      "shareMint": "HDucb5kLYUMcyFnojyaPzZgMKw3rfrgRnBddKXDfVmw1",
+      "creator": "7yxRy42tFear7JvT2CfLnhjZvCs51k27L6mTrCf2meSK",
+      "tier": 1,
+      "name": "3AM Trench Survivors",
+      "symbol": "TRENCH",
+      "metaTag": "pump-graduates",
+      "tagline": "Battle-tested Pump.fun graduates that refused to die in the trenches.",
+      "mintFeeBps": 30,
+      "redeemFeeBps": 30,
+      "streamingFeeBps": 200,
+      "navPerShareUsd": 1
+    },
+    {
+      "id": "aislop",
+      "basketId": "104",
+      "basketPda": "zKJCZhq3myh1DQAdwJMSP9w2Pp2Q1Ww3zR8vhEvJxfr",
+      "shareMint": "ANcFJXxASo9iRJGgvE97w2sUbpHoNMCsJu4a4S6XXWgk",
+      "creator": "5X6H3VetibCiqtdee8dMNP8CfhMd8zqhedU6H7P4PKqx",
+      "tier": 1,
+      "name": "Sentient Slop Syndicate",
+      "symbol": "AISLOP",
+      "metaTag": "ai-brainrot",
+      "tagline": "Terminally online AI agents, absurdism, and timeline brainrot.",
+      "mintFeeBps": 30,
+      "redeemFeeBps": 30,
+      "streamingFeeBps": 200,
       "navPerShareUsd": 1
     }
   ],
@@ -225,5 +291,9 @@
       "isToken2022": false,
       "referencePriceUsd": 0.01739332971
     }
-  ]
+  ],
+  "governancePda": "C5bqdZgXQqJudz1qJm9FqfNmSku68kXQx3ZQtU1pk8hp",
+  "sharedMintAltAddress": "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn",
+  "governanceTx": "3XbSoDHAZJ2DjXWnykLYuopMG8fU9c5DWx4HDb68ozqTeBdAKXqVyMwGBUsQ1vou1tYfH8wMPQYYS4BbcguG2EFm",
+  "updatedAt": "2026-12-10T20:35:08.951Z"
 }

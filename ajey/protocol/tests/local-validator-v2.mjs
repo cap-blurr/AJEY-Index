@@ -15,9 +15,15 @@ import {
   buildClaimConstituentsIx,
   buildCreateBasketIx,
   buildDistributeFeesIx,
+  buildInitializeGovernanceIx,
   buildMintBasketIx,
   buildOpenZapOrderIx,
+  buildProposeAdminTransferIx,
+  buildAcceptAdminTransferIx,
+  buildRotateRolesIx,
   decodeBasket,
+  decodeGovernanceConfig,
+  decodeProtocolConfig,
   deriveConfigPda,
   deriveRebalanceProposalPda,
   encodeBool,
@@ -761,5 +767,84 @@ const userCult20ShareAta = getAssociatedTokenAddressSync(
 );
 assert.equal((await getAccount(connection, userCult20ShareAta)).amount, 9_990_000n);
 console.log("PASS 20-constituent (19 SPL + 1 Token-2022) single-tx atomic mint!");
+
+// Stage 12: Distributed 5-Role Governance, Separation of Duties & 2-Step Admin Handover
+console.log("Stage 12: Verifying 5-role Separation of Duties & 2-step Admin Transfer...");
+await rejects(
+  () =>
+    sendIxs(
+      [
+        buildInitializeGovernanceIx({
+          admin: admin.publicKey,
+          newGuardian: admin.publicKey, // illegal collision with admin!
+          newRiskKeeper: riskKeeper.publicKey,
+          newTreasury: treasury.publicKey,
+          hostFeeRecipient: hostRecipient.publicKey,
+        }).ix,
+      ],
+      [admin],
+    ),
+  "colliding admin == guardian must reject",
+);
+
+const initGov = buildInitializeGovernanceIx({
+  admin: admin.publicKey,
+  newGuardian: guardian.publicKey,
+  newRiskKeeper: riskKeeper.publicKey,
+  newTreasury: treasury.publicKey,
+  hostFeeRecipient: hostRecipient.publicKey,
+});
+await sendIxs([initGov.ix], [admin]);
+
+const nextMultisigAdmin = Keypair.generate();
+await airdrop(nextMultisigAdmin, 1);
+
+await sendIxs(
+  [
+    buildProposeAdminTransferIx({
+      admin: admin.publicKey,
+      proposedAdmin: nextMultisigAdmin.publicKey,
+    }),
+  ],
+  [admin],
+);
+
+// Wrong signer cannot hijack pending admin transfer
+await rejects(
+  () =>
+    sendIxs(
+      [buildAcceptAdminTransferIx({ newAdmin: user.publicKey })],
+      [user],
+    ),
+  "unauthorized accept_admin_transfer must reject",
+);
+
+await sendIxs(
+  [buildAcceptAdminTransferIx({ newAdmin: nextMultisigAdmin.publicKey })],
+  [nextMultisigAdmin],
+);
+
+const rotatedTreasury = Keypair.generate();
+await sendIxs(
+  [
+    buildRotateRolesIx({
+      admin: nextMultisigAdmin.publicKey,
+      newGuardian: guardian.publicKey,
+      newRiskKeeper: riskKeeper.publicKey,
+      newTreasury: rotatedTreasury.publicKey,
+      newHostFeeRecipient: hostRecipient.publicKey,
+    }),
+  ],
+  [nextMultisigAdmin],
+);
+
+const updatedCfg = decodeProtocolConfig((await connection.getAccountInfo(deriveConfigPda())).data);
+const updatedGov = decodeGovernanceConfig((await connection.getAccountInfo(initGov.governancePda)).data);
+assert.equal(updatedCfg.admin, nextMultisigAdmin.publicKey.toBase58());
+assert.equal(updatedCfg.treasury, rotatedTreasury.publicKey.toBase58());
+assert.equal(updatedGov.pendingAdmin, null);
+assert.equal(updatedGov.hostFeeRecipient, hostRecipient.publicKey.toBase58());
+assert.equal(updatedGov.roleRotationsCount, 3n);
+console.log("PASS 5-role Separation of Duties & 2-step Admin Transfer!");
 
 console.log("ALL ajey_vault_v2 VALIDATOR INTEGRATION TESTS PASSED");

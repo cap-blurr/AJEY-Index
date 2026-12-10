@@ -49,8 +49,11 @@ export function computeWeights(
     }));
   }
 
-  // Iterative water-filling cap: cannot cap below 1/n if n * maxCap < 1.
-  const effectiveCap = n * maxCap >= 1 ? maxCap : 1 / n;
+  // Iterative water-filling cap: when n * maxCap < 1 (e.g. 5-9 coins with a 10% default cap),
+  // setting effectiveCap = 1/n would collapse every weight to flat equal weight (1/n).
+  // Granting 1.4/n headroom (bounded at 35%) preserves genuine sqrt(MCap) dispersion while still capping whales.
+  const effectiveCap =
+    n * maxCap >= 1 ? maxCap : Math.min(0.35, Math.max(maxCap, 1.4 / n));
   const weights = positiveScores.map((s) => s / totalScore);
   const locked = new Array<boolean>(n).fill(false);
 

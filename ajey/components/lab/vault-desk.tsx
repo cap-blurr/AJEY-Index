@@ -44,12 +44,16 @@ import {
   buildMintBasketIx,
   buildOpenZapOrderIx,
   buildWithdrawExpiredZapIx,
-  encodeBase58,
   finalizeUnsignedTx,
   finalizeVersionedTx,
   type DecodedBasket,
   type V2TestMintMeta,
 } from "@/lib/solana/vault-v2";
+import { formatSolanaTxError } from "@/lib/solana/wallet-connector";
+import {
+  buildVaultSharePermalink,
+  buildVaultXShareUrl,
+} from "@/lib/starter-indexes";
 
 type SignableTx = Transaction | VersionedTransaction;
 
@@ -57,6 +61,7 @@ type Props = {
   address: string;
   xray: boolean;
   draft: BasketDraft;
+  focusVaultQuery?: string;
   onConnectWallet: () => void;
   signTransaction: <T extends SignableTx>(tx: T) => Promise<T>;
   onOpenLegacyLending?: () => void;
@@ -88,6 +93,8 @@ type ApiBasket = {
   name: string;
   symbol: string;
   metaTag: string;
+  tagline?: string;
+  vibeBadge?: string;
   shareMint: string;
   altAddress: string | null;
   redeemOnly: boolean;
@@ -100,12 +107,17 @@ type ApiBasket = {
   lastFeeDay: string;
   mintedShareSupply: string;
   pendingFeeShares: string;
+  harvestedCreatorFeeShares?: string;
+  harvestedTreasuryFeeShares?: string;
   effectiveShareSupply: string;
   supplyCap: string;
   capExpiresAt: number;
   unitsNonce: string;
   navPerShareUsd: number;
+  return24hPct?: number;
   tvlUsd: number;
+  cumulativeVaultVolumeUsd?: number;
+  creatorTotalEarnedUsd?: number;
   coingeckoDepthCapUsd: number;
   txAccountCount: number;
   userShareBalance: string;
@@ -116,6 +128,8 @@ type ApiV2State = {
   deployed: boolean;
   network: "devnet";
   programId: string;
+  solPriceUsd?: number;
+  sharedMintAltAddress?: string | null;
   deployerAddress?: string;
   configPda: string | null;
   config: {
@@ -216,6 +230,7 @@ export default function VaultDesk({
   address,
   xray,
   draft,
+  focusVaultQuery,
   onConnectWallet,
   signTransaction,
   onOpenLegacyLending,
@@ -230,6 +245,7 @@ export default function VaultDesk({
   const [busyPhase, setBusyPhase] = useState("");
   const [error, setError] = useState("");
   const [copiedBlink, setCopiedBlink] = useState(false);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [txLog, setTxLog] = useState<TxJournalItem[]>([]);
   const submittingRef = useRef(false);
@@ -243,6 +259,16 @@ export default function VaultDesk({
       if (!res.ok) throw new Error(json.error || "Unable to fetch v2 vault state.");
       setState(json);
       setSelectedAddress((prev) => {
+        if (focusVaultQuery) {
+          const q = focusVaultQuery.trim().toLowerCase();
+          const matched = json.baskets.find(
+            (b) =>
+              b.address.toLowerCase() === q ||
+              b.symbol.toLowerCase() === q ||
+              b.id.toLowerCase() === q,
+          );
+          if (matched) return matched.address;
+        }
         if (prev && json.baskets.some((b) => b.address === prev)) return prev;
         return json.baskets[0]?.address ?? "";
       });
@@ -252,7 +278,7 @@ export default function VaultDesk({
     } finally {
       setLoading(false);
     }
-  }, [address]);
+  }, [address, focusVaultQuery]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -289,12 +315,10 @@ export default function VaultDesk({
   ): Promise<string> {
     const signed = await signTransaction(tx);
     const raw = signed.serialize();
-    const sig = signed.signature
-      ? encodeBase58(signed.signature)
-      : await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
-    if (signed.signature) {
-      await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
-    }
+    const sig = await connection.sendRawTransaction(raw, {
+      skipPreflight: false,
+      maxRetries: 3,
+    });
     await connection.confirmTransaction(
       {
         signature: sig,
@@ -349,8 +373,8 @@ export default function VaultDesk({
       const connection = makeRpcConnection();
       const buyer = new PublicKey(address);
       const lamportsIn = BigInt(Math.round(solVal * 1_000_000_000));
-      const approxSolUsd = 155;
-      const netUsd = solVal * approxSolUsd * 0.995;
+      const liveSolUsd = state.solPriceUsd && state.solPriceUsd > 1 ? state.solPriceUsd : 155;
+      const netUsd = solVal * liveSolUsd * 0.995;
       const nav = Math.max(selectedBasket.navPerShareUsd, 0.01);
       const startShares = BigInt(
         Math.max(1_000_000, Math.round((netUsd / nav) * Number(SHARE_SCALE))),
@@ -408,7 +432,7 @@ export default function VaultDesk({
       }
       await loadState();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Zap transaction failed.");
+      setError(formatSolanaTxError(e));
     } finally {
       setBusyPhase("");
       submittingRef.current = false;
@@ -634,10 +658,17 @@ export default function VaultDesk({
       const creatorPk = new PublicKey(address);
       const telemetry = computeDraftTelemetry(draft);
 
-      // Map staged items onto verified devnet test mints (matching symbol/mainnetMint first, cycling remaining unique devnet mints)
+      // Map staged items onto verified devnet test mints (up to 20 coins) with normalized live CoinGecko weights
+      const livePxByDevnet = new Map<string, number>();
+      for (const b of state.baskets) {
+        for (const c of b.constituents) {
+          if (c.priceUsd > 0) livePxByDevnet.set(c.mint, c.priceUsd);
+        }
+      }
+
       const usedDevnet = new Set<string>();
-      const count = Math.min(draft.items.length, 8, state.testMints.length);
-      const mappedMints: V2TestMintMeta[] = [];
+      const count = Math.min(draft.items.length, 20, state.testMints.length);
+      const paired: Array<{ draftMint: string; draftPrice: number; tm: V2TestMintMeta }> = [];
 
       for (let i = 0; i < count; i++) {
         const item = draft.items[i];
@@ -651,25 +682,32 @@ export default function VaultDesk({
         const chosen = exact ?? fallback;
         if (chosen) {
           usedDevnet.add(chosen.mint);
-          mappedMints.push(chosen);
+          paired.push({ draftMint: item.mint, draftPrice: item.priceUsd, tm: chosen });
         }
       }
 
+      const rawWeights = paired.map(
+        (p) => telemetry.weightsByMint[p.draftMint] || 1 / paired.length,
+      );
+      const weightSum = rawWeights.reduce((s, w) => s + w, 0) || 1;
+
       const basketId = BigInt(Date.now());
-      const constituents = mappedMints.map((tm, idx) => {
-        const draftMint = draft.items[idx]?.mint ?? "";
-        const w = telemetry.weightsByMint[draftMint] ?? 1 / mappedMints.length;
-        const px = Math.max(tm.referencePriceUsd, 0.000001);
-        const rawUnits = Math.max(100, Math.round(((1.0 * w) / px) * 10 ** tm.decimals));
+      const constituents = paired.map((p, idx) => {
+        const w = rawWeights[idx] / weightSum;
+        const px = Math.max(
+          livePxByDevnet.get(p.tm.mint) ?? p.tm.referencePriceUsd,
+          0.000001,
+        );
+        const rawUnits = Math.max(100, Math.round(((1.0 * w) / px) * 10 ** p.tm.decimals));
         return {
-          mint: new PublicKey(tm.mint),
+          mint: new PublicKey(p.tm.mint),
           baseUnits: BigInt(rawUnits),
-          isToken2022: tm.isToken2022,
+          isToken2022: p.tm.isToken2022,
         };
       });
 
       const capWhole = BigInt(
-        Math.max(1_000, Math.min(25_000, Math.round(telemetry.capacityCapUsd))),
+        Math.max(5_000, Math.min(25_000, Math.round(telemetry.capacityCapUsd || 25_000))),
       );
       const created = buildCreateBasketIx({
         creator: creatorPk,
@@ -685,16 +723,48 @@ export default function VaultDesk({
         constituents,
       });
 
-      const built = await finalizeUnsignedTx(connection, creatorPk, [
-        created.ix,
-        ...created.ataInitIxs,
-      ]);
-      await signAndSendLegacy(
-        connection,
-        built.transaction,
-        built.lastValidBlockHeight,
-        `Deploy Vault ${draft.ticker} (${constituents.length} coins)`,
-      );
+      if (constituents.length <= 8) {
+        const built = await finalizeUnsignedTx(connection, creatorPk, [
+          created.ix,
+          ...created.ataInitIxs,
+        ]);
+        await signAndSendLegacy(
+          connection,
+          built.transaction,
+          built.lastValidBlockHeight,
+          `Deploy Vault ${draft.ticker} (${constituents.length} coins)`,
+        );
+      } else {
+        const altAddr =
+          state.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn";
+        const altRes = await connection.getAddressLookupTable(new PublicKey(altAddr));
+        const tables: AddressLookupTableAccount[] = altRes.value ? [altRes.value] : [];
+        const builtV0 = await finalizeVersionedTx(
+          connection,
+          creatorPk,
+          [created.ix],
+          tables,
+        );
+        await signAndSendVersioned(
+          connection,
+          builtV0.transaction,
+          builtV0.lastValidBlockHeight,
+          `Deploy Vault ${draft.ticker} (${constituents.length} coins)`,
+        );
+        for (let i = 0; i < created.ataInitIxs.length; i += 8) {
+          const ataBatch = await finalizeUnsignedTx(
+            connection,
+            creatorPk,
+            created.ataInitIxs.slice(i, i + 8),
+          );
+          await signAndSendLegacy(
+            connection,
+            ataBatch.transaction,
+            ataBatch.lastValidBlockHeight,
+            `Init Vault ATAs (${i + 1}–${Math.min(i + 8, created.ataInitIxs.length)})`,
+          );
+        }
+      }
 
       onNotify(
         `Deployed ${draft.name} (${draft.ticker}) to Solana Devnet at ${created.basketPda.toBase58().slice(0, 8)}…`,
@@ -824,7 +894,32 @@ export default function VaultDesk({
     setTimeout(() => setCopiedBlink(false), 2500);
   }
 
+  function copyPermalink() {
+    if (!selectedBasket) return;
+    const link = buildVaultSharePermalink(window.location.origin, selectedBasket.symbol);
+    void navigator.clipboard.writeText(link);
+    setCopiedShareLink(true);
+    onNotify(`Copied direct share link for ${selectedBasket.name} ($${selectedBasket.symbol}).`);
+    setTimeout(() => setCopiedShareLink(false), 2500);
+  }
+
+  function postVaultOnX() {
+    if (!selectedBasket) return;
+    const permalink = buildVaultSharePermalink(window.location.origin, selectedBasket.symbol);
+    window.open(
+      buildVaultXShareUrl({
+        name: selectedBasket.name,
+        symbol: selectedBasket.symbol,
+        constituentCount: selectedBasket.constituents.length,
+        permalink,
+      }),
+      "_blank",
+      "noopener,noreferrer",
+    );
+  }
+
   const userSolUi = state ? Number(BigInt(state.userSolLamports || "0")) / 1e9 : 0;
+  const liveSolUsd = state?.solPriceUsd && state.solPriceUsd > 1 ? state.solPriceUsd : 155;
 
   return (
     <div className="lab-workspace">
@@ -925,9 +1020,9 @@ export default function VaultDesk({
                   <div className="meta-card-top">
                     <div>
                       <h2 className="meta-card-title">
-                        {b.name} <span className="meta-symbol-pill">{b.symbol}</span>
+                        {b.name} <span className="meta-symbol-pill">${b.symbol}</span>
                       </h2>
-                      <span className="meta-sub">{b.tierLabel}</span>
+                      <span className="meta-sub">{b.tagline ?? b.tierLabel}</span>
                     </div>
                     <span className="heat-pill tabular-nums">
                       ${b.navPerShareUsd.toFixed(4)} NAV
@@ -936,8 +1031,19 @@ export default function VaultDesk({
 
                   <div className="meta-metrics tabular-nums">
                     <div>
-                      <span>Recipe k</span>
-                      <strong>{b.kMultiplier.toFixed(6)}</strong>
+                      <span>24h Return</span>
+                      <strong
+                        className={
+                          (b.return24hPct ?? 0) > 0
+                            ? "lab-pos"
+                            : (b.return24hPct ?? 0) < 0
+                              ? "lab-neg"
+                              : ""
+                        }
+                      >
+                        {(b.return24hPct ?? 0) > 0 ? "+" : ""}
+                        {(b.return24hPct ?? 0).toFixed(2)}%
+                      </strong>
                     </div>
                     <div>
                       <span>Constituents</span>
@@ -946,8 +1052,12 @@ export default function VaultDesk({
                       </strong>
                     </div>
                     <div>
-                      <span>Cap Utilization</span>
-                      <strong>{utilPct.toFixed(1)}%</strong>
+                      <span>Creator Earned</span>
+                      <strong className="lab-pos">
+                        {b.tier === 1
+                          ? `$${(b.creatorTotalEarnedUsd ?? 0).toFixed(2)}`
+                          : `${utilPct.toFixed(1)}% cap`}
+                      </strong>
                     </div>
                   </div>
 
@@ -974,7 +1084,8 @@ export default function VaultDesk({
                       Trade {selectedBasket.name} ({selectedBasket.symbol})
                     </h2>
                     <p className="lab-muted">
-                      Choose your entry/exit door. Every share is backed 100% in-kind inside PDA{" "}
+                      {selectedBasket.tagline ? `${selectedBasket.tagline} · ` : ""}
+                      Backed 100% in-kind inside PDA{" "}
                       <a
                         href={`https://explorer.solana.com/address/${selectedBasket.address}?cluster=devnet`}
                         target="_blank"
@@ -986,14 +1097,31 @@ export default function VaultDesk({
                       </a>
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="lab-btn-ghost"
-                    onClick={copyBlinkLink}
-                  >
-                    {copiedBlink ? <Check size={14} /> : <Share2 size={14} />}
-                    {copiedBlink ? "Blink Copied" : "Copy Solana Blink"}
-                  </button>
+                  <div className="lab-header-actions">
+                    <button
+                      type="button"
+                      className="lab-btn-ghost"
+                      onClick={copyPermalink}
+                    >
+                      {copiedShareLink ? <Check size={14} /> : <Copy size={14} />}
+                      {copiedShareLink ? "Link Copied" : "Share Link"}
+                    </button>
+                    <button
+                      type="button"
+                      className="lab-btn-ghost"
+                      onClick={postVaultOnX}
+                    >
+                      <Share2 size={14} /> Post on X
+                    </button>
+                    <button
+                      type="button"
+                      className="lab-btn-ghost"
+                      onClick={copyBlinkLink}
+                    >
+                      {copiedBlink ? <Check size={14} /> : <Sparkles size={14} />}
+                      {copiedBlink ? "Blink Copied" : "Solana Blink"}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="lane-tabs" role="tablist" aria-label="Vault execution doors">
@@ -1063,19 +1191,21 @@ export default function VaultDesk({
                     </div>
                     <div className="meter-strip tabular-nums">
                       <div>
-                        <span>Quoted Output (Start)</span>
+                        <span>Quoted Output (SOL ${liveSolUsd.toFixed(2)})</span>
                         <strong>
                           ~
                           {(
-                            ((Number(zapSol) || 0) * 155 * 0.995) /
+                            ((Number(zapSol) || 0) * liveSolUsd * 0.995) /
                             Math.max(selectedBasket.navPerShareUsd, 0.01)
                           ).toFixed(2)}{" "}
                           {selectedBasket.symbol}
                         </strong>
                       </div>
                       <div>
-                        <span>All-In Zap Fee</span>
-                        <strong>0.50% SOL (0.20% Proto / 0.30% Host)</strong>
+                        <span>All-In Fees</span>
+                        <strong>
+                          0.50% SOL + {(selectedBasket.mintFeeBps / 100).toFixed(2)}% (60% Creator)
+                        </strong>
                       </div>
                     </div>
                     <button
@@ -1236,12 +1366,20 @@ export default function VaultDesk({
                     <small>Mints fail closed if keeper misses 24h window</small>
                   </div>
                   <div className="safety-meter-box">
-                    <span>Pending Fee Shares</span>
-                    <strong>{formatShares(selectedBasket.pendingFeeShares)}</strong>
+                    <span>
+                      {selectedBasket.tier === 1
+                        ? "Creator 60% Fee Share"
+                        : "Protocol Fee Shares"}
+                    </span>
+                    <strong className="lab-pos">
+                      {selectedBasket.tier === 1
+                        ? `$${(selectedBasket.creatorTotalEarnedUsd ?? 0).toFixed(2)} earned`
+                        : `${formatShares(selectedBasket.pendingFeeShares)} pending`}
+                    </strong>
                     <small>
                       {selectedBasket.tier === 1
-                        ? "60% Creator / 40% Protocol"
-                        : "100% Protocol Treasury"}
+                        ? `${formatShares(selectedBasket.harvestedCreatorFeeShares ?? "0")} harvested · ${formatShares(selectedBasket.pendingFeeShares)} claimable`
+                        : "100% Protocol Cold Treasury"}
                     </small>
                   </div>
                 </div>
