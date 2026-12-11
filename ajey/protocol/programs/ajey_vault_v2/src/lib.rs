@@ -44,6 +44,7 @@ pub mod ajey_vault_v2 {
         require!(
             admin_key != args.guardian
                 && admin_key != args.risk_keeper
+                && admin_key != args.treasury
                 && args.guardian != args.risk_keeper
                 && args.treasury != args.risk_keeper
                 && args.treasury != args.guardian,
@@ -1191,6 +1192,7 @@ pub fn validate_role_separation(
         admin != guardian
             && admin != risk_keeper
             && admin != treasury
+            && admin != host_fee_recipient
             && guardian != risk_keeper
             && guardian != treasury
             && guardian != host_fee_recipient
@@ -2334,6 +2336,7 @@ mod tests {
         assert!(validate_role_separation(admin, guardian, keeper, admin, host).is_err());
         assert!(validate_role_separation(admin, guardian, keeper, keeper, host).is_err());
         assert!(validate_role_separation(admin, guardian, keeper, treasury, treasury).is_err());
+        assert!(validate_role_separation(admin, guardian, keeper, treasury, admin).is_err());
     }
 
     #[test]

@@ -98,6 +98,7 @@ export type V2DeploymentRegistry = {
   configPda: string | null;
   governancePda?: string | null;
   sharedMintAltAddress?: string | null;
+  keeperAltAddress?: string | null;
   admin: string;
   riskKeeper: string;
   guardian: string;

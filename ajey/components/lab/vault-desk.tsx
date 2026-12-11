@@ -1,28 +1,33 @@
 "use client";
 
+import Link from "next/link";
 import { Buffer } from "buffer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
+  AlertTriangle,
   Check,
   Copy,
   ExternalLink,
   Flame,
   Layers,
+  Lock,
   RefreshCw,
+  Search,
   Share2,
   ShieldCheck,
   Sparkles,
+  Wrench,
+  X,
   Zap,
 } from "lucide-react";
 import {
   AddressLookupTableAccount,
-  Connection,
+  ComputeBudgetProgram,
   PublicKey,
   Transaction,
-  VersionedTransaction,
 } from "@solana/web3.js";
 import { HostBubble } from "@/components/app/hosts";
+import { Chrome, Neon } from "@/components/landing/ui";
 import {
   ApiXrayInspector,
   CoinGeckoAttribution,
@@ -34,6 +39,12 @@ import {
   MIN_BASKET_CONSTITUENTS,
   type BasketDraft,
 } from "./basket-state";
+import {
+  makeBrowserRpcConnection,
+  recordWalletActivity,
+  signSendAndConfirmHttp,
+  type SignableTx,
+} from "@/lib/solana/tx-executor";
 import {
   SHARE_SCALE,
   TIER_CREATOR_STATIC,
@@ -55,13 +66,12 @@ import {
   buildVaultXShareUrl,
 } from "@/lib/starter-indexes";
 
-type SignableTx = Transaction | VersionedTransaction;
-
 type Props = {
   address: string;
   xray: boolean;
   draft: BasketDraft;
   focusVaultQuery?: string;
+  onSelectVaultRoute?: (vaultId: string) => void;
   onConnectWallet: () => void;
   signTransaction: <T extends SignableTx>(tx: T) => Promise<T>;
   onOpenLegacyLending?: () => void;
@@ -120,6 +130,8 @@ type ApiBasket = {
   creatorTotalEarnedUsd?: number;
   coingeckoDepthCapUsd: number;
   txAccountCount: number;
+  initializedVaultAtas?: number;
+  vaultReady?: boolean;
   userShareBalance: string;
   constituents: EnrichedConstituent[];
 };
@@ -130,6 +142,7 @@ type ApiV2State = {
   programId: string;
   solPriceUsd?: number;
   sharedMintAltAddress?: string | null;
+  keeperAltAddress?: string | null;
   deployerAddress?: string;
   configPda: string | null;
   config: {
@@ -176,6 +189,10 @@ type TxJournalItem = {
   timestamp: number;
 };
 
+function nowMsSafe(): number {
+  return Date.now();
+}
+
 function toDecodedBasket(b: ApiBasket): DecodedBasket {
   return {
     address: b.address,
@@ -220,10 +237,10 @@ function formatShares(raw: string | bigint): string {
 
 function formatExpiryCountdown(expiresAtSec: number, nowMs: number): string {
   const diffSec = Math.floor(expiresAtSec - nowMs / 1000);
-  if (diffSec <= 0) return "Expired (fails closed)";
+  if (diffSec <= 0) return "Expired (refreshing)";
   const hrs = Math.floor(diffSec / 3600);
   const mins = Math.floor((diffSec % 3600) / 60);
-  return `${hrs}h ${mins}m remaining`;
+  return `${hrs}h ${mins}m left`;
 }
 
 export default function VaultDesk({
@@ -231,6 +248,7 @@ export default function VaultDesk({
   xray,
   draft,
   focusVaultQuery,
+  onSelectVaultRoute,
   onConnectWallet,
   signTransaction,
   onOpenLegacyLending,
@@ -238,9 +256,10 @@ export default function VaultDesk({
 }: Props) {
   const [state, setState] = useState<ApiV2State | null>(null);
   const [selectedAddress, setSelectedAddress] = useState<string>("");
+  const [vaultFilter, setVaultFilter] = useState("");
   const [door, setDoor] = useState<"zap" | "mint" | "redeem">("zap");
-  const [zapSol, setZapSol] = useState("0.25");
-  const [shareInput, setShareInput] = useState("10");
+  const [zapSol, setZapSol] = useState("0.1");
+  const [shareInput, setShareInput] = useState("5");
   const [loading, setLoading] = useState(true);
   const [busyPhase, setBusyPhase] = useState("");
   const [error, setError] = useState("");
@@ -249,6 +268,10 @@ export default function VaultDesk({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [txLog, setTxLog] = useState<TxJournalItem[]>([]);
   const submittingRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const appliedFocusRef = useRef<string>("");
+  const pendingDraftIdRef = useRef<{ sig: string; basketId: bigint } | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   const loadState = useCallback(async () => {
     setLoading(true);
@@ -259,18 +282,23 @@ export default function VaultDesk({
       if (!res.ok) throw new Error(json.error || "Unable to fetch v2 vault state.");
       setState(json);
       setSelectedAddress((prev) => {
-        if (focusVaultQuery) {
-          const q = focusVaultQuery.trim().toLowerCase();
+        const cleanFocus = (focusVaultQuery ?? "").trim();
+        if (cleanFocus && appliedFocusRef.current !== cleanFocus) {
+          const q = cleanFocus.toLowerCase();
           const matched = json.baskets.find(
             (b) =>
               b.address.toLowerCase() === q ||
-              b.symbol.toLowerCase() === q ||
-              b.id.toLowerCase() === q,
+              b.id.toLowerCase() === q ||
+              b.symbol.toLowerCase() === q,
           );
-          if (matched) return matched.address;
+          if (matched) {
+            appliedFocusRef.current = cleanFocus;
+            return matched.address;
+          }
         }
         if (prev && json.baskets.some((b) => b.address === prev)) return prev;
-        return json.baskets[0]?.address ?? "";
+        const firstReady = json.baskets.find((b) => b.vaultReady !== false);
+        return firstReady?.address ?? json.baskets[0]?.address ?? "";
       });
       setError("");
     } catch (e) {
@@ -291,68 +319,98 @@ export default function VaultDesk({
     };
   }, [loadState]);
 
-  const selectedBasket = useMemo(
-    () => state?.baskets.find((b) => b.address === selectedAddress) ?? state?.baskets[0] ?? null,
-    [state, selectedAddress],
+  const readyBaskets = useMemo(
+    () => (state?.baskets ?? []).filter((b) => b.vaultReady !== false),
+    [state],
   );
+
+  const myIncompleteBaskets = useMemo(
+    () =>
+      (state?.baskets ?? []).filter(
+        (b) => b.vaultReady === false && Boolean(address) && b.creator === address,
+      ),
+    [state, address],
+  );
+
+  const filteredReadyBaskets = useMemo(() => {
+    const q = vaultFilter.trim().toLowerCase();
+    if (!q) return readyBaskets;
+    return readyBaskets.filter(
+      (b) =>
+        b.name.toLowerCase().includes(q) ||
+        b.symbol.toLowerCase().includes(q) ||
+        b.metaTag.toLowerCase().includes(q),
+    );
+  }, [readyBaskets, vaultFilter]);
+
+  const selectedBasket = useMemo(
+    () =>
+      state?.baskets.find((b) => b.address === selectedAddress) ??
+      readyBaskets[0] ??
+      state?.baskets[0] ??
+      null,
+    [state, selectedAddress, readyBaskets],
+  );
+
+  function selectVault(b: ApiBasket) {
+    setSelectedAddress(b.address);
+    appliedFocusRef.current = b.id;
+    onSelectVaultRoute?.(b.id);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   function recordSig(signature: string, label: string) {
     setTxLog((prev) => [{ signature, label, timestamp: Date.now() }, ...prev].slice(0, 8));
   }
 
-  function makeRpcConnection() {
-    return new Connection(`${window.location.origin}/api/rpc`, {
-      commitment: "confirmed",
-      disableRetryOnRateLimit: true,
-    });
+  function cancelActiveTx() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    submittingRef.current = false;
+    setBusyPhase("");
+    setError("Operation cancelled.");
   }
 
-  async function signAndSendLegacy(
-    connection: Connection,
-    tx: Transaction,
-    lastValidBlockHeight: number,
-    label: string,
-  ): Promise<string> {
-    const signed = await signTransaction(tx);
-    const raw = signed.serialize();
-    const sig = await connection.sendRawTransaction(raw, {
-      skipPreflight: false,
-      maxRetries: 3,
-    });
-    await connection.confirmTransaction(
-      {
-        signature: sig,
-        blockhash: tx.recentBlockhash!,
-        lastValidBlockHeight,
-      },
-      "confirmed",
-    );
-    recordSig(sig, label);
-    return sig;
+  function beginTx(): AbortController {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    return ctrl;
   }
 
-  async function signAndSendVersioned(
-    connection: Connection,
-    vtx: VersionedTransaction,
-    lastValidBlockHeight: number,
-    label: string,
-  ): Promise<string> {
-    const signed = await signTransaction(vtx);
-    const raw = signed.serialize();
-    const sig = await connection.sendRawTransaction(raw, {
-      skipPreflight: false,
-      maxRetries: 3,
-    });
-    await connection.confirmTransaction(
-      {
-        signature: sig,
-        blockhash: signed.message.recentBlockhash,
-        lastValidBlockHeight,
-      },
-      "confirmed",
-    );
-    recordSig(sig, label);
-    return sig;
+  async function handleFinalizeVault(basketPda: string, symbol: string) {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setError("");
+    setBusyPhase(`Initializing vault token accounts for $${symbol} on Devnet…`);
+    try {
+      const res = await fetch("/api/devnet/v2-finalize-vault", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ basketPda }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        initializedCreated?: number;
+        signatures?: string[];
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Unable to initialize vault token accounts.");
+      }
+      if (json.signatures?.[0]) {
+        recordSig(json.signatures[0], `Finalize $${symbol} Vault ATAs`);
+      }
+      onNotify(`$${symbol} vault setup complete! Ready for SOL Zaps & trading.`);
+      await loadState();
+    } catch (e) {
+      setError(formatSolanaTxError(e));
+    } finally {
+      setBusyPhase("");
+      submittingRef.current = false;
+    }
   }
 
   async function handleZapSol() {
@@ -367,10 +425,11 @@ export default function VaultDesk({
     }
 
     submittingRef.current = true;
+    const ctrl = beginTx();
     setError("");
     setBusyPhase("Opening decaying-quote SOL Zap escrow on Devnet…");
     try {
-      const connection = makeRpcConnection();
+      const connection = makeBrowserRpcConnection();
       const buyer = new PublicKey(address);
       const lamportsIn = BigInt(Math.round(solVal * 1_000_000_000));
       const liveSolUsd = state.solPriceUsd && state.solPriceUsd > 1 ? state.solPriceUsd : 155;
@@ -380,7 +439,7 @@ export default function VaultDesk({
         Math.max(1_000_000, Math.round((netUsd / nav) * Number(SHARE_SCALE))),
       );
       const minShares = (startShares * 9_800n) / 10_000n;
-      const orderId = BigInt(Date.now());
+      const orderId = BigInt(nowMsSafe());
 
       const { ix, zapOrderPda } = buildOpenZapOrderIx({
         buyer,
@@ -395,14 +454,20 @@ export default function VaultDesk({
       });
 
       const built = await finalizeUnsignedTx(connection, buyer, [ix]);
-      await signAndSendLegacy(
+      const openSig = await signSendAndConfirmHttp({
         connection,
-        built.transaction,
-        built.lastValidBlockHeight,
-        `Open Zap (${solVal} SOL -> ${selectedBasket.symbol})`,
-      );
+        tx: built.transaction,
+        lastValidBlockHeight: built.lastValidBlockHeight,
+        signTransaction,
+        walletAddress: address,
+        label: `Open Zap (${solVal} SOL -> ${selectedBasket.symbol})`,
+        basketAddress: selectedBasket.address,
+        signal: ctrl.signal,
+        onStatus: (s) => setBusyPhase(`SOL Zap: ${s}`),
+      });
+      recordSig(openSig, `Open Zap (${solVal} SOL -> ${selectedBasket.symbol})`);
 
-      setBusyPhase("Keeper filling Zap order from share inventory on Devnet…");
+      setBusyPhase("Keeper JIT-minting & filling your Zap order on Devnet…");
       const fillRes = await fetch("/api/devnet/v2-zap-fill", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -420,20 +485,31 @@ export default function VaultDesk({
       if (fillRes.ok && fillJson.signature) {
         recordSig(
           fillJson.signature,
-          `Keeper Fill Zap (${formatShares(fillJson.sharesDelivered ?? "0")} ${selectedBasket.symbol})`,
+          `Keeper Fill Zap (+${formatShares(fillJson.sharesDelivered ?? "0")} ${selectedBasket.symbol})`,
         );
+        recordWalletActivity(address, {
+          signature: fillJson.signature,
+          label: `Zap Filled (+${formatShares(fillJson.sharesDelivered ?? "0")} ${selectedBasket.symbol})`,
+          status: "confirmed",
+          timestamp: nowMsSafe(),
+          wallet: address,
+          basketAddress: selectedBasket.address,
+        });
         onNotify(
           `Zap filled on Solana Devnet: +${formatShares(fillJson.sharesDelivered ?? "0")} ${selectedBasket.symbol} shares.`,
         );
       } else {
         onNotify(
-          "Zap order escrowed on Devnet. Keeper inventory did not auto-fill; order stays claimable or refundable after 5m.",
+          fillJson.error
+            ? `Zap escrowed on Devnet; keeper notice: ${fillJson.error}`
+            : "Zap order escrowed on Devnet. Unfilled orders refund 100% after 5m.",
         );
       }
       await loadState();
     } catch (e) {
       setError(formatSolanaTxError(e));
     } finally {
+      abortRef.current = null;
       setBusyPhase("");
       submittingRef.current = false;
     }
@@ -445,10 +521,11 @@ export default function VaultDesk({
     if (!selectedBasket) return;
 
     submittingRef.current = true;
+    const ctrl = beginTx();
     setError("");
-    setBusyPhase("Preparing Judge Devnet constituent faucet batch…");
+    setBusyPhase("Preparing Devnet constituent faucet batch…");
     try {
-      const connection = makeRpcConnection();
+      const connection = makeBrowserRpcConnection();
       const res = await fetch("/api/devnet/v2-faucet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -464,29 +541,35 @@ export default function VaultDesk({
         constituentsFunded?: number;
         error?: string;
       };
-      if (!res.ok || !json.transactions?.length) {
+      const txs = json.transactions;
+      if (!res.ok || !txs?.length) {
         throw new Error(json.error || "Faucet unavailable.");
       }
 
-      for (let i = 0; i < json.transactions.length; i++) {
-        setBusyPhase(
-          `Approve faucet batch ${i + 1}/${json.transactions.length} in wallet…`,
-        );
-        const tx = Transaction.from(Buffer.from(json.transactions[i], "base64"));
-        await signAndSendLegacy(
+      for (let i = 0; i < txs.length; i++) {
+        const tx = Transaction.from(Buffer.from(txs[i], "base64"));
+        const sig = await signSendAndConfirmHttp({
           connection,
           tx,
-          json.lastValidBlockHeight!,
-          `Devnet Faucet (${i + 1}/${json.transactions.length})`,
-        );
+          lastValidBlockHeight: json.lastValidBlockHeight!,
+          signTransaction,
+          walletAddress: address,
+          label: `Devnet Faucet (${i + 1}/${txs.length})`,
+          basketAddress: selectedBasket.address,
+          signal: ctrl.signal,
+          onStatus: (s) =>
+            setBusyPhase(`Faucet batch ${i + 1}/${txs.length}: ${s}`),
+        });
+        recordSig(sig, `Devnet Faucet (${i + 1}/${txs.length})`);
       }
       onNotify(
-        `Funded all ${json.constituentsFunded} ${selectedBasket.symbol} test constituents (SPL + Token-2022) on Devnet.`,
+        `Funded all ${json.constituentsFunded} ${selectedBasket.symbol} test constituents on Devnet.`,
       );
       await loadState();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Faucet funding failed.");
+      setError(formatSolanaTxError(e));
     } finally {
+      abortRef.current = null;
       setBusyPhase("");
       submittingRef.current = false;
     }
@@ -504,10 +587,11 @@ export default function VaultDesk({
     }
 
     submittingRef.current = true;
+    const ctrl = beginTx();
     setError("");
     setBusyPhase(`Building ${selectedBasket.constituents.length}-constituent atomic mint…`);
     try {
-      const connection = makeRpcConnection();
+      const connection = makeBrowserRpcConnection();
       const userPk = new PublicKey(address);
       const decoded = toDecodedBasket(selectedBasket);
       const grossShares = BigInt(Math.round(whole * Number(SHARE_SCALE)));
@@ -517,48 +601,72 @@ export default function VaultDesk({
         grossShares,
       });
 
-      if (selectedBasket.constituents.length > 8 && selectedBasket.altAddress) {
-        const altRes = await connection.getAddressLookupTable(
-          new PublicKey(selectedBasket.altAddress),
+      let sig = "";
+      if (selectedBasket.constituents.length > 8) {
+        const altAddrs = Array.from(
+          new Set(
+            [selectedBasket.altAddress, state?.keeperAltAddress, state?.sharedMintAltAddress].filter(
+              (x): x is string => Boolean(x),
+            ),
+          ),
         );
-        const tables: AddressLookupTableAccount[] = altRes.value
-          ? [altRes.value]
-          : [];
+        const altResults = await Promise.all(
+          altAddrs.map((addr) => connection.getAddressLookupTable(new PublicKey(addr))),
+        );
+        const tables: AddressLookupTableAccount[] = altResults
+          .map((r) => r.value)
+          .filter((t): t is AddressLookupTableAccount => t !== null);
         const builtV0 = await finalizeVersionedTx(
           connection,
           userPk,
           [...preIxs, ix],
           tables,
         );
-        setBusyPhase("Approve 20-token v0 atomic mint in wallet…");
-        await signAndSendVersioned(
+        let serializedLen = 9999;
+        try {
+          serializedLen = builtV0.transaction.serialize().length;
+        } catch {
+          serializedLen = 9999;
+        }
+        if (serializedLen > 1232) {
+          throw new Error(
+            `This ${selectedBasket.constituents.length}-coin vault is not indexed in a Lookup Table yet. Use Door 1 (Zap SOL) to mint via the Keeper ALT.`,
+          );
+        }
+        sig = await signSendAndConfirmHttp({
           connection,
-          builtV0.transaction,
-          builtV0.lastValidBlockHeight,
-          `Atomic Mint ${whole} ${selectedBasket.symbol}`,
-        );
+          tx: builtV0.transaction,
+          lastValidBlockHeight: builtV0.lastValidBlockHeight,
+          signTransaction,
+          walletAddress: address,
+          label: `Atomic Mint ${whole} ${selectedBasket.symbol}`,
+          basketAddress: selectedBasket.address,
+          signal: ctrl.signal,
+          onStatus: (s) => setBusyPhase(`Atomic Mint: ${s}`),
+        });
       } else {
         const built = await finalizeUnsignedTx(connection, userPk, [...preIxs, ix]);
-        setBusyPhase("Approve in-kind atomic mint in wallet…");
-        await signAndSendLegacy(
+        sig = await signSendAndConfirmHttp({
           connection,
-          built.transaction,
-          built.lastValidBlockHeight,
-          `Atomic Mint ${whole} ${selectedBasket.symbol}`,
-        );
+          tx: built.transaction,
+          lastValidBlockHeight: built.lastValidBlockHeight,
+          signTransaction,
+          walletAddress: address,
+          label: `Atomic Mint ${whole} ${selectedBasket.symbol}`,
+          basketAddress: selectedBasket.address,
+          signal: ctrl.signal,
+          onStatus: (s) => setBusyPhase(`Atomic Mint: ${s}`),
+        });
       }
-
+      recordSig(sig, `Atomic Mint ${whole} ${selectedBasket.symbol}`);
       onNotify(
         `Minted ${whole} ${selectedBasket.symbol} shares atomically across ${selectedBasket.constituents.length} constituents.`,
       );
       await loadState();
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Atomic mint failed. Claim test tokens from the Faucet first.",
-      );
+      setError(formatSolanaTxError(e));
     } finally {
+      abortRef.current = null;
       setBusyPhase("");
       submittingRef.current = false;
     }
@@ -576,14 +684,15 @@ export default function VaultDesk({
     }
 
     submittingRef.current = true;
+    const ctrl = beginTx();
     setError("");
     setBusyPhase("Step 1: Burning shares for unconditional RedemptionClaim…");
     try {
-      const connection = makeRpcConnection();
+      const connection = makeBrowserRpcConnection();
       const redeemerPk = new PublicKey(address);
       const decoded = toDecodedBasket(selectedBasket);
       const burnShares = BigInt(Math.round(whole * Number(SHARE_SCALE)));
-      const claimNonce = BigInt(Date.now());
+      const claimNonce = BigInt(nowMsSafe());
 
       const burn = buildBurnForClaimIx({
         redeemer: redeemerPk,
@@ -593,23 +702,25 @@ export default function VaultDesk({
       });
 
       const builtBurn = await finalizeUnsignedTx(connection, redeemerPk, [burn.ix]);
-      await signAndSendLegacy(
+      const burnSig = await signSendAndConfirmHttp({
         connection,
-        builtBurn.transaction,
-        builtBurn.lastValidBlockHeight,
-        `Burn ${whole} ${selectedBasket.symbol}`,
-      );
+        tx: builtBurn.transaction,
+        lastValidBlockHeight: builtBurn.lastValidBlockHeight,
+        signTransaction,
+        walletAddress: address,
+        label: `Burn ${whole} ${selectedBasket.symbol}`,
+        basketAddress: selectedBasket.address,
+        signal: ctrl.signal,
+        onStatus: (s) => setBusyPhase(`Step 1 Burn: ${s}`),
+      });
+      recordSig(burnSig, `Burn ${whole} ${selectedBasket.symbol}`);
 
-      // Step 2: Claim constituents in safe batches of 6 so each tx fits <1232B
       const allIndices = decoded.constituents
         .map((c, idx) => (c.writtenOff ? -1 : idx))
         .filter((idx) => idx >= 0);
       const CHUNK = 6;
       for (let i = 0; i < allIndices.length; i += CHUNK) {
         const batchIdx = allIndices.slice(i, i + CHUNK);
-        setBusyPhase(
-          `Step 2: Claiming constituent slices ${i + 1}–${Math.min(i + CHUNK, allIndices.length)} of ${allIndices.length}…`,
-        );
         const claimStep = buildClaimConstituentsIx({
           caller: redeemerPk,
           redeemer: redeemerPk,
@@ -621,21 +732,29 @@ export default function VaultDesk({
           ...claimStep.ataInitIxs,
           claimStep.ix,
         ]);
-        await signAndSendLegacy(
+        const label = `Claim Slices (${i + 1}–${Math.min(i + CHUNK, allIndices.length)})`;
+        const claimSig = await signSendAndConfirmHttp({
           connection,
-          builtClaim.transaction,
-          builtClaim.lastValidBlockHeight,
-          `Claim Slices (${i + 1}–${Math.min(i + CHUNK, allIndices.length)})`,
-        );
+          tx: builtClaim.transaction,
+          lastValidBlockHeight: builtClaim.lastValidBlockHeight,
+          signTransaction,
+          walletAddress: address,
+          label,
+          basketAddress: selectedBasket.address,
+          signal: ctrl.signal,
+          onStatus: (s) => setBusyPhase(`${label}: ${s}`),
+        });
+        recordSig(claimSig, label);
       }
 
       onNotify(
-        `Burned ${whole} ${selectedBasket.symbol} and claimed all ${allIndices.length} constituent slices + rent refund.`,
+        `Burned ${whole} ${selectedBasket.symbol} and claimed all ${allIndices.length} constituent tokens + rent refund.`,
       );
       await loadState();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Burn-then-claim failed.");
+      setError(formatSolanaTxError(e));
     } finally {
+      abortRef.current = null;
       setBusyPhase("");
       submittingRef.current = false;
     }
@@ -646,19 +765,19 @@ export default function VaultDesk({
     if (!address) return onConnectWallet();
     if (!state || !state.testMints.length) return;
     if (draft.items.length < MIN_BASKET_CONSTITUENTS) {
-      setError(`Stage at least ${MIN_BASKET_CONSTITUENTS} tokens in Discover or Compose first.`);
+      setError(`Stage at least ${MIN_BASKET_CONSTITUENTS} tokens in Discover or Create first.`);
       return;
     }
 
     submittingRef.current = true;
+    const ctrl = beginTx();
     setError("");
-    setBusyPhase("Deploying custom CreatorStatic Vault (60/40 split) on Devnet…");
+    setBusyPhase("Deploying custom Creator Index (60/40 split) on Devnet…");
     try {
-      const connection = makeRpcConnection();
+      const connection = makeBrowserRpcConnection();
       const creatorPk = new PublicKey(address);
       const telemetry = computeDraftTelemetry(draft);
 
-      // Map staged items onto verified devnet test mints (up to 20 coins) with normalized live CoinGecko weights
       const livePxByDevnet = new Map<string, number>();
       for (const b of state.baskets) {
         for (const c of b.constituents) {
@@ -691,13 +810,17 @@ export default function VaultDesk({
       );
       const weightSum = rawWeights.reduce((s, w) => s + w, 0) || 1;
 
-      const basketId = BigInt(Date.now());
+      const cleanName = draft.name.trim().slice(0, 32) || "Custom Meta Index";
+      const cleanSymbol =
+        draft.ticker
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 10) || "META";
+
       const constituents = paired.map((p, idx) => {
         const w = rawWeights[idx] / weightSum;
-        const px = Math.max(
-          livePxByDevnet.get(p.tm.mint) ?? p.tm.referencePriceUsd,
-          0.000001,
-        );
+        const px = Math.max(livePxByDevnet.get(p.tm.mint) ?? p.tm.referencePriceUsd, 0.000001);
         const rawUnits = Math.max(100, Math.round(((1.0 * w) / px) * 10 ** p.tm.decimals));
         return {
           mint: new PublicKey(p.tm.mint),
@@ -706,6 +829,13 @@ export default function VaultDesk({
         };
       });
 
+      const draftSig = `${address}:${cleanName}:${cleanSymbol}:${constituents.map((c) => c.mint.toBase58()).join(",")}`;
+      const basketId =
+        pendingDraftIdRef.current?.sig === draftSig
+          ? pendingDraftIdRef.current.basketId
+          : BigInt(nowMsSafe());
+      pendingDraftIdRef.current = { sig: draftSig, basketId };
+
       const capWhole = BigInt(
         Math.max(5_000, Math.min(25_000, Math.round(telemetry.capacityCapUsd || 25_000))),
       );
@@ -713,67 +843,86 @@ export default function VaultDesk({
         creator: creatorPk,
         basketId,
         tier: TIER_CREATOR_STATIC,
-        name: draft.name.slice(0, 32) || "Custom Meta Index",
-        symbol: draft.ticker.slice(0, 10) || "META",
+        name: cleanName,
+        symbol: cleanSymbol,
         metaTag: draft.metaTag.slice(0, 24) || "custom-meta",
-        mintFeeBps: Math.min(50, Math.max(0, draft.mintFeeBps)),
-        redeemFeeBps: Math.min(50, Math.max(0, draft.mintFeeBps)),
-        streamingFeeBps: Math.min(500, Math.max(0, draft.streamingFeeBps)),
+        mintFeeBps: Math.min(50, Math.max(10, draft.mintFeeBps)),
+        redeemFeeBps: Math.min(50, Math.max(10, draft.mintFeeBps)),
+        streamingFeeBps: Math.min(500, Math.max(25, draft.streamingFeeBps)),
         initialSupplyCapShares: capWhole * SHARE_SCALE,
         constituents,
       });
 
-      if (constituents.length <= 8) {
-        const built = await finalizeUnsignedTx(connection, creatorPk, [
-          created.ix,
-          ...created.ataInitIxs,
-        ]);
-        await signAndSendLegacy(
-          connection,
-          built.transaction,
-          built.lastValidBlockHeight,
-          `Deploy Vault ${draft.ticker} (${constituents.length} coins)`,
-        );
-      } else {
-        const altAddr =
-          state.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn";
-        const altRes = await connection.getAddressLookupTable(new PublicKey(altAddr));
-        const tables: AddressLookupTableAccount[] = altRes.value ? [altRes.value] : [];
-        const builtV0 = await finalizeVersionedTx(
-          connection,
-          creatorPk,
-          [created.ix],
-          tables,
-        );
-        await signAndSendVersioned(
-          connection,
-          builtV0.transaction,
-          builtV0.lastValidBlockHeight,
-          `Deploy Vault ${draft.ticker} (${constituents.length} coins)`,
-        );
-        for (let i = 0; i < created.ataInitIxs.length; i += 8) {
-          const ataBatch = await finalizeUnsignedTx(
+      const existing = await connection.getAccountInfo(created.basketPda);
+      if (!existing) {
+        if (constituents.length <= 8) {
+          const built = await finalizeUnsignedTx(connection, creatorPk, [
+            ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+            created.ix,
+            ...created.ataInitIxs,
+          ]);
+          const sig = await signSendAndConfirmHttp({
+            connection,
+            tx: built.transaction,
+            lastValidBlockHeight: built.lastValidBlockHeight,
+            signTransaction,
+            walletAddress: address,
+            label: `Deploy $${cleanSymbol} (${constituents.length} coins)`,
+            basketAddress: created.basketPda.toBase58(),
+            signal: ctrl.signal,
+            onStatus: (s) => setBusyPhase(`Deploy $${cleanSymbol}: ${s}`),
+          });
+          recordSig(sig, `Deploy $${cleanSymbol} (${constituents.length} coins)`);
+        } else {
+          const altAddr =
+            state.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn";
+          const altRes = await connection.getAddressLookupTable(new PublicKey(altAddr));
+          const tables: AddressLookupTableAccount[] = altRes.value ? [altRes.value] : [];
+          const builtV0 = await finalizeVersionedTx(
             connection,
             creatorPk,
-            created.ataInitIxs.slice(i, i + 8),
+            [ComputeBudgetProgram.setComputeUnitLimit({ units: 450_000 }), created.ix],
+            tables,
           );
-          await signAndSendLegacy(
+          const sig = await signSendAndConfirmHttp({
             connection,
-            ataBatch.transaction,
-            ataBatch.lastValidBlockHeight,
-            `Init Vault ATAs (${i + 1}–${Math.min(i + 8, created.ataInitIxs.length)})`,
-          );
+            tx: builtV0.transaction,
+            lastValidBlockHeight: builtV0.lastValidBlockHeight,
+            signTransaction,
+            walletAddress: address,
+            label: `Deploy $${cleanSymbol} (${constituents.length} coins)`,
+            basketAddress: created.basketPda.toBase58(),
+            signal: ctrl.signal,
+            onStatus: (s) => setBusyPhase(`Deploy $${cleanSymbol}: ${s}`),
+          });
+          recordSig(sig, `Deploy $${cleanSymbol} (${constituents.length} coins)`);
         }
       }
 
+      if (constituents.length > 8 || existing) {
+        setBusyPhase(`Finalizing ${constituents.length} vault token accounts on Devnet…`);
+        const finRes = await fetch("/api/devnet/v2-finalize-vault", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ basketPda: created.basketPda.toBase58() }),
+        });
+        const finJson = (await finRes.json()) as { ok?: boolean; error?: string };
+        if (!finRes.ok || !finJson.ok) {
+          throw new Error(finJson.error || "Vault ATA setup failed; click Complete Setup to retry.");
+        }
+      }
+
+      pendingDraftIdRef.current = null;
       onNotify(
-        `Deployed ${draft.name} (${draft.ticker}) to Solana Devnet at ${created.basketPda.toBase58().slice(0, 8)}…`,
+        `Deployed ${cleanName} ($${cleanSymbol}) on Solana Devnet! Ready for SOL Zaps.`,
       );
       setSelectedAddress(created.basketPda.toBase58());
+      onSelectVaultRoute?.(created.basketPda.toBase58());
       await loadState();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Vault deployment failed.");
+      setError(formatSolanaTxError(e));
     } finally {
+      abortRef.current = null;
       setBusyPhase("");
       submittingRef.current = false;
     }
@@ -795,7 +944,6 @@ export default function VaultDesk({
       });
       const json = (await res.json()) as {
         signature?: string;
-        newSupplyCapShares?: number;
         impliedDepthCapUsd?: number;
         error?: string;
       };
@@ -804,14 +952,14 @@ export default function VaultDesk({
       }
       recordSig(
         json.signature,
-        `CoinGecko Risk Cap Heartbeat ($${(json.impliedDepthCapUsd ?? 0).toLocaleString()})`,
+        `CoinGecko Cap Heartbeat ($${(json.impliedDepthCapUsd ?? 0).toLocaleString()})`,
       );
       onNotify(
         `Posted CoinGecko 2% depth cap ($${(json.impliedDepthCapUsd ?? 0).toLocaleString()}) to ${selectedBasket.symbol} for 24h.`,
       );
       await loadState();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Risk keeper refresh failed.");
+      setError(formatSolanaTxError(e));
     } finally {
       setBusyPhase("");
       submittingRef.current = false;
@@ -824,10 +972,11 @@ export default function VaultDesk({
     if (!selectedBasket || !state?.config) return;
 
     submittingRef.current = true;
+    const ctrl = beginTx();
     setError("");
-    setBusyPhase("Minting accrued fee shares (60/40 splitter)…");
+    setBusyPhase("Harvesting accrued 60/40 fee shares…");
     try {
-      const connection = makeRpcConnection();
+      const connection = makeBrowserRpcConnection();
       const callerPk = new PublicKey(address);
       const decoded = toDecodedBasket(selectedBasket);
       const dist = buildDistributeFeesIx({
@@ -839,17 +988,24 @@ export default function VaultDesk({
         ...dist.preIxs,
         dist.ix,
       ]);
-      await signAndSendLegacy(
+      const sig = await signSendAndConfirmHttp({
         connection,
-        built.transaction,
-        built.lastValidBlockHeight,
-        `Distribute Fees (${selectedBasket.symbol})`,
-      );
-      onNotify(`Distributed accrued fee shares for ${selectedBasket.symbol}.`);
+        tx: built.transaction,
+        lastValidBlockHeight: built.lastValidBlockHeight,
+        signTransaction,
+        walletAddress: address,
+        label: `Harvest 60/40 Fees (${selectedBasket.symbol})`,
+        basketAddress: selectedBasket.address,
+        signal: ctrl.signal,
+        onStatus: (s) => setBusyPhase(`Harvest fees: ${s}`),
+      });
+      recordSig(sig, `Harvest 60/40 Fees (${selectedBasket.symbol})`);
+      onNotify(`Harvested accrued fee shares for ${selectedBasket.symbol}.`);
       await loadState();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Fee distribution failed.");
+      setError(formatSolanaTxError(e));
     } finally {
+      abortRef.current = null;
       setBusyPhase("");
       submittingRef.current = false;
     }
@@ -858,27 +1014,34 @@ export default function VaultDesk({
   async function handleRefundExpiredZap(zapAddress: string) {
     if (submittingRef.current || !address) return;
     submittingRef.current = true;
+    const ctrl = beginTx();
     setError("");
     setBusyPhase("Withdrawing expired SOL Zap escrow…");
     try {
-      const connection = makeRpcConnection();
+      const connection = makeBrowserRpcConnection();
       const buyerPk = new PublicKey(address);
       const ix = buildWithdrawExpiredZapIx({
         buyer: buyerPk,
         zapOrderPda: new PublicKey(zapAddress),
       });
       const built = await finalizeUnsignedTx(connection, buyerPk, [ix]);
-      await signAndSendLegacy(
+      const sig = await signSendAndConfirmHttp({
         connection,
-        built.transaction,
-        built.lastValidBlockHeight,
-        "Withdraw Expired Zap",
-      );
+        tx: built.transaction,
+        lastValidBlockHeight: built.lastValidBlockHeight,
+        signTransaction,
+        walletAddress: address,
+        label: "Withdraw Expired Zap",
+        signal: ctrl.signal,
+        onStatus: (s) => setBusyPhase(`Refund Zap: ${s}`),
+      });
+      recordSig(sig, "Withdraw Expired Zap");
       onNotify("Refunded 100% of SOL from expired Zap escrow.");
       await loadState();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Zap withdrawal failed.");
+      setError(formatSolanaTxError(e));
     } finally {
+      abortRef.current = null;
       setBusyPhase("");
       submittingRef.current = false;
     }
@@ -896,16 +1059,16 @@ export default function VaultDesk({
 
   function copyPermalink() {
     if (!selectedBasket) return;
-    const link = buildVaultSharePermalink(window.location.origin, selectedBasket.symbol);
+    const link = buildVaultSharePermalink(window.location.origin, selectedBasket.id);
     void navigator.clipboard.writeText(link);
     setCopiedShareLink(true);
-    onNotify(`Copied direct share link for ${selectedBasket.name} ($${selectedBasket.symbol}).`);
+    onNotify(`Copied direct link for ${selectedBasket.name} ($${selectedBasket.symbol}).`);
     setTimeout(() => setCopiedShareLink(false), 2500);
   }
 
   function postVaultOnX() {
     if (!selectedBasket) return;
-    const permalink = buildVaultSharePermalink(window.location.origin, selectedBasket.symbol);
+    const permalink = buildVaultSharePermalink(window.location.origin, selectedBasket.id);
     window.open(
       buildVaultXShareUrl({
         name: selectedBasket.name,
@@ -920,15 +1083,18 @@ export default function VaultDesk({
 
   const userSolUi = state ? Number(BigInt(state.userSolLamports || "0")) / 1e9 : 0;
   const liveSolUsd = state?.solPriceUsd && state.solPriceUsd > 1 ? state.solPriceUsd : 155;
+  const isMintPaused = Boolean(state?.config?.mintPaused);
 
   return (
     <div className="lab-workspace">
       <div className="lab-header-row">
         <div>
-          <h1 className="lab-h1">Solana Devnet Vault Desk (v2)</h1>
-          <p className="lab-subtitle">
-            Zero-oracle in-kind vaults (`ajey_vault_v2`), daily recipe multiplier `k`
-            rebase, CoinGecko 2% pool-depth caps, decaying-quote SOL Zap, and Solana Blinks.
+          <h1>
+            <Chrome>Vaults</Chrome> <Neon className="h1-punch">&amp; trade desk</Neon>
+          </h1>
+          <p className="lab-lead">
+            Pick an index on the left to Zap SOL in one click, mint atomically across up to 20
+            Solana tokens, or redeem unconditionally in-kind.
           </p>
         </div>
         <div className="lab-header-actions">
@@ -946,7 +1112,7 @@ export default function VaultDesk({
               className="lab-btn-ghost"
               onClick={onOpenLegacyLending}
             >
-              Legacy v1 Prototype
+              Legacy v1
             </button>
           )}
         </div>
@@ -958,15 +1124,30 @@ export default function VaultDesk({
         label="Solana Devnet Vault Desk"
       />
 
+      {isMintPaused && (
+        <div className="lab-alert-warn" role="alert">
+          <Lock size={15} />
+          <span>
+            <strong>Global Mint Pause is active on Devnet.</strong> New SOL Zaps and Mints are
+            paused; unconditional Burn &amp; Claim exits remain 100% open.{" "}
+            <Link href="/app/security" className="inline-explorer-link">
+              Manage in Security Console
+            </Link>
+          </span>
+        </div>
+      )}
+
       {draft.items.length >= MIN_BASKET_CONSTITUENTS && state?.deployed && (
         <div className="staged-recipe-banner">
           <div>
             <strong>
-              Staged Custom Index: {draft.name} ({draft.ticker})
+              Staged Draft ({address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "Guest"}):{" "}
+              {draft.name} (${draft.ticker})
             </strong>
             <span>
               {" "}
-              · {draft.items.length} staged coins · Mint {(draft.mintFeeBps / 100).toFixed(2)}% (60% creator / 40% protocol) · Stream {(draft.streamingFeeBps / 100).toFixed(2)}%/yr
+              · {draft.items.length} coins · Mint {(draft.mintFeeBps / 100).toFixed(2)}% (60%
+              creator) · Stream {(draft.streamingFeeBps / 100).toFixed(2)}%/yr
             </span>
           </div>
           <button
@@ -975,7 +1156,7 @@ export default function VaultDesk({
             disabled={Boolean(busyPhase)}
             onClick={() => void handleDeployDraftVault()}
           >
-            <Sparkles size={14} /> Deploy Custom Vault on Devnet
+            <Sparkles size={14} /> Deploy Custom Vault (1 Sig)
           </button>
         </div>
       )}
@@ -985,7 +1166,7 @@ export default function VaultDesk({
           <HostBubble
             line={{
               who: "porky",
-              text: `ajey_vault_v2 (${state.programId.slice(0, 8)}…) is compiled (459 KB SBF) & verified (20-token CULT20 atomic mint = 1,223/1,232B). Fund Devnet deployer ${state.deployerAddress ?? ""} at faucet.solana.com and run npm run deploy:devnet:v2 to flip live signing on — live CoinGecko CULT20 telemetry is active below.`,
+              text: `ajey_vault_v2 (${state.programId.slice(0, 8)}…) is waiting for deployment on this RPC.`,
             }}
           />
         </div>
@@ -997,95 +1178,131 @@ export default function VaultDesk({
         </div>
       )}
       {busyPhase && (
-        <div className="lab-alert-info" role="status">
-          {busyPhase}
+        <div className="lab-alert-info busy-with-cancel" role="status">
+          <span>{busyPhase}</span>
+          <button type="button" className="lab-btn-ghost compact" onClick={cancelActiveTx}>
+            <X size={13} /> Cancel
+          </button>
         </div>
       )}
 
       {state && state.baskets.length > 0 && (
-        <>
-          <div className="meta-bento-grid">
-            {state.baskets.map((b) => {
-              const active = selectedBasket?.address === b.address;
-              const mintedNum = Number(BigInt(b.effectiveShareSupply)) / Number(SHARE_SCALE);
-              const capNum = Number(BigInt(b.supplyCap)) / Number(SHARE_SCALE);
-              const utilPct = capNum > 0 ? Math.min(100, (mintedNum / capNum) * 100) : 0;
+        <div className="vault-desk-shell">
+          {/* LEFT RAIL: COMPACT SELECTABLE VAULT LIST */}
+          <aside className="vault-rail" aria-label="On-chain index vaults">
+            <div className="vault-rail-head">
+              <strong>Live Vaults ({readyBaskets.length})</strong>
+              <label className="vault-rail-search">
+                <Search size={13} />
+                <input
+                  type="text"
+                  placeholder="Filter ticker…"
+                  value={vaultFilter}
+                  onChange={(e) => setVaultFilter(e.target.value)}
+                  aria-label="Filter vaults by name or ticker"
+                />
+              </label>
+            </div>
 
-              return (
-                <article
-                  key={b.address}
-                  className={active ? "meta-card active" : "meta-card"}
-                  onClick={() => setSelectedAddress(b.address)}
-                >
-                  <div className="meta-card-top">
-                    <div>
-                      <h2 className="meta-card-title">
-                        {b.name} <span className="meta-symbol-pill">${b.symbol}</span>
-                      </h2>
-                      <span className="meta-sub">{b.tagline ?? b.tierLabel}</span>
+            <div className="vault-rail-list" role="listbox" aria-label="Select a vault to trade">
+              {filteredReadyBaskets.map((b) => {
+                const active = selectedBasket?.address === b.address;
+                const ret = b.return24hPct ?? 0;
+                const owned = BigInt(b.userShareBalance || "0") > 0n;
+                return (
+                  <button
+                    key={b.address}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className={active ? "vault-rail-card active" : "vault-rail-card"}
+                    onClick={() => selectVault(b)}
+                  >
+                    <div className="vault-rail-top">
+                      <span className="vault-rail-name">
+                        <strong>{b.name}</strong>
+                        <span className="meta-symbol-pill">${b.symbol}</span>
+                      </span>
+                      <strong className="tabular-nums">${b.navPerShareUsd.toFixed(4)}</strong>
                     </div>
-                    <span className="heat-pill tabular-nums">
-                      ${b.navPerShareUsd.toFixed(4)} NAV
-                    </span>
+                    <div className="vault-rail-meta tabular-nums">
+                      <span>{b.constituents.length} coins</span>
+                      <span className={ret > 0 ? "lab-pos" : ret < 0 ? "lab-neg" : "lab-muted"}>
+                        {ret > 0 ? "+" : ""}
+                        {ret.toFixed(2)}% 24h
+                      </span>
+                      {owned ? (
+                        <span className="vault-owned-pill">
+                          {formatShares(b.userShareBalance)} held
+                        </span>
+                      ) : (
+                        <span className="lab-muted">
+                          {b.tier === 1 ? "60/40" : "Flagship"}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {myIncompleteBaskets.length > 0 && (
+              <div className="vault-incomplete-box">
+                <div className="vault-incomplete-head">
+                  <Wrench size={13} />
+                  <strong>Your Incomplete Vaults ({myIncompleteBaskets.length})</strong>
+                </div>
+                <p className="lab-sub">
+                  Vault PDA was created on-chain, but constituent token accounts need 1-click
+                  initialization before public trading.
+                </p>
+                {myIncompleteBaskets.map((b) => (
+                  <div key={b.address} className="vault-incomplete-row">
+                    <button
+                      type="button"
+                      className="vault-incomplete-select"
+                      onClick={() => selectVault(b)}
+                    >
+                      <span>
+                        {b.name} (${b.symbol})
+                      </span>
+                      <small>
+                        {b.initializedVaultAtas ?? 0}/{b.constituents.length} ATAs ·{" "}
+                        {b.address.slice(0, 6)}…
+                      </small>
+                    </button>
+                    <button
+                      type="button"
+                      className="row-add-btn"
+                      disabled={Boolean(busyPhase)}
+                      onClick={() => void handleFinalizeVault(b.address, b.symbol)}
+                    >
+                      Complete Setup
+                    </button>
                   </div>
+                ))}
+              </div>
+            )}
+          </aside>
 
-                  <div className="meta-metrics tabular-nums">
-                    <div>
-                      <span>24h Return</span>
-                      <strong
-                        className={
-                          (b.return24hPct ?? 0) > 0
-                            ? "lab-pos"
-                            : (b.return24hPct ?? 0) < 0
-                              ? "lab-neg"
-                              : ""
-                        }
-                      >
-                        {(b.return24hPct ?? 0) > 0 ? "+" : ""}
-                        {(b.return24hPct ?? 0).toFixed(2)}%
-                      </strong>
-                    </div>
-                    <div>
-                      <span>Constituents</span>
-                      <strong>
-                        {b.constituents.length} ({b.txAccountCount}/64 accts)
-                      </strong>
-                    </div>
-                    <div>
-                      <span>Creator Earned</span>
-                      <strong className="lab-pos">
-                        {b.tier === 1
-                          ? `$${(b.creatorTotalEarnedUsd ?? 0).toFixed(2)}`
-                          : `${utilPct.toFixed(1)}% cap`}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <div className="meta-card-foot tabular-nums">
-                    <span>
-                      Your Shares: <strong>{formatShares(b.userShareBalance)}</strong>
-                    </span>
-                    <span className="meta-link-inline">
-                      Select Vault <ArrowRight size={13} />
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
+          {/* RIGHT STAGE: SELECTED VAULT TRADING DESK (ALWAYS ABOVE THE FOLD) */}
           {selectedBasket && (
-            <div className="compose-grid">
-              {/* Left: 3-Door Execution Ticket */}
-              <section className="lab-card">
-                <div className="lab-card-head">
+            <div className="vault-stage" ref={stageRef}>
+              <section className="lab-card vault-stage-card">
+                <div className="vault-stage-hero">
                   <div>
-                    <h2 className="lab-h2">
-                      Trade {selectedBasket.name} ({selectedBasket.symbol})
-                    </h2>
+                    <div className="vault-stage-title-row">
+                      <h2 className="lab-h2">
+                        {selectedBasket.name}{" "}
+                        <span className="meta-symbol-pill">${selectedBasket.symbol}</span>
+                      </h2>
+                      <span className="verdict-badge verdict-admit tabular-nums">
+                        <ShieldCheck size={13} /> {selectedBasket.txAccountCount}/64 accts
+                      </span>
+                    </div>
                     <p className="lab-muted">
                       {selectedBasket.tagline ? `${selectedBasket.tagline} · ` : ""}
-                      Backed 100% in-kind inside PDA{" "}
+                      In-kind PDA{" "}
                       <a
                         href={`https://explorer.solana.com/address/${selectedBasket.address}?cluster=devnet`}
                         target="_blank"
@@ -1097,33 +1314,91 @@ export default function VaultDesk({
                       </a>
                     </p>
                   </div>
+
                   <div className="lab-header-actions">
-                    <button
-                      type="button"
-                      className="lab-btn-ghost"
-                      onClick={copyPermalink}
-                    >
+                    <button type="button" className="lab-btn-ghost" onClick={copyPermalink}>
                       {copiedShareLink ? <Check size={14} /> : <Copy size={14} />}
-                      {copiedShareLink ? "Link Copied" : "Share Link"}
+                      {copiedShareLink ? "Copied" : "Share Link"}
                     </button>
-                    <button
-                      type="button"
-                      className="lab-btn-ghost"
-                      onClick={postVaultOnX}
-                    >
-                      <Share2 size={14} /> Post on X
+                    <button type="button" className="lab-btn-ghost" onClick={postVaultOnX}>
+                      <Share2 size={14} /> Post X
                     </button>
-                    <button
-                      type="button"
-                      className="lab-btn-ghost"
-                      onClick={copyBlinkLink}
-                    >
+                    <button type="button" className="lab-btn-ghost" onClick={copyBlinkLink}>
                       {copiedBlink ? <Check size={14} /> : <Sparkles size={14} />}
-                      {copiedBlink ? "Blink Copied" : "Solana Blink"}
+                      {copiedBlink ? "Copied" : "Blink"}
                     </button>
                   </div>
                 </div>
 
+                {/* SELECTED VAULT KPI STRIP */}
+                <div className="vault-kpi-strip tabular-nums">
+                  <div className="safety-meter-box">
+                    <span>Share NAV</span>
+                    <strong>${selectedBasket.navPerShareUsd.toFixed(4)}</strong>
+                    <small
+                      className={
+                        (selectedBasket.return24hPct ?? 0) >= 0 ? "lab-pos" : "lab-neg"
+                      }
+                    >
+                      {(selectedBasket.return24hPct ?? 0) >= 0 ? "+" : ""}
+                      {(selectedBasket.return24hPct ?? 0).toFixed(2)}% (24h)
+                    </small>
+                  </div>
+                  <div className="safety-meter-box">
+                    <span>Your Shares</span>
+                    <strong className="lab-pos">
+                      {formatShares(selectedBasket.userShareBalance)} {selectedBasket.symbol}
+                    </strong>
+                    <small>Wallet: {userSolUi.toFixed(3)} SOL</small>
+                  </div>
+                  <div className="safety-meter-box">
+                    <span>Supply vs Depth Cap</span>
+                    <strong>
+                      {formatShares(selectedBasket.effectiveShareSupply)} /{" "}
+                      {formatShares(selectedBasket.supplyCap)}
+                    </strong>
+                    <small>
+                      2% depth: {formatCompactUsd(selectedBasket.coingeckoDepthCapUsd)} ·{" "}
+                      {formatExpiryCountdown(selectedBasket.capExpiresAt, nowMs)}
+                    </small>
+                  </div>
+                  <div className="safety-meter-box">
+                    <span>
+                      {selectedBasket.tier === 1 ? "Creator 60% Fees" : "Protocol Fees"}
+                    </span>
+                    <strong className="lab-pos">
+                      {selectedBasket.tier === 1
+                        ? `$${(selectedBasket.creatorTotalEarnedUsd ?? 0).toFixed(2)}`
+                        : `${formatShares(selectedBasket.pendingFeeShares)} pending`}
+                    </strong>
+                    <small>
+                      {formatShares(selectedBasket.pendingFeeShares)} claimable now
+                    </small>
+                  </div>
+                </div>
+
+                {selectedBasket.vaultReady === false && (
+                  <div className="compose-gate-warning" style={{ marginBottom: "14px" }}>
+                    <AlertTriangle size={16} />
+                    <span>
+                      This vault has {selectedBasket.initializedVaultAtas ?? 0}/
+                      {selectedBasket.constituents.length} initialized token accounts. Complete
+                      setup once (no wallet popup required) before Zapping or minting.
+                    </span>
+                    <button
+                      type="button"
+                      className="meta-btn-primary"
+                      disabled={Boolean(busyPhase)}
+                      onClick={() =>
+                        void handleFinalizeVault(selectedBasket.address, selectedBasket.symbol)
+                      }
+                    >
+                      <Wrench size={14} /> Complete Vault Setup
+                    </button>
+                  </div>
+                )}
+
+                {/* 3-DOOR EXECUTION TABS */}
                 <div className="lane-tabs" role="tablist" aria-label="Vault execution doors">
                   <button
                     type="button"
@@ -1132,7 +1407,7 @@ export default function VaultDesk({
                     className={door === "zap" ? "active" : ""}
                     onClick={() => setDoor("zap")}
                   >
-                    <Zap size={14} /> 1. Zap SOL (Escrow)
+                    <Zap size={14} /> 1. Zap SOL
                   </button>
                   <button
                     type="button"
@@ -1141,7 +1416,7 @@ export default function VaultDesk({
                     className={door === "mint" ? "active" : ""}
                     onClick={() => setDoor("mint")}
                   >
-                    <Layers size={14} /> 2. In-Kind Atomic Mint
+                    <Layers size={14} /> 2. Atomic Mint
                   </button>
                   <button
                     type="button"
@@ -1157,9 +1432,9 @@ export default function VaultDesk({
                 {door === "zap" && (
                   <div className="vault-ticket-body">
                     <p className="lab-muted">
-                      Escrows Devnet SOL with a 5-minute linearly decaying share floor.
-                      Our keeper fills immediately from share inventory (`0.20%` protocol +
-                      `0.30%` host SOL fee); unfilled orders refund 100% after expiry.
+                      Escrow Devnet SOL with a 5-minute decaying share floor. Our keeper JIT-mints
+                      and fills your shares automatically (0.20% protocol + 0.30% host SOL fee);
+                      unfilled orders refund 100% after expiry.
                     </p>
                     <div className="lab-field-row">
                       <label htmlFor="zap-sol-input">Devnet SOL Amount</label>
@@ -1191,7 +1466,7 @@ export default function VaultDesk({
                     </div>
                     <div className="meter-strip tabular-nums">
                       <div>
-                        <span>Quoted Output (SOL ${liveSolUsd.toFixed(2)})</span>
+                        <span>Estimated Output (SOL ${liveSolUsd.toFixed(2)})</span>
                         <strong>
                           ~
                           {(
@@ -1204,17 +1479,28 @@ export default function VaultDesk({
                       <div>
                         <span>All-In Fees</span>
                         <strong>
-                          0.50% SOL + {(selectedBasket.mintFeeBps / 100).toFixed(2)}% (60% Creator)
+                          0.50% SOL + {(selectedBasket.mintFeeBps / 100).toFixed(2)}%{" "}
+                          {selectedBasket.tier === 1 ? "(60% Creator)" : "(Protocol)"}
                         </strong>
                       </div>
                     </div>
                     <button
                       type="button"
                       className="lab-btn-primary full-width"
-                      disabled={Boolean(busyPhase) || !state.deployed}
+                      disabled={
+                        Boolean(busyPhase) ||
+                        !state.deployed ||
+                        isMintPaused ||
+                        selectedBasket.vaultReady === false
+                      }
                       onClick={() => void handleZapSol()}
                     >
-                      <Zap size={15} /> {address ? `Zap ${zapSol} SOL into ${selectedBasket.symbol}` : "Connect Wallet to Zap"}
+                      <Zap size={15} />{" "}
+                      {isMintPaused
+                        ? "Minting Paused by Guardian/Admin"
+                        : address
+                          ? `Zap ${zapSol} SOL into $${selectedBasket.symbol}`
+                          : "Connect Wallet to Zap"}
                     </button>
                   </div>
                 )}
@@ -1222,12 +1508,12 @@ export default function VaultDesk({
                 {door === "mint" && (
                   <div className="vault-ticket-body">
                     <p className="lab-muted">
-                      Delivers exact `b_i * k` constituent units across all{" "}
+                      Deposit exact recipe constituent units across all{" "}
                       {selectedBasket.constituents.length} tokens in{" "}
                       {selectedBasket.altAddress
-                        ? "1 v0 Address-Lookup-Table transaction (<1,232B)"
+                        ? "1 v0 Address-Lookup-Table transaction (<1,232 bytes)"
                         : "1 atomic Solana transaction"}
-                      . Zero price oracle inside the vault.
+                      . Zero on-chain price oracle.
                     </p>
                     <div className="lab-field-row">
                       <label htmlFor="mint-share-input">Gross Shares to Mint (min 1.0)</label>
@@ -1264,12 +1550,17 @@ export default function VaultDesk({
                         disabled={Boolean(busyPhase) || !state.deployed}
                         onClick={() => void handleJudgeFaucet()}
                       >
-                        <Sparkles size={14} /> 1. Claim Judge Faucet Tokens
+                        <Sparkles size={14} /> 1. Devnet Test Faucet
                       </button>
                       <button
                         type="button"
                         className="lab-btn-primary"
-                        disabled={Boolean(busyPhase) || !state.deployed}
+                        disabled={
+                          Boolean(busyPhase) ||
+                          !state.deployed ||
+                          isMintPaused ||
+                          selectedBasket.vaultReady === false
+                        }
                         onClick={() => void handleAtomicMint()}
                       >
                         <Layers size={14} /> 2. Atomic Mint {shareInput} {selectedBasket.symbol}
@@ -1281,10 +1572,9 @@ export default function VaultDesk({
                 {door === "redeem" && (
                   <div className="vault-ticket-body">
                     <p className="lab-muted">
-                      Unconditional 2-step exit (`burn_for_claim` -&gt;{" "}
-                      `claim_constituents`). Cannot be paused by guardian, risk keeper, or
-                      expired supply caps. Each constituent pays out independently and closes
-                      the claim PDA to refund rent.
+                      Unconditional 2-step exit (Burn for Claim, then Claim Constituents). Cannot
+                      be paused by Guardian, Admin, or expired supply caps. Each constituent pays
+                      out independently and refunds claim rent.
                     </p>
                     <div className="lab-field-row">
                       <label htmlFor="burn-share-input">Shares to Burn (min 1.0)</label>
@@ -1308,7 +1598,8 @@ export default function VaultDesk({
                       disabled={Boolean(busyPhase) || !state.deployed}
                       onClick={() => void handleBurnAndClaim()}
                     >
-                      <Flame size={15} /> Burn {shareInput} {selectedBasket.symbol} &amp; Claim All Constituents
+                      <Flame size={15} /> Burn {shareInput} {selectedBasket.symbol} &amp; Claim
+                      Constituents
                     </button>
                   </div>
                 )}
@@ -1338,80 +1629,72 @@ export default function VaultDesk({
                     })}
                   </div>
                 )}
+
+                {txLog.length > 0 && (
+                  <div className="tx-journal-box tabular-nums">
+                    <h3 className="lab-h3">Confirmed Devnet Transactions</h3>
+                    {txLog.map((t) => (
+                      <div key={t.signature} className="tx-journal-row">
+                        <span>{t.label}</span>
+                        <a
+                          href={`https://explorer.solana.com/tx/${t.signature}?cluster=devnet`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-explorer-link"
+                        >
+                          {t.signature.slice(0, 8)}…{t.signature.slice(-6)}{" "}
+                          <ExternalLink size={12} />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
 
-              {/* Right: Vault Telemetry, Risk Keeper Heartbeat & Constituent Proof */}
+              {/* CONSTITUENTS & KEEPER OPS CARD */}
               <section className="lab-card">
                 <div className="lab-card-head">
-                  <h2 className="lab-h2">On-Chain Vault Telemetry &amp; Risk Gate</h2>
-                  <span className="verdict-badge verdict-admit tabular-nums">
-                    <ShieldCheck size={13} /> {selectedBasket.txAccountCount}/64 Accts
-                  </span>
-                </div>
-
-                <div className="safety-meters-grid tabular-nums">
-                  <div className="safety-meter-box">
-                    <span>Supply vs Depth Cap</span>
-                    <strong>
-                      {formatShares(selectedBasket.effectiveShareSupply)} /{" "}
-                      {formatShares(selectedBasket.supplyCap)}
-                    </strong>
-                    <small>
-                      CoinGecko 2% Depth Cap: {formatCompactUsd(selectedBasket.coingeckoDepthCapUsd)}
-                    </small>
+                  <div>
+                    <h3 className="lab-h2">
+                      On-Chain Recipe ({selectedBasket.constituents.length} Constituents)
+                    </h3>
+                    <p className="lab-muted">
+                      Live CoinGecko prices multiplied by physical units per share (k ={" "}
+                      {selectedBasket.kMultiplier.toFixed(6)}).
+                    </p>
                   </div>
-                  <div className="safety-meter-box">
-                    <span>24h Cap Heartbeat</span>
-                    <strong>{formatExpiryCountdown(selectedBasket.capExpiresAt, nowMs)}</strong>
-                    <small>Mints fail closed if keeper misses 24h window</small>
-                  </div>
-                  <div className="safety-meter-box">
-                    <span>
-                      {selectedBasket.tier === 1
-                        ? "Creator 60% Fee Share"
-                        : "Protocol Fee Shares"}
-                    </span>
-                    <strong className="lab-pos">
-                      {selectedBasket.tier === 1
-                        ? `$${(selectedBasket.creatorTotalEarnedUsd ?? 0).toFixed(2)} earned`
-                        : `${formatShares(selectedBasket.pendingFeeShares)} pending`}
-                    </strong>
-                    <small>
-                      {selectedBasket.tier === 1
-                        ? `${formatShares(selectedBasket.harvestedCreatorFeeShares ?? "0")} harvested · ${formatShares(selectedBasket.pendingFeeShares)} claimable`
-                        : "100% Protocol Cold Treasury"}
-                    </small>
+                  <div className="lab-header-actions">
+                    <button
+                      type="button"
+                      className="lab-btn-ghost"
+                      disabled={Boolean(busyPhase)}
+                      onClick={() => void handleRefreshDepthCap()}
+                    >
+                      <RefreshCw size={14} /> Refresh 24h Cap
+                    </button>
+                    <button
+                      type="button"
+                      className="lab-btn-ghost"
+                      disabled={
+                        Boolean(busyPhase) ||
+                        BigInt(selectedBasket.pendingFeeShares || "0") <= 0n
+                      }
+                      onClick={() => void handleDistributeFees()}
+                    >
+                      <Sparkles size={14} /> Harvest 60/40 Fees
+                    </button>
                   </div>
                 </div>
 
-                <div className="dual-btn-row" style={{ marginTop: "0.85rem" }}>
-                  <button
-                    type="button"
-                    className="lab-btn-ghost"
-                    disabled={Boolean(busyPhase)}
-                    onClick={() => void handleRefreshDepthCap()}
-                  >
-                    <RefreshCw size={14} /> Run CoinGecko Cap Heartbeat
-                  </button>
-                  <button
-                    type="button"
-                    className="lab-btn-ghost"
-                    disabled={Boolean(busyPhase)}
-                    onClick={() => void handleDistributeFees()}
-                  >
-                    <Copy size={14} /> Distribute Accrued Fees
-                  </button>
-                </div>
-
-                <div className="constituent-scroll-wrap" style={{ marginTop: "1rem" }}>
+                <div className="constituent-scroll-wrap">
                   <table className="lab-table tabular-nums">
                     <thead>
                       <tr>
                         <th>Token</th>
                         <th>Standard</th>
-                        <th>Recipe Units / Share</th>
-                        <th>CG Price</th>
-                        <th>Slice ($)</th>
+                        <th className="num">Units / Share</th>
+                        <th className="num">CG Price</th>
+                        <th className="num">Slice ($)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1429,9 +1712,13 @@ export default function VaultDesk({
                                 {c.isToken2022 ? "Token-2022" : "SPL"}
                               </span>
                             </td>
-                            <td>{effUnits.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
-                            <td>${c.priceUsd < 0.01 ? c.priceUsd.toFixed(6) : c.priceUsd.toFixed(3)}</td>
-                            <td>${c.sliceUsd.toFixed(4)}</td>
+                            <td className="num">
+                              {effUnits.toLocaleString("en-US", { maximumFractionDigits: 4 })}
+                            </td>
+                            <td className="num">
+                              ${c.priceUsd < 0.01 ? c.priceUsd.toFixed(6) : c.priceUsd.toFixed(3)}
+                            </td>
+                            <td className="num">${c.sliceUsd.toFixed(4)}</td>
                           </tr>
                         );
                       })}
@@ -1439,31 +1726,11 @@ export default function VaultDesk({
                   </table>
                 </div>
 
-                {txLog.length > 0 && (
-                  <div className="tx-journal-box tabular-nums">
-                    <h3 className="lab-h3">Verified Devnet Transactions</h3>
-                    {txLog.map((t) => (
-                      <div key={t.signature} className="tx-journal-row">
-                        <span>{t.label}</span>
-                        <a
-                          href={`https://explorer.solana.com/tx/${t.signature}?cluster=devnet`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-explorer-link"
-                        >
-                          {t.signature.slice(0, 8)}…{t.signature.slice(-6)}{" "}
-                          <ExternalLink size={12} />
-                        </a>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
                 <CoinGeckoAttribution mode="both" />
               </section>
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

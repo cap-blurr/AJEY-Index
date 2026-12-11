@@ -24,6 +24,7 @@ import {
   fetchOnchainTokensMulti,
 } from "@/lib/coingecko/endpoints";
 import { getStarterMetaBySymbol } from "@/lib/starter-indexes";
+import { getMultipleAccountsInfoChunked } from "@/lib/solana/tx-executor";
 import {
   DEVNET_GENESIS_HASH,
   K_ONE,
@@ -176,8 +177,10 @@ export async function GET(req: NextRequest) {
             commitment: "confirmed",
           });
           // Reload refreshed basket accounts
-          const refreshedInfos = await connection.getMultipleAccountsInfo(
+          const refreshedInfos = await getMultipleAccountsInfoChunked(
+            connection,
             decodedBaskets.map((b) => new PublicKey(b.address)),
+            100,
           );
           decodedBaskets = decodedBaskets.map((b, idx) =>
             refreshedInfos[idx]
@@ -194,21 +197,26 @@ export async function GET(req: NextRequest) {
     const treasuryPk = new PublicKey(decodedConfig.treasury);
     const hostFeePk = new PublicKey(resolvedHostRecipient);
 
-    // Query share mint supplies + creator fee ATAs + treasury fee ATAs + treasury/host SOL balances in 1 batch!
-    const creatorFeeAtas = decodedBaskets.map((b) =>
-      getAssociatedTokenAddressSync(new PublicKey(b.shareMint), new PublicKey(b.creator)),
-    );
+    // Query share mint supplies + treasury fee ATAs + every vault's constituent ATAs (chunked <=100 per RPC call!)
     const treasuryFeeAtas = decodedBaskets.map((b) =>
       getAssociatedTokenAddressSync(new PublicKey(b.shareMint), treasuryPk),
     );
+    const allVaultAtaKeys: PublicKey[] = [];
+    const vaultAtaOffsets: Array<{ start: number; count: number }> = [];
+    for (const b of decodedBaskets) {
+      const start = allVaultAtaKeys.length;
+      for (const c of b.constituents) {
+        allVaultAtaKeys.push(new PublicKey(c.vaultAta));
+      }
+      vaultAtaOffsets.push({ start, count: b.constituents.length });
+    }
 
-    const [batchAccs, treasurySolBal, hostSolBal] = await Promise.all([
+    const [batchAccs, vaultAtaInfos, treasurySolBal, hostSolBal] = await Promise.all([
       shareMints.length
-        ? connection.getMultipleAccountsInfo([
-            ...shareMints,
-            ...creatorFeeAtas,
-            ...treasuryFeeAtas,
-          ])
+        ? getMultipleAccountsInfoChunked(connection, [...shareMints, ...treasuryFeeAtas], 100)
+        : Promise.resolve([]),
+      allVaultAtaKeys.length
+        ? getMultipleAccountsInfoChunked(connection, allVaultAtaKeys, 100)
         : Promise.resolve([]),
       connection.getBalance(treasuryPk),
       connection.getBalance(hostFeePk),
@@ -216,8 +224,7 @@ export async function GET(req: NextRequest) {
 
     const bCount = decodedBaskets.length;
     const shareMintInfos = batchAccs.slice(0, bCount);
-    const creatorAtaInfos = batchAccs.slice(bCount, bCount * 2);
-    const treasuryAtaInfos = batchAccs.slice(bCount * 2, bCount * 3);
+    const treasuryAtaInfos = batchAccs.slice(bCount, bCount * 2);
 
     const testMintByDevnet = new Map(
       (registry.testMints ?? []).map((m) => [m.mint, m]),
@@ -386,7 +393,7 @@ export async function GET(req: NextRequest) {
 
       const allAtas = [...shareAtas, ...constituentAtas];
       const ataInfos = allAtas.length
-        ? await connection.getMultipleAccountsInfo(allAtas)
+        ? await getMultipleAccountsInfoChunked(connection, allAtas, 100)
         : [];
 
       decodedBaskets.forEach((b, idx) => {
@@ -434,7 +441,13 @@ export async function GET(req: NextRequest) {
         b.tier === 1
           ? (harvestedTreasuryShares * BigInt(decodedConfig.creatorFeeShareBps)) / protoShareBps
           : 0n;
-      void creatorAtaInfos;
+
+      const vaSlice = vaultAtaOffsets[idx];
+      let initializedVaultAtas = 0;
+      for (let j = 0; j < vaSlice.count; j++) {
+        if (vaultAtaInfos[vaSlice.start + j]) initializedVaultAtas++;
+      }
+      const vaultReady = initializedVaultAtas === b.constituents.length;
 
       const effectiveSupply = mintedSupply + b.pendingFeeShares;
       const kNumber = Number(b.kScale) / Number(K_ONE);
@@ -557,7 +570,9 @@ export async function GET(req: NextRequest) {
         altAddress:
           regMeta?.altAddress ??
           (b.constituents.length > 8
-            ? (registry.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn")
+            ? (registry.keeperAltAddress ??
+              registry.sharedMintAltAddress ??
+              "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn")
             : null),
         redeemOnly: b.redeemOnly,
         mintFeeBps: b.mintFeeBps,
@@ -587,6 +602,8 @@ export async function GET(req: NextRequest) {
           ? Math.round(minImpliedDepthCapUsd)
           : 25_000,
         txAccountCount: sharedOverhead + 2 * splCount + 3 * t22Count,
+        initializedVaultAtas,
+        vaultReady,
         userShareBalance: userShareBalances.get(b.address) ?? "0",
         constituents: enrichedConstituents,
       };
@@ -616,6 +633,7 @@ export async function GET(req: NextRequest) {
         solPriceUsd,
         sharedMintAltAddress:
           registry.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn",
+        keeperAltAddress: registry.keeperAltAddress ?? null,
         deployerAddress: registry.admin,
         configPda: configPda.toBase58(),
         governancePda: governancePda.toBase58(),

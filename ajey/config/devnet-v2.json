@@ -294,6 +294,7 @@
   ],
   "governancePda": "C5bqdZgXQqJudz1qJm9FqfNmSku68kXQx3ZQtU1pk8hp",
   "sharedMintAltAddress": "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn",
+  "keeperAltAddress": "8hFHyxZbRsQVmYiCzvidLa8Zo48Ahrcky7Fw2qEYk3qT",
   "governanceTx": "3XbSoDHAZJ2DjXWnykLYuopMG8fU9c5DWx4HDb68ozqTeBdAKXqVyMwGBUsQ1vou1tYfH8wMPQYYS4BbcguG2EFm",
-  "updatedAt": "2026-12-10T20:35:08.951Z"
+  "updatedAt": "2026-12-11T03:18:55.523Z"
 }

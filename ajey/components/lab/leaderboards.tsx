@@ -52,6 +52,8 @@ export type LeaderboardBasket = {
   weightedDexVolume24hUsd: number;
   creatorTotalEarnedUsd: number;
   protocolTotalEarnedUsd: number;
+  initializedVaultAtas?: number;
+  vaultReady?: boolean;
   constituents: Array<{
     mint: string;
     mainnetMint: string | null;
@@ -131,39 +133,45 @@ export default function Leaderboards({
     return () => clearTimeout(t);
   }, [loadBoards]);
 
+  const readyBaskets = useMemo(
+    () => baskets.filter((b) => b.vaultReady !== false),
+    [baskets],
+  );
+  const incompleteCount = baskets.length - readyBaskets.length;
+
   const bestPerformingCreatorIndexes = useMemo(() => {
     const pool =
       perfFilter === "creator"
-        ? baskets.filter((b) => b.tier === 1)
-        : baskets;
-    const list = pool.length > 0 ? pool : baskets;
+        ? readyBaskets.filter((b) => b.tier === 1)
+        : readyBaskets;
+    const list = pool.length > 0 ? pool : readyBaskets;
     return [...list].sort((a, b) => {
       const metricA = perfWindow === "24h" ? a.return24hPct : a.inceptionReturnPct;
       const metricB = perfWindow === "24h" ? b.return24hPct : b.inceptionReturnPct;
       return metricB - metricA || b.cumulativeVaultVolumeUsd - a.cumulativeVaultVolumeUsd;
     });
-  }, [baskets, perfFilter, perfWindow]);
+  }, [readyBaskets, perfFilter, perfWindow]);
 
   const highestVolumeIndexes = useMemo(
     () =>
-      [...baskets].sort(
+      [...readyBaskets].sort(
         (a, b) =>
           b.cumulativeVaultVolumeUsd - a.cumulativeVaultVolumeUsd ||
           b.tvlUsd - a.tvlUsd,
       ),
-    [baskets],
+    [readyBaskets],
   );
 
   const stats = useMemo(() => {
-    const totalVol = baskets.reduce((s, b) => s + b.cumulativeVaultVolumeUsd, 0);
-    const totalTvl = baskets.reduce((s, b) => s + b.tvlUsd, 0);
-    const totalCreatorFees = baskets.reduce((s, b) => s + b.creatorTotalEarnedUsd, 0);
+    const totalVol = readyBaskets.reduce((s, b) => s + b.cumulativeVaultVolumeUsd, 0);
+    const totalTvl = readyBaskets.reduce((s, b) => s + b.tvlUsd, 0);
+    const totalCreatorFees = readyBaskets.reduce((s, b) => s + b.creatorTotalEarnedUsd, 0);
     const topPerf = bestPerformingCreatorIndexes[0] ?? null;
     return { totalVol, totalTvl, totalCreatorFees, topPerf };
-  }, [baskets, bestPerformingCreatorIndexes]);
+  }, [readyBaskets, bestPerformingCreatorIndexes]);
 
   function copyShareLink(b: LeaderboardBasket) {
-    const link = buildVaultSharePermalink(window.location.origin, b.symbol);
+    const link = buildVaultSharePermalink(window.location.origin, b.id);
     void navigator.clipboard.writeText(link);
     setCopiedId(b.address);
     onNotify(`Copied shareable link for ${b.name} ($${b.symbol}).`);
@@ -171,7 +179,7 @@ export default function Leaderboards({
   }
 
   function shareOnX(b: LeaderboardBasket) {
-    const permalink = buildVaultSharePermalink(window.location.origin, b.symbol);
+    const permalink = buildVaultSharePermalink(window.location.origin, b.id);
     const url = buildVaultXShareUrl({
       name: b.name,
       symbol: b.symbol,
@@ -217,11 +225,12 @@ export default function Leaderboards({
 
       <div className="lb-summary-strip tabular-nums">
         <div className="safety-kpi">
-          <span>Live On-Chain Indexes</span>
-          <strong>{baskets.length}</strong>
+          <span>Active On-Chain Indexes</span>
+          <strong>{readyBaskets.length}</strong>
           <small>
-            {baskets.filter((b) => b.tier === 1).length} Creator (60/40) ·{" "}
-            {baskets.filter((b) => b.tier === 0).length} Flagship
+            {readyBaskets.filter((b) => b.tier === 1).length} Creator (60/40) ·{" "}
+            {readyBaskets.filter((b) => b.tier === 0).length} Flagship
+            {incompleteCount > 0 ? ` · ${incompleteCount} pending setup hidden` : ""}
           </small>
         </div>
         <div className="safety-kpi">
@@ -269,8 +278,8 @@ export default function Leaderboards({
               <Award size={18} className="inline-head-icon" /> Best Performing Creator Indexes
             </h2>
             <p className="lab-sub">
-              Exact fixed-unit basket return computed live from CoinGecko constituent prices &amp;
-              on-chain `b_i * k` weights.
+              Exact fixed-unit basket return computed live from CoinGecko constituent prices and
+              on-chain recipe weights.
             </p>
           </div>
           <div className="lb-controls-row">
@@ -381,7 +390,7 @@ export default function Leaderboards({
                       <button
                         type="button"
                         className="meta-btn-primary"
-                        onClick={() => onTradeVault(b.address)}
+                        onClick={() => onTradeVault(b.id)}
                       >
                         <Zap size={14} /> Zap / Trade
                       </button>
@@ -475,7 +484,7 @@ export default function Leaderboards({
                           <button
                             type="button"
                             className="row-add-btn"
-                            onClick={() => onTradeVault(b.address)}
+                            onClick={() => onTradeVault(b.id)}
                           >
                             <Zap size={12} /> Trade
                           </button>
@@ -579,7 +588,7 @@ export default function Leaderboards({
                       <button
                         type="button"
                         className="row-add-btn"
-                        onClick={() => onTradeVault(b.address)}
+                        onClick={() => onTradeVault(b.id)}
                       >
                         Trade <ArrowRight size={12} />
                       </button>

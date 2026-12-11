@@ -14,18 +14,21 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
   Zap,
 } from "lucide-react";
 import {
   AddressLookupTableAccount,
   ComputeBudgetProgram,
-  Connection,
   PublicKey,
-  Transaction,
-  VersionedTransaction,
 } from "@solana/web3.js";
 import { HostBubble } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
+import {
+  makeBrowserRpcConnection,
+  signSendAndConfirmHttp,
+  type SignableTx,
+} from "@/lib/solana/tx-executor";
 import {
   ApiXrayInspector,
   CoinGeckoAttribution,
@@ -57,8 +60,6 @@ import {
   type V2TestMintMeta,
 } from "@/lib/solana/vault-v2";
 import { formatSolanaTxError } from "@/lib/solana/wallet-connector";
-
-type SignableTx = Transaction | VersionedTransaction;
 
 type Props = {
   draft: BasketDraft;
@@ -200,6 +201,16 @@ export default function ComposeStudio({
   const [launchedReceipt, setLaunchedReceipt] = useState<LaunchedVaultReceipt | null>(null);
   const [copiedKind, setCopiedKind] = useState<"link" | "blink" | null>(null);
   const submittingRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const pendingDraftIdRef = useRef<{ sig: string; basketId: bigint } | null>(null);
+
+  function cancelDeploy() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    submittingRef.current = false;
+    setDeployBusy("");
+    setDeployError("Deployment cancelled. You can safely retry.");
+  }
 
   const runBacktest = useCallback(
     async (horizon: 30 | 90 | 180) => {
@@ -283,12 +294,16 @@ export default function ComposeStudio({
     }
 
     submittingRef.current = true;
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     setDeployError("");
     setDeployBusy("Fetching live CoinGecko prices & Solana Devnet mint registry…");
     try {
       const regRes = await fetch("/api/v2/baskets", { cache: "no-store" });
       const regJson = (await regRes.json()) as {
         deployed?: boolean;
+        config?: { mintPaused?: boolean } | null;
         sharedMintAltAddress?: string | null;
         testMints?: V2TestMintMeta[];
         baskets?: Array<{
@@ -332,7 +347,7 @@ export default function ComposeStudio({
         }
       }
 
-      // Strictly normalize weights across all mapped constituents so sum(w_hat) === 1.0000 ($1.0000 inception NAV!)
+      // Strictly normalize weights across all mapped constituents so sum(w_hat) === 1.0000 ($1.0000 inception NAV)
       const rawWeights = paired.map(
         (p) => telemetry.weightsByMint[p.draftMint] || 1 / paired.length,
       );
@@ -357,12 +372,8 @@ export default function ComposeStudio({
         };
       });
 
-      const connection = new Connection(`${window.location.origin}/api/rpc`, {
-        commitment: "confirmed",
-        disableRetryOnRateLimit: true,
-      });
+      const connection = makeBrowserRpcConnection();
       const creatorPk = new PublicKey(address);
-      const basketId = BigInt(Date.now());
       const cleanName = draft.name.trim().slice(0, 32) || "Custom Meme Index";
       const cleanSymbol =
         draft.ticker
@@ -370,6 +381,16 @@ export default function ComposeStudio({
           .toUpperCase()
           .replace(/[^A-Z0-9]/g, "")
           .slice(0, 10) || "MEME";
+
+      // Reuse deterministic draft basketId across retries so a retry never spawns duplicate vaults or double-pays rent
+      const draftSig = `${address}:${cleanName}:${cleanSymbol}:${constituents.map((c) => c.mint.toBase58()).join(",")}`;
+      let basketId: bigint;
+      if (pendingDraftIdRef.current?.sig === draftSig) {
+        basketId = pendingDraftIdRef.current.basketId;
+      } else {
+        basketId = BigInt(Date.now());
+        pendingDraftIdRef.current = { sig: draftSig, basketId };
+      }
 
       const capWhole = BigInt(
         Math.max(5_000, Math.min(25_000, Math.round(telemetry.capacityCapUsd || 25_000))),
@@ -390,80 +411,85 @@ export default function ComposeStudio({
       });
 
       let createSig = "";
+      const existingBasket = await connection.getAccountInfo(created.basketPda);
 
-      if (constituents.length <= 8) {
-        setDeployBusy(`Approve creation of $${cleanSymbol} (${constituents.length} memes) in wallet…`);
-        const built = await finalizeUnsignedTx(connection, creatorPk, [
-          ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
-          created.ix,
-          ...created.ataInitIxs,
-        ]);
-        const signed = await signTransaction(built.transaction);
-        createSig = await connection.sendRawTransaction(signed.serialize(), {
-          skipPreflight: false,
-          maxRetries: 3,
-        });
-        await connection.confirmTransaction(
-          {
-            signature: createSig,
-            blockhash: built.transaction.recentBlockhash!,
-            lastValidBlockHeight: built.lastValidBlockHeight,
-          },
-          "confirmed",
-        );
-      } else {
-        // 9..20 constituents: use v0 + shared Devnet ALT for create_basket, then batch ATA inits
-        const altAddr =
-          regJson.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn";
-        const altRes = await connection.getAddressLookupTable(new PublicKey(altAddr));
-        const tables: AddressLookupTableAccount[] = altRes.value ? [altRes.value] : [];
-
-        setDeployBusy(`Step 1/2: Approve ${constituents.length}-coin $${cleanSymbol} vault creation…`);
-        const builtV0 = await finalizeVersionedTx(
-          connection,
-          creatorPk,
-          [ComputeBudgetProgram.setComputeUnitLimit({ units: 450_000 }), created.ix],
-          tables,
-        );
-        const signedV0 = await signTransaction(builtV0.transaction);
-        createSig = await connection.sendRawTransaction(signedV0.serialize(), {
-          skipPreflight: false,
-          maxRetries: 3,
-        });
-        await connection.confirmTransaction(
-          {
-            signature: createSig,
-            blockhash: signedV0.message.recentBlockhash,
-            lastValidBlockHeight: builtV0.lastValidBlockHeight,
-          },
-          "confirmed",
-        );
-
-        for (let i = 0; i < created.ataInitIxs.length; i += 8) {
+      if (!existingBasket) {
+        if (constituents.length <= 8) {
           setDeployBusy(
-            `Step 2/2: Initializing vault token accounts (${Math.min(i + 8, created.ataInitIxs.length)}/${created.ataInitIxs.length})…`,
+            `Approve creation of $${cleanSymbol} (${constituents.length} memes) in wallet…`,
           );
-          const ataBatch = await finalizeUnsignedTx(
+          const built = await finalizeUnsignedTx(connection, creatorPk, [
+            ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+            created.ix,
+            ...created.ataInitIxs,
+          ]);
+          createSig = await signSendAndConfirmHttp({
+            connection,
+            tx: built.transaction,
+            lastValidBlockHeight: built.lastValidBlockHeight,
+            signTransaction,
+            walletAddress: address,
+            label: `Deploy $${cleanSymbol} (${constituents.length} coins)`,
+            basketAddress: created.basketPda.toBase58(),
+            signal: ctrl.signal,
+            onStatus: (s) => setDeployBusy(`$${cleanSymbol}: ${s}`),
+          });
+        } else {
+          // 9..20 constituents: 1 single wallet signature via v0 + shared Devnet ALT,
+          // then server keeper permissionlessly initializes all vault ATAs with ZERO extra popups!
+          const altAddr =
+            regJson.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn";
+          const altRes = await connection.getAddressLookupTable(new PublicKey(altAddr));
+          const tables: AddressLookupTableAccount[] = altRes.value ? [altRes.value] : [];
+
+          setDeployBusy(
+            `Approve 1-click deployment of $${cleanSymbol} (${constituents.length} memes) in wallet…`,
+          );
+          const builtV0 = await finalizeVersionedTx(
             connection,
             creatorPk,
-            created.ataInitIxs.slice(i, i + 8),
+            [ComputeBudgetProgram.setComputeUnitLimit({ units: 450_000 }), created.ix],
+            tables,
           );
-          const signedAta = await signTransaction(ataBatch.transaction);
-          const ataSig = await connection.sendRawTransaction(signedAta.serialize(), {
-            skipPreflight: false,
-            maxRetries: 3,
+          createSig = await signSendAndConfirmHttp({
+            connection,
+            tx: builtV0.transaction,
+            lastValidBlockHeight: builtV0.lastValidBlockHeight,
+            signTransaction,
+            walletAddress: address,
+            label: `Deploy $${cleanSymbol} (${constituents.length} coins)`,
+            basketAddress: created.basketPda.toBase58(),
+            signal: ctrl.signal,
+            onStatus: (s) => setDeployBusy(`$${cleanSymbol}: ${s}`),
           });
-          await connection.confirmTransaction(
-            {
-              signature: ataSig,
-              blockhash: ataBatch.transaction.recentBlockhash!,
-              lastValidBlockHeight: ataBatch.lastValidBlockHeight,
-            },
-            "confirmed",
-          );
         }
       }
 
+      // Permissionlessly ensure all vault constituent ATAs exist on Devnet (0 extra user wallet popups!)
+      if (constituents.length > 8 || existingBasket) {
+        setDeployBusy(`Finalizing ${constituents.length} vault token accounts on Solana Devnet…`);
+        const finRes = await fetch("/api/devnet/v2-finalize-vault", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ basketPda: created.basketPda.toBase58() }),
+        });
+        const finJson = (await finRes.json()) as {
+          ok?: boolean;
+          signatures?: string[];
+          error?: string;
+        };
+        if (!finRes.ok || !finJson.ok) {
+          throw new Error(
+            finJson.error ||
+              "Vault PDA created on-chain, but token account finalization is still pending. Open Vaults to finish setup.",
+          );
+        }
+        if (!createSig && finJson.signatures?.[0]) {
+          createSig = finJson.signatures[0];
+        }
+      }
+
+      pendingDraftIdRef.current = null;
       setLaunchedReceipt({
         basketPda: created.basketPda.toBase58(),
         shareMint: created.shareMintPda.toBase58(),
@@ -478,6 +504,7 @@ export default function ComposeStudio({
     } catch (e) {
       setDeployError(formatSolanaTxError(e));
     } finally {
+      abortRef.current = null;
       setDeployBusy("");
       submittingRef.current = false;
     }
@@ -585,6 +612,7 @@ export default function ComposeStudio({
   const parsedAlloc = Number(allocUsd) > 0 ? Number(allocUsd) : 1000;
   const canLaunchOnChain =
     telemetry.meetsMinimumCount &&
+    telemetry.meetsMinEffectiveN &&
     telemetry.atomicNormal.fitsAtomicTx &&
     telemetry.rejectedCount === 0 &&
     !deployBusy;
@@ -742,8 +770,11 @@ export default function ComposeStudio({
         </div>
       )}
       {deployBusy && (
-        <div className="lab-alert-info" role="status">
-          {deployBusy}
+        <div className="lab-alert-info busy-with-cancel" role="status">
+          <span>{deployBusy}</span>
+          <button type="button" className="lab-btn-ghost compact" onClick={cancelDeploy}>
+            <X size={13} /> Cancel
+          </button>
         </div>
       )}
 
@@ -1056,13 +1087,11 @@ export default function ComposeStudio({
               ))}
               <button
                 type="button"
-                className="lab-icon-action"
+                className="meta-btn-secondary run-backtest-btn"
                 onClick={() => void runBacktest(days)}
                 disabled={btLoading}
-                title="Re-run backtest"
-                aria-label="Re-run backtest"
               >
-                <Play size={13} />
+                <Play size={13} /> {btLoading ? "Running…" : "Run Backtest"}
               </button>
             </div>
           </div>

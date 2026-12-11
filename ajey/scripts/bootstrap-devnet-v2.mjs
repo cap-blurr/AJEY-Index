@@ -70,6 +70,9 @@ async function ensureWallet(name) {
 
 const admin = await ensureWallet("devnet-deployer");
 const riskKeeper = await ensureWallet("devnet-operator");
+const guardian = await ensureWallet("devnet-guardian");
+const treasury = await ensureWallet("devnet-treasury");
+const hostFee = await ensureWallet("devnet-host-fee");
 const registry = JSON.parse(await readFile("config/devnet-v2.json", "utf8"));
 const cult20Audit = JSON.parse(
   await readFile("docs/hackathon/cult20-audit.json", "utf8"),
@@ -116,9 +119,9 @@ if (!(await connection.getAccountInfo(configPda))) {
         ],
         data: Buffer.concat([
           Buffer.from(V2_IX_DISCRIMINATORS.initialize_config),
-          admin.publicKey.toBuffer(), // guardian
+          guardian.publicKey.toBuffer(), // guardian
           riskKeeper.publicKey.toBuffer(), // riskKeeper
-          admin.publicKey.toBuffer(), // treasury
+          treasury.publicKey.toBuffer(), // treasury
           encodeU16(20),
           encodeU16(80),
           encodeU16(50),
@@ -412,9 +415,9 @@ const updatedRegistry = {
   configPda: configPda.toBase58(),
   admin: admin.publicKey.toBase58(),
   riskKeeper: riskKeeper.publicKey.toBase58(),
-  guardian: admin.publicKey.toBase58(),
-  treasury: admin.publicKey.toBase58(),
-  hostFeeRecipient: admin.publicKey.toBase58(),
+  guardian: guardian.publicKey.toBase58(),
+  treasury: treasury.publicKey.toBase58(),
+  hostFeeRecipient: hostFee.publicKey.toBase58(),
   hostFeeBps: 30,
   zapProtocolFeeBps: 20,
   deployedAt: new Date().toISOString(),

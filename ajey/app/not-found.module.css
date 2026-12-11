@@ -26,11 +26,8 @@
   font-size: clamp(2.6rem, 8vw, 6rem);
   line-height: 0.95;
   transform: skewX(-8deg);
-  background: linear-gradient(180deg, #f5fcff 0%, #a6e1ff 45%, #22306c 50%, #ff86cf 55%, #fff4fb 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 0.3em rgba(255, 46, 136, 0.5));
+  color: #f5fcff;
+  text-shadow: 0 2px 0 rgba(34, 48, 108, 0.85), 0 0 28px rgba(255, 46, 136, 0.55);
 }
 .porky { margin: 0; font-size: 1.2rem; }
 .porky b { color: #ff3b5c; }

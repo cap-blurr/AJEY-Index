@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Connection, PublicKey } from "@solana/web3.js";
 import registryJson from "@/config/devnet-v2.json";
 import { getCoinGeckoSdk, isCoinGeckoConfigured } from "@/lib/coingecko/client";
+import { fetchOnchainTokenPrices } from "@/lib/coingecko/endpoints";
 import {
   DEVNET_GENESIS_HASH,
   K_ONE,
@@ -218,14 +219,31 @@ export async function POST(
     const basket = decodeBasket(basketPk, basketAcc.data);
     const solUsd = await fetchSolUsdPrice();
 
-    // Compute live per-share NAV from constituent base_units * k and reference/live CoinGecko prices
+    // Compute live per-share NAV from constituent base_units * k and live CoinGecko prices
     const testMintByDevnet = new Map((registry.testMints ?? []).map((m) => [m.mint, m]));
+    const mainnetMints = Array.from(
+      new Set(
+        basket.constituents
+          .map((c) => testMintByDevnet.get(c.mint)?.mainnetMint)
+          .filter((x): x is string => Boolean(x)),
+      ),
+    );
+    const livePrices: Record<string, { priceUsd?: number }> = {};
+    if (mainnetMints.length > 0 && isCoinGeckoConfigured()) {
+      try {
+        const res = await fetchOnchainTokenPrices(mainnetMints);
+        Object.assign(livePrices, res.prices);
+      } catch {
+        // fall back to reference prices
+      }
+    }
     const kNum = Number(basket.kScale) / Number(K_ONE);
     let navPerShareUsd = 0;
     for (const c of basket.constituents) {
       if (c.writtenOff) continue;
       const metaInfo = testMintByDevnet.get(c.mint);
-      const px = metaInfo?.referencePriceUsd ?? 0.05;
+      const livePx = metaInfo?.mainnetMint ? livePrices[metaInfo.mainnetMint]?.priceUsd : undefined;
+      const px = livePx && livePx > 0 ? livePx : (metaInfo?.referencePriceUsd ?? 0.05);
       navPerShareUsd += (Number(c.baseUnits) / 10 ** c.decimals) * kNum * px;
     }
     const safeNav = Math.max(navPerShareUsd, 0.01);

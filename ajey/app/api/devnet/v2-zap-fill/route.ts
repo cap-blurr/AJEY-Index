@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { loadOperatorKeypair } from "@/lib/server/devnet-operator";
 import {
   AddressLookupTableAccount,
+  AddressLookupTableProgram,
   ComputeBudgetProgram,
   Connection,
   Keypair,
@@ -23,6 +24,11 @@ import registryJson from "@/config/devnet-v2.json";
 import { isCoinGeckoConfigured } from "@/lib/coingecko/client";
 import { fetchOnchainTokensMulti } from "@/lib/coingecko/endpoints";
 import { boundedJson, requestGuard } from "@/lib/server/http";
+import {
+  computeSafeSupplyCapWholeShares,
+  confirmSignatureHttp,
+  getMultipleAccountsInfoChunked,
+} from "@/lib/solana/tx-executor";
 import {
   DEVNET_GENESIS_HASH,
   K_ONE,
@@ -102,8 +108,18 @@ async function refreshBasketDepthCapOnChain(
     const w = s.usd / navUsd;
     minCapUsd = Math.min(minCapUsd, (0.02 * s.liq) / w);
   }
-  const currentSupplyWhole = Math.ceil(Number(basket.pendingFeeShares) / Number(SHARE_SCALE)) + 5_000;
-  const capWholeShares = Math.max(25_000, currentSupplyWhole, Math.round(minCapUsd / navUsd));
+  const shareMintAcc = await connection.getAccountInfo(new PublicKey(basket.shareMint));
+  const mintedSupplyRaw =
+    shareMintAcc && shareMintAcc.data.length >= 44
+      ? shareMintAcc.data.readBigUInt64LE(36)
+      : 0n;
+  const capWholeShares = computeSafeSupplyCapWholeShares({
+    mintedSupplyRaw,
+    pendingFeeSharesRaw: basket.pendingFeeShares,
+    impliedDepthCapUsd: minCapUsd,
+    navPerShareUsd: navUsd,
+    minFloorWholeShares: 5_000,
+  });
   const newSupplyCap = BigInt(capWholeShares) * SHARE_SCALE;
 
   const ix = new TransactionInstruction({
@@ -154,8 +170,18 @@ async function jitMintKeeperShares(
     grossShares,
   });
 
-  // Top up operator constituent ATAs on Devnet before atomic mint
-  const fundIxs: TransactionInstruction[] = [];
+  // Top up operator constituent ATAs + ensure operator's share ATA exists BEFORE the v0 mint tx
+  // (keeps AssociatedTokenProgram out of the 20-token v0 mint packet, saving ~70B so it fits <=1232B!)
+  const shareMintPk = new PublicKey(basket.shareMint);
+  const keeperShareAta = getAssociatedTokenAddressSync(shareMintPk, operator.publicKey);
+  const fundIxs: TransactionInstruction[] = [
+    createAssociatedTokenAccountIdempotentInstruction(
+      operator.publicKey,
+      keeperShareAta,
+      operator.publicKey,
+      shareMintPk,
+    ),
+  ];
   basket.constituents.forEach((c, idx) => {
     if (c.writtenOff) return;
     const req = mintBuild.requiredAmounts[idx];
@@ -191,27 +217,102 @@ async function jitMintKeeperShares(
     );
   }
 
-  // Use v0 + shared/basket ALT when constituents > 8 so up to 20-token user vaults mint cleanly <1232B
-  const regBasket = (registry.baskets ?? []).find((b) => b.basketPda === basketPk.toBase58());
-  const altAddr =
-    regBasket?.altAddress ??
-    registry.sharedMintAltAddress ??
-    (registry.baskets ?? []).find((b) => b.altAddress)?.altAddress ??
-    null;
+  // Ensure every vault_ata on the target basket exists (handles any vault whose ATA init was interrupted)
+  const vaultAtaKeys = basket.constituents.map((c) => new PublicKey(c.vaultAta));
+  const existingVaultAtas = await getMultipleAccountsInfoChunked(connection, vaultAtaKeys, 100);
+  const missingVaultAtaIxs: TransactionInstruction[] = [];
+  basket.constituents.forEach((c, idx) => {
+    if (existingVaultAtas[idx]) return;
+    const prog = c.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
+    missingVaultAtaIxs.push(
+      createAssociatedTokenAccountIdempotentInstruction(
+        operator.publicKey,
+        new PublicKey(c.vaultAta),
+        basketPk,
+        new PublicKey(c.mint),
+        prog,
+      ),
+    );
+  });
+  for (let i = 0; i < missingVaultAtaIxs.length; i += 8) {
+    await sendAndConfirmTransaction(
+      connection,
+      new Transaction().add(...missingVaultAtaIxs.slice(i, i + 8)),
+      [operator],
+      { commitment: "confirmed" },
+    );
+  }
 
-  if (basket.constituents.length > 8 && altAddr) {
-    const altRes = await connection.getAddressLookupTable(new PublicKey(altAddr));
-    const tables: AddressLookupTableAccount[] = altRes.value ? [altRes.value] : [];
+  // Use v0 + Keeper ALT (compresses keeper's 20 ATAs -> saves ~620B so ANY 5-20 coin custom vault fits <=1232B!)
+  // plus basket/shared ALT when constituents > 8.
+  const regBasket = (registry.baskets ?? []).find((b) => b.basketPda === basketPk.toBase58());
+  const altAddresses = Array.from(
+    new Set(
+      [
+        registry.keeperAltAddress,
+        regBasket?.altAddress,
+        registry.sharedMintAltAddress,
+        (registry.baskets ?? []).find((b) => b.altAddress)?.altAddress,
+      ].filter((x): x is string => Boolean(x)),
+    ),
+  );
+
+  if (basket.constituents.length > 8 && altAddresses.length > 0) {
+    // Ensure target basket's vault ATAs are indexed in the Keeper ALT so 20-coin v0 mints fit (~610B <= 1232B)
+    if (registry.keeperAltAddress) {
+      const kAltPk = new PublicKey(registry.keeperAltAddress);
+      const kAltRes = await connection.getAddressLookupTable(kAltPk);
+      if (kAltRes.value) {
+        const existingSet = new Set(kAltRes.value.state.addresses.map((a) => a.toBase58()));
+        const missingForAlt = [
+          basketPk,
+          shareMintPk,
+          keeperShareAta,
+          ...vaultAtaKeys,
+        ].filter((pk) => !existingSet.has(pk.toBase58()));
+        if (
+          missingForAlt.length > 0 &&
+          kAltRes.value.state.addresses.length + missingForAlt.length <= 255
+        ) {
+          for (let i = 0; i < missingForAlt.length; i += 20) {
+            await sendAndConfirmTransaction(
+              connection,
+              new Transaction().add(
+                AddressLookupTableProgram.extendLookupTable({
+                  payer: operator.publicKey,
+                  authority: operator.publicKey,
+                  lookupTable: kAltPk,
+                  addresses: missingForAlt.slice(i, i + 20),
+                }),
+              ),
+              [operator],
+              { commitment: "confirmed" },
+            );
+          }
+          await new Promise((r) => setTimeout(r, 1_800));
+        }
+      }
+    }
+
+    const altResults = await Promise.all(
+      altAddresses.map((addr) => connection.getAddressLookupTable(new PublicKey(addr))),
+    );
+    const tables: AddressLookupTableAccount[] = altResults
+      .map((r) => r.value)
+      .filter((t): t is AddressLookupTableAccount => t !== null);
     const bh = await connection.getLatestBlockhash("confirmed");
     const msg = new TransactionMessage({
       payerKey: operator.publicKey,
       recentBlockhash: bh.blockhash,
-      instructions: [...mintBuild.preIxs, mintBuild.ix],
+      instructions: [
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 450_000 }),
+        mintBuild.ix,
+      ],
     }).compileToV0Message(tables);
     const vtx = new VersionedTransaction(msg);
     vtx.sign([operator]);
     const sig = await connection.sendTransaction(vtx, { skipPreflight: false, maxRetries: 3 });
-    await connection.confirmTransaction({ signature: sig, ...bh }, "confirmed");
+    await confirmSignatureHttp(connection, sig, bh.lastValidBlockHeight);
     return sig;
   }
 

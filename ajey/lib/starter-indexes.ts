@@ -63,7 +63,7 @@ export const STARTER_MEME_INDEXES: StarterIndexPack[] = [
     symbol: "DOGPND",
     metaTag: "dog-meta",
     vibeBadge: "CANINE ALPHA",
-    tagline: "Every iconic Solana animal runner in one kennel. Hats stays on.",
+    tagline: "Every iconic Solana animal runner in one kennel. Hat stays on.",
     hostQuote: {
       who: "django",
       text: "Woke up in Miami with a strong feeling about dog coins. Still undefeated.",
@@ -174,7 +174,7 @@ export function getStarterMetaBySymbol(symbol: string): StarterIndexPack | undef
 }
 
 export function buildVaultSharePermalink(origin: string, vaultIdOrSymbol: string): string {
-  return `${origin}/app?vault=${encodeURIComponent(vaultIdOrSymbol)}`;
+  return `${origin}/app/vaults/${encodeURIComponent(vaultIdOrSymbol)}`;
 }
 
 export function buildVaultXShareUrl(params: {
