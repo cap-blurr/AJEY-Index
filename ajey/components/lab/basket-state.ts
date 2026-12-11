@@ -6,8 +6,8 @@ import {
   effectiveN,
   type RiskVerdict,
   type WeightingRule,
-} from "@/lib/coingecko/risk-engine";
-import { computeAtomicMintBudget, type TokenStandard } from "@/lib/coingecko/solana-mints";
+} from "../../lib/coingecko/risk-engine.ts";
+import { computeAtomicMintBudget, type TokenStandard } from "../../lib/coingecko/solana-mints.ts";
 
 export type SleeveAsset = "GLDx" | "SGOVx" | "SPYx" | "SOL";
 
@@ -183,4 +183,64 @@ export function formatTokenPrice(value: number | null | undefined): string {
   if (value >= 1) return `$${value.toFixed(4)}`;
   if (value >= 0.001) return `$${value.toFixed(6)}`;
   return `$${value.toExponential(2)}`;
+}
+
+export function cleanDraftSymbol(ticker: string, fallback = "META"): string {
+  return (
+    ticker
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 10) || fallback
+  );
+}
+
+export function shouldShowStagedDraftBanner(params: {
+  draft: BasketDraft;
+  connectedAddress: string;
+  deployedBaskets: Array<{ creator: string; symbol: string; vaultReady?: boolean }>;
+}): boolean {
+  const tel = computeDraftTelemetry(params.draft);
+  if (
+    !tel.meetsMinimumCount ||
+    !tel.meetsMinEffectiveN ||
+    !tel.atomicNormal.fitsAtomicTx ||
+    tel.rejectedCount > 0
+  ) {
+    return false;
+  }
+  if (params.connectedAddress) {
+    const cleanSym = cleanDraftSymbol(params.draft.ticker, "META");
+    const alreadyLive = params.deployedBaskets.some(
+      (b) =>
+        b.vaultReady !== false &&
+        b.creator === params.connectedAddress &&
+        b.symbol.trim().toUpperCase() === cleanSym,
+    );
+    if (alreadyLive) return false;
+  }
+  return true;
+}
+
+export function computeMaxBurnableSharesUi(rawShareBalance: string | bigint): string | null {
+  try {
+    const raw = BigInt(rawShareBalance || "0");
+    if (raw < 1_000_000n) return null;
+    const whole = raw / 1_000_000n;
+    const frac = (raw % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
+    return frac ? `${whole.toString()}.${frac}` : whole.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function findBasketByFocusQuery<
+  T extends { id: string; address: string; symbol: string },
+>(baskets: T[], query: string): T | undefined {
+  const q = query.trim().toLowerCase();
+  if (!q) return undefined;
+  return (
+    baskets.find((b) => b.address.toLowerCase() === q || b.id.toLowerCase() === q) ??
+    baskets.find((b) => b.symbol.toLowerCase() === q)
+  );
 }

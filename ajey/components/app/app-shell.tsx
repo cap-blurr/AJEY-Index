@@ -309,12 +309,38 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
         arg && typeof arg === "object" && "toString" in arg
           ? (arg as { toString(): string }).toString()
           : (p.publicKey?.toString?.() ?? "");
-      setAddress(nextKey);
-      if (!nextKey) {
-        clearSavedWalletSession();
-      } else {
-        setToast(`Switched wallet to ${nextKey.slice(0, 4)}…${nextKey.slice(-4)}. Workspace isolated.`);
+      if (nextKey) {
+        setAddress(nextKey);
+        setToast(
+          `Switched wallet to ${nextKey.slice(0, 4)}…${nextKey.slice(-4)}. Workspace isolated.`,
+        );
+        return;
       }
+      // Extension switched to an account that has not yet authorized this site (or locked):
+      // try silent trusted reconnect once; if untrusted, prompt clearly instead of failing silently.
+      void p
+        .connect({ onlyIfTrusted: true })
+        .then((res) => {
+          const trustedKey =
+            (res && typeof res === "object" && "publicKey" in res
+              ? res.publicKey?.toString?.()
+              : null) ??
+            p.publicKey?.toString?.() ??
+            "";
+          if (trustedKey) {
+            setAddress(trustedKey);
+            setToast(
+              `Switched wallet to ${trustedKey.slice(0, 4)}…${trustedKey.slice(-4)}. Workspace isolated.`,
+            );
+          } else {
+            setAddress("");
+            setToast("Wallet switched in extension — click Connect wallet to authorize this account.");
+          }
+        })
+        .catch(() => {
+          setAddress("");
+          setToast("Wallet switched in extension — click Connect wallet to authorize this account.");
+        });
     };
     const handleDisconnect = () => {
       setAddress("");
@@ -746,7 +772,12 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
                           rel="noreferrer"
                           className="wallet-activity-row"
                         >
-                          <span className="wallet-activity-label">{item.label}</span>
+                          <span className="wallet-activity-label">
+                            {item.label}
+                            {item.status === "failed" && (
+                              <span className="wallet-activity-failed">FAILED</span>
+                            )}
+                          </span>
                           <span className="wallet-activity-sig">
                             {item.signature.slice(0, 6)}…{item.signature.slice(-4)}{" "}
                             <ExternalLink size={11} />

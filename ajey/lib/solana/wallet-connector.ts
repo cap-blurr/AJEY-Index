@@ -168,14 +168,41 @@ export function formatSolanaTxError(err: unknown): string {
   if (/insufficient lamports|Attempt to debit an account but found no record of a prior credit/i.test(raw)) {
     return "Your wallet needs Devnet SOL for network gas (~0.01 SOL). Claim free Devnet SOL at faucet.solana.com.";
   }
-  if (/SupplyCapExpired|0x178b/i.test(raw)) {
-    return "Vault 24h CoinGecko depth cap needed a fresh heartbeat — click 'Refresh Cap' or retry now.";
+  if (/Unauthorized|0x1770|"Custom"\s*:\s*6000\b/i.test(raw)) {
+    return "Connected wallet is not authorized for this governance role. Switch to the required Admin or Guardian wallet.";
   }
-  if (/SupplyCapExceeded|0x178c/i.test(raw)) {
-    return "Order exceeds this vault's CoinGecko 2% pool-depth safety cap. Try a smaller share size.";
+  if (/MintPaused|0x1783|"Custom"\s*:\s*6019\b/i.test(raw)) {
+    return "New mints and SOL Zaps are temporarily paused by the Emergency Guardian. Unconditional Burn & Claim exits remain 100% open.";
   }
-  if (/MintPaused|0x1789/i.test(raw)) {
-    return "New mints are temporarily paused by the Emergency Guardian. Redemptions remain 100% open.";
+  if (/BasketRedeemOnly|0x1784|"Custom"\s*:\s*6020\b/i.test(raw)) {
+    return "This vault is in redeem-only mode. Existing holders can still burn and claim 100% of underlying tokens.";
+  }
+  if (/SupplyCapExpired|0x1785|"Custom"\s*:\s*6021\b/i.test(raw)) {
+    return "Vault 24h CoinGecko depth cap needed a fresh heartbeat — click 'Refresh 24h Cap' or retry now.";
+  }
+  if (/SupplyCapExceeded|0x1786|"Custom"\s*:\s*6022\b/i.test(raw)) {
+    return "Order exceeds this vault's CoinGecko 2% pool-depth safety cap. Try a smaller share size or click 'Refresh 24h Cap'.";
+  }
+  if (/BelowMinimumShares|0x1787|"Custom"\s*:\s*6023\b/i.test(raw)) {
+    return "Minimum mint, SOL Zap, or burn size is 1.0 whole share.";
+  }
+  if (/UnitsNonceMismatch|0x1788|"Custom"\s*:\s*6024\b/i.test(raw)) {
+    return "Vault recipe updated while signing. Click Refresh Chain and retry.";
+  }
+  if (/SlippageExceeded|0x178a|"Custom"\s*:\s*6026\b/i.test(raw)) {
+    return "Constituent amount shifted beyond slippage tolerance. Please retry.";
+  }
+  if (/RoleSeparationViolation|0x179d|"Custom"\s*:\s*6045\b/i.test(raw)) {
+    return "All 5 protocol role keys (Admin, Guardian, Keeper, Treasury, Host Fee) must be distinct addresses.";
+  }
+  if (/NoPendingAdminTransfer|0x179e|"Custom"\s*:\s*6046\b/i.test(raw)) {
+    return "Connected wallet does not match an active pending 2-step admin transfer.";
+  }
+  if (/MathOverflow|0x179f|"Custom"\s*:\s*6047\b/i.test(raw)) {
+    return "Transaction exceeded checked integer math bounds.";
+  }
+  if (/insufficient funds|0x1\b/i.test(raw)) {
+    return "Insufficient token balance in wallet for this transaction. Check your available share or constituent balance.";
   }
   if (/Blockhash not found|block height exceeded/i.test(raw)) {
     return "Transaction blockhash expired while waiting for signature. Please try again.";

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readFile } from "node:fs/promises";
-import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
+import {
+  ComputeBudgetProgram,
+  Connection,
+  PublicKey,
+  Transaction,
+  TransactionInstruction,
+} from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
@@ -8,7 +13,13 @@ import {
   createMintToInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
+import { loadOperatorKeypair } from "@/lib/server/devnet-operator";
 import { boundedJson, requestGuard } from "@/lib/server/http";
+import {
+  getMultipleAccountsInfoChunked,
+  packInstructionGroups,
+  sendAndConfirmServerTxHttp,
+} from "@/lib/solana/tx-executor";
 import {
   DEVNET_GENESIS_HASH,
   SHARE_SCALE,
@@ -19,21 +30,6 @@ import {
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
-
-async function loadOperatorKeypair(): Promise<Keypair | null> {
-  if (process.env.DEVNET_OPERATOR_SECRET) {
-    const parsed = JSON.parse(process.env.DEVNET_OPERATOR_SECRET);
-    if (Array.isArray(parsed) && parsed.length === 64) {
-      return Keypair.fromSecretKey(Uint8Array.from(parsed));
-    }
-  }
-  try {
-    const raw = JSON.parse(await readFile("protocol/.keys/devnet-operator.json", "utf8"));
-    return Keypair.fromSecretKey(Uint8Array.from(raw));
-  } catch {
-    return null;
-  }
-}
 
 export async function POST(req: NextRequest) {
   const blocked = requestGuard(req, 15);
@@ -87,54 +83,68 @@ export async function POST(req: NextRequest) {
     const grossShares = BigInt(sharesCount) * SHARE_SCALE;
 
     const activeSpecs = basket.constituents.filter((c) => !c.writtenOff);
-    const latest = await connection.getLatestBlockhash("confirmed");
-    const transactions: string[] = [];
+    const destAtas = activeSpecs.map((c) =>
+      getAssociatedTokenAddressSync(
+        new PublicKey(c.mint),
+        owner,
+        false,
+        c.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID,
+      ),
+    );
+    const existingAtas = await getMultipleAccountsInfoChunked(connection, destAtas, 100);
 
-    // Chunk into batches of 6 constituents so each partial-signed tx stays well below 1232B
-    const CHUNK = 6;
-    for (let i = 0; i < activeSpecs.length; i += CHUNK) {
-      const slice = activeSpecs.slice(i, i + CHUNK);
-      const tx = new Transaction();
-      for (const c of slice) {
-        const mintPk = new PublicKey(c.mint);
-        const prog = c.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
-        const dest = getAssociatedTokenAddressSync(mintPk, owner, false, prog);
-        const needed =
-          computeConstituentAmount(grossShares, c.baseUnits, basket.kScale, true) * 2n +
-          1_000n;
-        tx.add(
+    const ixGroups: TransactionInstruction[][] = [];
+    activeSpecs.forEach((c, idx) => {
+      const mintPk = new PublicKey(c.mint);
+      const prog = c.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
+      const dest = destAtas[idx];
+      const needed =
+        computeConstituentAmount(grossShares, c.baseUnits, basket.kScale, true) * 2n +
+        1_000n;
+      const group: TransactionInstruction[] = [];
+      if (!existingAtas[idx]) {
+        group.push(
           createAssociatedTokenAccountIdempotentInstruction(
-            owner,
-            dest,
-            owner,
-            mintPk,
-            prog,
-          ),
-        );
-        tx.add(
-          createMintToInstruction(
-            mintPk,
-            dest,
             operator.publicKey,
-            needed,
-            [],
+            dest,
+            owner,
+            mintPk,
             prog,
           ),
         );
       }
-      tx.feePayer = owner;
-      tx.recentBlockhash = latest.blockhash;
-      tx.partialSign(operator);
-      transactions.push(
-        tx.serialize({ requireAllSignatures: false }).toString("base64"),
+      group.push(
+        createMintToInstruction(
+          mintPk,
+          dest,
+          operator.publicKey,
+          needed,
+          [],
+          prog,
+        ),
       );
-    }
+      ixGroups.push(group);
+    });
+
+    // Execute 100% server-side in parallel batches without splitting [CreateATA, MintTo] pairs (0 wallet popups!)
+    const batches = packInstructionGroups(ixGroups, 10);
+
+    const signatures = await Promise.all(
+      batches.map((batch) => {
+        const tx = new Transaction().add(
+          ComputeBudgetProgram.setComputeUnitLimit({ units: 350_000 }),
+          ...batch,
+        );
+        return sendAndConfirmServerTxHttp(connection, tx, [operator]);
+      }),
+    );
 
     return NextResponse.json(
       {
+        ok: true,
+        fundedOnServer: true,
         network: "devnet",
-        transactions,
-        lastValidBlockHeight: latest.lastValidBlockHeight,
+        signatures,
         constituentsFunded: activeSpecs.length,
         sharesFundedApprox: sharesCount * 2,
       },
@@ -146,7 +156,7 @@ export async function POST(req: NextRequest) {
         error:
           err instanceof Error
             ? err.message
-            : "Unable to prepare devnet faucet batch.",
+            : "Unable to fund devnet faucet constituents.",
       },
       { status: 503 },
     );

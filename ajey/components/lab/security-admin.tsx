@@ -189,6 +189,15 @@ export default function SecurityAdminConsole({
     return () => clearTimeout(t);
   }, [loadGovernance]);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setError("");
+      setLastTx(null);
+      setProposedAdminInput("");
+    }, 0);
+    return () => clearTimeout(t);
+  }, [connectedAddress]);
+
   const cfg = data?.config;
   const gov = data?.governance;
   const fees = data?.feeAccounts;
@@ -614,6 +623,15 @@ export default function SecurityAdminConsole({
           </div>
         </div>
 
+        {readyBaskets.length > 0 &&
+          readyBaskets.every((b) => BigInt(b.pendingFeeShares || "0") <= 0n) && (
+            <div className="lab-alert-info" role="status">
+              All previously accrued vault fees are harvested (0 pending shares). Run a SOL Zap or
+              Atomic Mint on Vaults &amp; Trade to accrue fresh 60/40 fee shares, then click
+              Harvest 60/40 here from any wallet.
+            </div>
+          )}
+
         <div className="lab-table-wrap">
           <table className="lab-table tabular-nums">
             <thead>
@@ -629,7 +647,12 @@ export default function SecurityAdminConsole({
             </thead>
             <tbody>
               {readyBaskets.map((b) => {
-                const pendingNum = Number(BigInt(b.pendingFeeShares)) / Number(SHARE_SCALE);
+                const pendingRaw = BigInt(b.pendingFeeShares || "0");
+                const pendingNum = Number(pendingRaw) / Number(SHARE_SCALE);
+                const pendingDisplay =
+                  pendingRaw > 0n && pendingNum < 0.0001
+                    ? pendingNum.toFixed(6)
+                    : pendingNum.toFixed(4);
                 const harvestedUsd =
                   ((Number(BigInt(b.harvestedCreatorFeeShares)) +
                     Number(BigInt(b.harvestedTreasuryFeeShares))) /
@@ -671,12 +694,17 @@ export default function SecurityAdminConsole({
                       </a>
                     </td>
                     <td className="num">${harvestedUsd.toFixed(2)}</td>
-                    <td className="num">{pendingNum.toFixed(4)}</td>
+                    <td className="num">{pendingDisplay}</td>
                     <td className="num">
                       <button
                         type="button"
                         className="row-add-btn"
-                        disabled={Boolean(busy) || pendingNum <= 0}
+                        disabled={Boolean(busy) || pendingRaw <= 0n}
+                        title={
+                          pendingRaw <= 0n
+                            ? "No unharvested fees pending — Zap or Mint this vault first"
+                            : `Harvest accrued fee shares for ${b.symbol}`
+                        }
                         onClick={() => void handleHarvestVaultFees(b)}
                       >
                         Harvest 60/40

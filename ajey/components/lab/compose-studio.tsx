@@ -35,6 +35,7 @@ import {
   type XrayTraceItem,
 } from "./attribution";
 import {
+  cleanDraftSymbol,
   computeDraftTelemetry,
   formatCompactUsd,
   formatTokenPrice,
@@ -203,6 +204,17 @@ export default function ComposeStudio({
   const submittingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const pendingDraftIdRef = useRef<{ sig: string; basketId: bigint } | null>(null);
+
+  // Isolate transient launch receipt & errors whenever connected wallet changes
+  useEffect(() => {
+    pendingDraftIdRef.current = null;
+    const t = setTimeout(() => {
+      setLaunchedReceipt(null);
+      setDeployError("");
+      setBtError("");
+    }, 0);
+    return () => clearTimeout(t);
+  }, [address]);
 
   function cancelDeploy() {
     abortRef.current?.abort();
@@ -375,12 +387,7 @@ export default function ComposeStudio({
       const connection = makeBrowserRpcConnection();
       const creatorPk = new PublicKey(address);
       const cleanName = draft.name.trim().slice(0, 32) || "Custom Meme Index";
-      const cleanSymbol =
-        draft.ticker
-          .trim()
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, "")
-          .slice(0, 10) || "MEME";
+      const cleanSymbol = cleanDraftSymbol(draft.ticker, "META");
 
       // Reuse deterministic draft basketId across retries so a retry never spawns duplicate vaults or double-pays rent
       const draftSig = `${address}:${cleanName}:${cleanSymbol}:${constituents.map((c) => c.mint.toBase58()).join(",")}`;

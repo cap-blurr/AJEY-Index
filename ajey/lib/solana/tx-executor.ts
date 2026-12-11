@@ -1,5 +1,6 @@
 import {
   Connection,
+  Keypair,
   PublicKey,
   Transaction,
   VersionedTransaction,
@@ -85,7 +86,7 @@ export async function confirmSignatureHttp(
       if (done) return done;
 
       // Check expiry every 2nd poll after initial landing window
-      if (i > 0) {
+      if (i > 0 && i % 2 === 1) {
         const currentHeight = await connection.getBlockHeight("confirmed");
         if (currentHeight > lastValidBlockHeight) {
           // One final status check so a tx that landed on the final slot is never misreported as expired
@@ -183,12 +184,26 @@ export async function signSendAndConfirmHttp<T extends SignableTx>(params: {
     maxRetries: 3,
   });
   params.onStatus?.(`Confirming on Devnet (${signature.slice(0, 8)}…)…`);
-  await confirmSignatureHttp(
-    params.connection,
-    signature,
-    params.lastValidBlockHeight,
-    { signal: params.signal },
-  );
+  try {
+    await confirmSignatureHttp(
+      params.connection,
+      signature,
+      params.lastValidBlockHeight,
+      { signal: params.signal },
+    );
+  } catch (err) {
+    if (params.walletAddress && params.label) {
+      recordWalletActivity(params.walletAddress, {
+        signature,
+        label: params.label,
+        status: "failed",
+        timestamp: Date.now(),
+        wallet: params.walletAddress,
+        basketAddress: params.basketAddress,
+      });
+    }
+    throw err;
+  }
   if (params.walletAddress && params.label) {
     recordWalletActivity(params.walletAddress, {
       signature,
@@ -200,6 +215,79 @@ export async function signSendAndConfirmHttp<T extends SignableTx>(params: {
     });
   }
   return signature;
+}
+
+export type ServerTxConn = HttpStatusConn & {
+  getLatestBlockhash: (
+    commitment?: "confirmed" | "finalized" | "processed",
+  ) => Promise<{ blockhash: string; lastValidBlockHeight: number }>;
+  sendRawTransaction: (
+    rawTransaction: Buffer | Uint8Array | Array<number>,
+    options?: { skipPreflight?: boolean; maxRetries?: number },
+  ) => Promise<string>;
+};
+
+/**
+ * Pure HTTP server-side transaction sender & confirmer.
+ * Eliminates `@solana/web3.js` `sendAndConfirmTransaction()`, which opens a WebSocket
+ * `signatureSubscribe` that can stall and exceed Vercel's 30s serverless function limit.
+ */
+export async function sendAndConfirmServerTxHttp(
+  connection: ServerTxConn,
+  tx: Transaction | VersionedTransaction,
+  signers: Keypair[],
+  opts?: {
+    lastValidBlockHeight?: number;
+    pollIntervalMs?: number;
+    maxPolls?: number;
+    skipPreflight?: boolean;
+  },
+): Promise<string> {
+  let lastValidBlockHeight = opts?.lastValidBlockHeight;
+  if (tx instanceof Transaction) {
+    const latest = await connection.getLatestBlockhash("confirmed");
+    tx.feePayer = tx.feePayer ?? signers[0]?.publicKey;
+    tx.recentBlockhash = latest.blockhash;
+    tx.sign(...signers);
+    lastValidBlockHeight = latest.lastValidBlockHeight;
+  } else {
+    if (lastValidBlockHeight === undefined) {
+      const latest = await connection.getLatestBlockhash("confirmed");
+      lastValidBlockHeight = latest.lastValidBlockHeight;
+    }
+    tx.sign(signers);
+  }
+  const raw = tx.serialize();
+  const signature = await connection.sendRawTransaction(raw, {
+    skipPreflight: opts?.skipPreflight ?? false,
+    maxRetries: 3,
+  });
+  await confirmSignatureHttp(connection, signature, lastValidBlockHeight, {
+    pollIntervalMs: opts?.pollIntervalMs ?? 900,
+    maxPolls: opts?.maxPolls ?? 45,
+  });
+  return signature;
+}
+
+/**
+ * Packs indivisible instruction groups (e.g. `[CreateATA(dest), MintTo(dest)]`) into
+ * bounded transaction batches without ever splitting a dependent group across two
+ * concurrent transactions.
+ */
+export function packInstructionGroups<T>(groups: T[][], maxPerBatch = 10): T[][] {
+  const safeMax = Math.max(2, maxPerBatch);
+  const batches: T[][] = [];
+  let current: T[] = [];
+  for (const group of groups) {
+    if (group.length === 0) continue;
+    if (current.length > 0 && current.length + group.length > safeMax) {
+      batches.push(current);
+      current = [];
+    }
+    current.push(...group);
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
 }
 
 export async function getMultipleAccountsInfoChunked<T = AccountInfo<Buffer> | null>(

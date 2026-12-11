@@ -1,6 +1,6 @@
 "use client";
 import { Slider } from "@/components/ui/slider";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -12,8 +12,6 @@ import {
 } from "lucide-react";
 import { indexes, type Position } from "@/lib/index-engine";
 import {
-  initialLending,
-  parseLending,
   lendingAction,
   health,
   LTV,
@@ -36,31 +34,22 @@ const labels: Record<Action, string> = {
   repay: "Repay USDC",
 };
 export default function Lending({
+  state,
   positions,
   onExplore,
   onUpdate,
 }: {
+  state: LendingState;
   positions: Position[];
   onExplore: () => void;
   onUpdate: (s: LendingState) => void;
 }) {
-  const [state, setState] = useState(initialLending),
-    [ready, setReady] = useState(false),
-    [market, setMarket] = useState("ajey500"),
+  const [market, setMarket] = useState("ajey500"),
     [price, setPrice] = useState(1),
     [action, setAction] = useState<Action>("collateral"),
     [amount, setAmount] = useState(""),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
-  useEffect(() => {
-    try {
-      const s = parseLending(
-        JSON.parse(localStorage.getItem("ajey-lending-v1") || "null"),
-      );
-      setState(s);
-    } catch {}
-    setReady(true);
-  }, []);
   function commit() {
     try {
       if (!/^\d+(\.\d{1,2})?$/.test(amount))
@@ -73,8 +62,6 @@ export default function Lending({
         receipts,
         price,
       );
-      localStorage.setItem("ajey-lending-v1", JSON.stringify(next));
-      setState(next);
       onUpdate(next);
       setAmount("");
       setError("");
@@ -343,7 +330,7 @@ export default function Lending({
               {message}
             </p>
           )}
-          <button className="primary full" disabled={!ready} onClick={commit}>
+          <button className="primary full" onClick={commit}>
             Simulate {action === "collateral" ? "collateral deposit" : action}{" "}
             <ArrowUpRight size={16} />
           </button>

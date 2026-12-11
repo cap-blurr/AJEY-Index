@@ -34,11 +34,16 @@ import {
   type XrayTraceItem,
 } from "./attribution";
 import {
+  cleanDraftSymbol,
   computeDraftTelemetry,
+  computeMaxBurnableSharesUi,
+  findBasketByFocusQuery,
   formatCompactUsd,
   MIN_BASKET_CONSTITUENTS,
+  shouldShowStagedDraftBanner,
   type BasketDraft,
 } from "./basket-state";
+import { parseUnits } from "@/lib/solana/amounts";
 import {
   makeBrowserRpcConnection,
   recordWalletActivity,
@@ -259,7 +264,9 @@ export default function VaultDesk({
   const [vaultFilter, setVaultFilter] = useState("");
   const [door, setDoor] = useState<"zap" | "mint" | "redeem">("zap");
   const [zapSol, setZapSol] = useState("0.1");
-  const [shareInput, setShareInput] = useState("5");
+  const [mintSharesInput, setMintSharesInput] = useState("5");
+  const [burnSharesInput, setBurnSharesInput] = useState("2");
+  const [draftDismissed, setDraftDismissed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyPhase, setBusyPhase] = useState("");
   const [error, setError] = useState("");
@@ -268,29 +275,37 @@ export default function VaultDesk({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [txLog, setTxLog] = useState<TxJournalItem[]>([]);
   const submittingRef = useRef(false);
+  const loadSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const appliedFocusRef = useRef<string>("");
   const pendingDraftIdRef = useRef<{ sig: string; basketId: bigint } | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
+  // Isolate local transaction journal and transient errors across wallet switches
+  useEffect(() => {
+    pendingDraftIdRef.current = null;
+    const t = setTimeout(() => {
+      setTxLog([]);
+      setError("");
+      setDraftDismissed(false);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [address]);
+
   const loadState = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const qs = address ? `?owner=${encodeURIComponent(address)}` : "";
       const res = await fetch(`/api/v2/baskets${qs}`, { cache: "no-store" });
       const json = (await res.json()) as ApiV2State & { error?: string };
       if (!res.ok) throw new Error(json.error || "Unable to fetch v2 vault state.");
+      if (seq !== loadSeqRef.current) return;
       setState(json);
       setSelectedAddress((prev) => {
         const cleanFocus = (focusVaultQuery ?? "").trim();
         if (cleanFocus && appliedFocusRef.current !== cleanFocus) {
-          const q = cleanFocus.toLowerCase();
-          const matched = json.baskets.find(
-            (b) =>
-              b.address.toLowerCase() === q ||
-              b.id.toLowerCase() === q ||
-              b.symbol.toLowerCase() === q,
-          );
+          const matched = findBasketByFocusQuery(json.baskets, cleanFocus);
           if (matched) {
             appliedFocusRef.current = cleanFocus;
             return matched.address;
@@ -302,9 +317,12 @@ export default function VaultDesk({
       });
       setError("");
     } catch (e) {
+      if (seq !== loadSeqRef.current) return;
       setError(e instanceof Error ? e.message : "Failed to load devnet vaults.");
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [address, focusVaultQuery]);
 
@@ -435,9 +453,13 @@ export default function VaultDesk({
       const liveSolUsd = state.solPriceUsd && state.solPriceUsd > 1 ? state.solPriceUsd : 155;
       const netUsd = solVal * liveSolUsd * 0.995;
       const nav = Math.max(selectedBasket.navPerShareUsd, 0.01);
-      const startShares = BigInt(
-        Math.max(1_000_000, Math.round((netUsd / nav) * Number(SHARE_SCALE))),
-      );
+      if (netUsd < nav) {
+        const minSol = Math.ceil((nav / (liveSolUsd * 0.995)) * 1000) / 1000;
+        throw new Error(
+          `Minimum SOL Zap for 1.0 ${selectedBasket.symbol} share is ${minSol.toFixed(3)} SOL.`,
+        );
+      }
+      const startShares = BigInt(Math.round((netUsd / nav) * Number(SHARE_SCALE)));
       const minShares = (startShares * 9_800n) / 10_000n;
       const orderId = BigInt(nowMsSafe());
 
@@ -523,29 +545,55 @@ export default function VaultDesk({
     submittingRef.current = true;
     const ctrl = beginTx();
     setError("");
-    setBusyPhase("Preparing Devnet constituent faucet batch…");
+    setBusyPhase(`Funding all ${selectedBasket.constituents.length} Devnet test tokens…`);
     try {
-      const connection = makeBrowserRpcConnection();
       const res = await fetch("/api/devnet/v2-faucet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           address,
           basketPda: selectedBasket.address,
-          sharesTarget: Math.max(25, Number(shareInput) || 25),
+          sharesTarget: Math.max(25, Number(mintSharesInput) || 25),
         }),
       });
       const json = (await res.json()) as {
+        ok?: boolean;
+        fundedOnServer?: boolean;
+        signatures?: string[];
         transactions?: string[];
         lastValidBlockHeight?: number;
         constituentsFunded?: number;
         error?: string;
       };
-      const txs = json.transactions;
-      if (!res.ok || !txs?.length) {
+      if (!res.ok) {
         throw new Error(json.error || "Faucet unavailable.");
       }
 
+      if (json.fundedOnServer) {
+        const firstSig = json.signatures?.[0];
+        if (firstSig) {
+          recordSig(firstSig, `1-Click Devnet Faucet (${selectedBasket.symbol})`);
+          recordWalletActivity(address, {
+            signature: firstSig,
+            label: `Devnet Faucet (${json.constituentsFunded ?? selectedBasket.constituents.length} ${selectedBasket.symbol} tokens)`,
+            status: "confirmed",
+            timestamp: nowMsSafe(),
+            wallet: address,
+            basketAddress: selectedBasket.address,
+          });
+        }
+        onNotify(
+          `Funded all ${json.constituentsFunded ?? selectedBasket.constituents.length} ${selectedBasket.symbol} test constituents on Devnet!`,
+        );
+        await loadState();
+        return;
+      }
+
+      const txs = json.transactions;
+      if (!txs?.length) {
+        throw new Error(json.error || "Faucet unavailable.");
+      }
+      const connection = makeBrowserRpcConnection();
       for (let i = 0; i < txs.length; i++) {
         const tx = Transaction.from(Buffer.from(txs[i], "base64"));
         const sig = await signSendAndConfirmHttp({
@@ -580,9 +628,16 @@ export default function VaultDesk({
     if (!address) return onConnectWallet();
     if (!selectedBasket) return;
 
-    const whole = Number(shareInput);
-    if (!Number.isFinite(whole) || whole < 1 || whole > 5_000) {
-      setError("Minimum atomic mint is 1.0 whole share.");
+    let grossShares: bigint;
+    try {
+      grossShares = parseUnits(mintSharesInput.trim(), 6);
+    } catch {
+      setError("Enter a valid share amount (up to 6 decimal places).");
+      return;
+    }
+    const whole = Number(grossShares) / Number(SHARE_SCALE);
+    if (grossShares < SHARE_SCALE || whole > 5_000) {
+      setError("Minimum atomic mint is 1.0 whole share (max 5,000 shares per tx).");
       return;
     }
 
@@ -594,7 +649,6 @@ export default function VaultDesk({
       const connection = makeBrowserRpcConnection();
       const userPk = new PublicKey(address);
       const decoded = toDecodedBasket(selectedBasket);
-      const grossShares = BigInt(Math.round(whole * Number(SHARE_SCALE)));
       const { preIxs, ix } = buildMintBasketIx({
         user: userPk,
         basket: decoded,
@@ -677,9 +731,30 @@ export default function VaultDesk({
     if (!address) return onConnectWallet();
     if (!selectedBasket) return;
 
-    const whole = Number(shareInput);
-    if (!Number.isFinite(whole) || whole < 1) {
+    let burnShares: bigint;
+    try {
+      burnShares = parseUnits(burnSharesInput.trim(), 6);
+    } catch {
+      setError("Enter a valid share amount to burn (up to 6 decimal places).");
+      return;
+    }
+    if (burnShares < SHARE_SCALE) {
       setError("Minimum burn size is 1.0 whole share.");
+      return;
+    }
+    const whole = burnSharesInput.trim();
+    const availRaw = BigInt(selectedBasket.userShareBalance || "0");
+    if (availRaw < SHARE_SCALE) {
+      setError(
+        `You hold ${formatShares(availRaw)} ${selectedBasket.symbol} shares (minimum burn is 1.0 whole share).`,
+      );
+      return;
+    }
+    if (burnShares > availRaw) {
+      const maxUi = computeMaxBurnableSharesUi(availRaw) ?? "1";
+      setError(
+        `You hold ${formatShares(availRaw)} ${selectedBasket.symbol} shares (net of mint fee). Click Max (${maxUi}) or enter up to ${maxUi} shares.`,
+      );
       return;
     }
 
@@ -691,7 +766,6 @@ export default function VaultDesk({
       const connection = makeBrowserRpcConnection();
       const redeemerPk = new PublicKey(address);
       const decoded = toDecodedBasket(selectedBasket);
-      const burnShares = BigInt(Math.round(whole * Number(SHARE_SCALE)));
       const claimNonce = BigInt(nowMsSafe());
 
       const burn = buildBurnForClaimIx({
@@ -760,12 +834,78 @@ export default function VaultDesk({
     }
   }
 
+  async function handleClaimOpenClaim(claim: ApiV2State["userClaims"][number]) {
+    if (submittingRef.current || !address || !state) return;
+    const targetBasket = state.baskets.find((b) => b.address === claim.basket);
+    if (!targetBasket) return;
+
+    submittingRef.current = true;
+    const ctrl = beginTx();
+    setError("");
+    setBusyPhase(`Claiming remaining ${targetBasket.symbol} constituent slices…`);
+    try {
+      const connection = makeBrowserRpcConnection();
+      const redeemerPk = new PublicKey(address);
+      const decoded = toDecodedBasket(targetBasket);
+      const remainingIndices = decoded.constituents
+        .map((c, idx) =>
+          c.writtenOff || (claim.claimedBitmap & (1 << idx)) !== 0 ? -1 : idx,
+        )
+        .filter((idx) => idx >= 0);
+
+      const CHUNK = 6;
+      for (let i = 0; i < remainingIndices.length; i += CHUNK) {
+        const batchIdx = remainingIndices.slice(i, i + CHUNK);
+        const claimStep = buildClaimConstituentsIx({
+          caller: redeemerPk,
+          redeemer: redeemerPk,
+          basket: decoded,
+          claimPda: new PublicKey(claim.address),
+          indices: batchIdx,
+        });
+        const builtClaim = await finalizeUnsignedTx(connection, redeemerPk, [
+          ...claimStep.ataInitIxs,
+          claimStep.ix,
+        ]);
+        const label = `Claim ${targetBasket.symbol} Slices (${i + 1}–${Math.min(i + CHUNK, remainingIndices.length)})`;
+        const claimSig = await signSendAndConfirmHttp({
+          connection,
+          tx: builtClaim.transaction,
+          lastValidBlockHeight: builtClaim.lastValidBlockHeight,
+          signTransaction,
+          walletAddress: address,
+          label,
+          basketAddress: targetBasket.address,
+          signal: ctrl.signal,
+          onStatus: (s) => setBusyPhase(`${label}: ${s}`),
+        });
+        recordSig(claimSig, label);
+      }
+      onNotify(`Claimed all remaining ${targetBasket.symbol} constituents + rent refund.`);
+      await loadState();
+    } catch (e) {
+      setError(formatSolanaTxError(e));
+    } finally {
+      abortRef.current = null;
+      setBusyPhase("");
+      submittingRef.current = false;
+    }
+  }
+
   async function handleDeployDraftVault() {
     if (submittingRef.current) return;
     if (!address) return onConnectWallet();
     if (!state || !state.testMints.length) return;
-    if (draft.items.length < MIN_BASKET_CONSTITUENTS) {
-      setError(`Stage at least ${MIN_BASKET_CONSTITUENTS} tokens in Discover or Create first.`);
+    const telemetry = computeDraftTelemetry(draft);
+    if (
+      !telemetry.meetsMinimumCount ||
+      !telemetry.meetsMinEffectiveN ||
+      !telemetry.atomicNormal.fitsAtomicTx ||
+      telemetry.rejectedCount > 0
+    ) {
+      setError(
+        `Custom vault launch requires ${MIN_BASKET_CONSTITUENTS}–20 tokens, Effective N ≥ 4.0, ≤64 accounts, and 0 active authorities.`,
+      );
       return;
     }
 
@@ -776,7 +916,6 @@ export default function VaultDesk({
     try {
       const connection = makeBrowserRpcConnection();
       const creatorPk = new PublicKey(address);
-      const telemetry = computeDraftTelemetry(draft);
 
       const livePxByDevnet = new Map<string, number>();
       for (const b of state.baskets) {
@@ -811,16 +950,16 @@ export default function VaultDesk({
       const weightSum = rawWeights.reduce((s, w) => s + w, 0) || 1;
 
       const cleanName = draft.name.trim().slice(0, 32) || "Custom Meta Index";
-      const cleanSymbol =
-        draft.ticker
-          .trim()
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, "")
-          .slice(0, 10) || "META";
+      const cleanSymbol = cleanDraftSymbol(draft.ticker, "META");
 
       const constituents = paired.map((p, idx) => {
         const w = rawWeights[idx] / weightSum;
-        const px = Math.max(livePxByDevnet.get(p.tm.mint) ?? p.tm.referencePriceUsd, 0.000001);
+        const livePx =
+          livePxByDevnet.get(p.tm.mint) ??
+          (p.tm.mainnetMint === p.draftMint && p.draftPrice > 0
+            ? p.draftPrice
+            : p.tm.referencePriceUsd);
+        const px = Math.max(livePx, 0.000001);
         const rawUnits = Math.max(100, Math.round(((1.0 * w) / px) * 10 ** p.tm.decimals));
         return {
           mint: new PublicKey(p.tm.mint),
@@ -1084,6 +1223,18 @@ export default function VaultDesk({
   const userSolUi = state ? Number(BigInt(state.userSolLamports || "0")) / 1e9 : 0;
   const liveSolUsd = state?.solPriceUsd && state.solPriceUsd > 1 ? state.solPriceUsd : 155;
   const isMintPaused = Boolean(state?.config?.mintPaused);
+  const maxBurnUi = selectedBasket
+    ? computeMaxBurnableSharesUi(selectedBasket.userShareBalance)
+    : null;
+  const showStagedBanner = Boolean(
+    state?.deployed &&
+      !draftDismissed &&
+      shouldShowStagedDraftBanner({
+        draft,
+        connectedAddress: address,
+        deployedBaskets: state.baskets,
+      }),
+  );
 
   return (
     <div className="lab-workspace">
@@ -1137,7 +1288,7 @@ export default function VaultDesk({
         </div>
       )}
 
-      {draft.items.length >= MIN_BASKET_CONSTITUENTS && state?.deployed && (
+      {showStagedBanner && (
         <div className="staged-recipe-banner">
           <div>
             <strong>
@@ -1150,14 +1301,24 @@ export default function VaultDesk({
               creator) · Stream {(draft.streamingFeeBps / 100).toFixed(2)}%/yr
             </span>
           </div>
-          <button
-            type="button"
-            className="lab-btn-primary"
-            disabled={Boolean(busyPhase)}
-            onClick={() => void handleDeployDraftVault()}
-          >
-            <Sparkles size={14} /> Deploy Custom Vault (1 Sig)
-          </button>
+          <div className="lab-header-actions">
+            <button
+              type="button"
+              className="lab-btn-primary"
+              disabled={Boolean(busyPhase)}
+              onClick={() => void handleDeployDraftVault()}
+            >
+              <Sparkles size={14} /> Deploy Custom Vault (1 Sig)
+            </button>
+            <button
+              type="button"
+              className="lab-btn-ghost compact"
+              onClick={() => setDraftDismissed(true)}
+              aria-label="Dismiss staged draft banner"
+            >
+              <X size={13} /> Hide
+            </button>
+          </div>
         </div>
       )}
 
@@ -1528,16 +1689,16 @@ export default function VaultDesk({
                         step="1"
                         min="1"
                         max="5000"
-                        value={shareInput}
-                        onChange={(e) => setShareInput(e.target.value)}
+                        value={mintSharesInput}
+                        onChange={(e) => setMintSharesInput(e.target.value)}
                         className="lab-input tabular-nums"
                       />
                       {["5", "10", "25", "100"].map((p) => (
                         <button
                           key={p}
                           type="button"
-                          className={shareInput === p ? "chip active" : "chip"}
-                          onClick={() => setShareInput(p)}
+                          className={mintSharesInput === p ? "chip active" : "chip"}
+                          onClick={() => setMintSharesInput(p)}
                         >
                           {p} Shares
                         </button>
@@ -1550,7 +1711,7 @@ export default function VaultDesk({
                         disabled={Boolean(busyPhase) || !state.deployed}
                         onClick={() => void handleJudgeFaucet()}
                       >
-                        <Sparkles size={14} /> 1. Devnet Test Faucet
+                        <Sparkles size={14} /> 1. 1-Click Devnet Faucet
                       </button>
                       <button
                         type="button"
@@ -1563,7 +1724,8 @@ export default function VaultDesk({
                         }
                         onClick={() => void handleAtomicMint()}
                       >
-                        <Layers size={14} /> 2. Atomic Mint {shareInput} {selectedBasket.symbol}
+                        <Layers size={14} /> 2. Atomic Mint {mintSharesInput}{" "}
+                        {selectedBasket.symbol}
                       </button>
                     </div>
                   </div>
@@ -1583,24 +1745,70 @@ export default function VaultDesk({
                         {selectedBasket.symbol}
                       </span>
                     </div>
-                    <input
-                      id="burn-share-input"
-                      type="number"
-                      step="1"
-                      min="1"
-                      value={shareInput}
-                      onChange={(e) => setShareInput(e.target.value)}
-                      className="lab-input tabular-nums"
-                    />
+                    <div className="preset-row">
+                      <input
+                        id="burn-share-input"
+                        type="number"
+                        step="0.1"
+                        min="1"
+                        value={burnSharesInput}
+                        onChange={(e) => setBurnSharesInput(e.target.value)}
+                        className="lab-input tabular-nums"
+                      />
+                      {["1", "2", "5"].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={burnSharesInput === p ? "chip active" : "chip"}
+                          onClick={() => setBurnSharesInput(p)}
+                        >
+                          {p} Shares
+                        </button>
+                      ))}
+                      {maxBurnUi && (
+                        <button
+                          type="button"
+                          className={burnSharesInput === maxBurnUi ? "chip active" : "chip"}
+                          onClick={() => setBurnSharesInput(maxBurnUi)}
+                        >
+                          Max ({maxBurnUi})
+                        </button>
+                      )}
+                    </div>
                     <button
                       type="button"
                       className="lab-btn-primary full-width"
                       disabled={Boolean(busyPhase) || !state.deployed}
                       onClick={() => void handleBurnAndClaim()}
                     >
-                      <Flame size={15} /> Burn {shareInput} {selectedBasket.symbol} &amp; Claim
-                      Constituents
+                      <Flame size={15} /> Burn {burnSharesInput} {selectedBasket.symbol} &amp;
+                      Claim Constituents
                     </button>
+                  </div>
+                )}
+
+                {state.userClaims.length > 0 && (
+                  <div className="open-claims-box tabular-nums">
+                    <h3 className="lab-h3">Your Open Redemption Claims</h3>
+                    {state.userClaims.map((cl) => {
+                      const bMatch = state.baskets.find((b) => b.address === cl.basket);
+                      return (
+                        <div key={cl.address} className="open-order-row">
+                          <span>
+                            {bMatch ? `$${bMatch.symbol}` : cl.basket.slice(0, 6)} · Claim #
+                            {cl.claimNonce}
+                          </span>
+                          <button
+                            type="button"
+                            className="row-add-btn"
+                            disabled={Boolean(busyPhase)}
+                            onClick={() => void handleClaimOpenClaim(cl)}
+                          >
+                            Claim Constituents
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
 

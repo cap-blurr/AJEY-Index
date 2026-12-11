@@ -7,6 +7,7 @@ import { ArrowRight, ArrowUpRight, RefreshCw } from "lucide-react";
 import { useAppShell } from "@/components/app/app-shell";
 import MarketTerminal from "@/components/market-terminal";
 import { HostState } from "@/components/app/hosts";
+import { indexes } from "@/lib/index-engine";
 
 const Lending = dynamic(() => import("@/components/lending"), {
   loading: () => <div className="market-loading">Loading paper lending…</div>,
@@ -44,7 +45,10 @@ function SandboxContent() {
     openWalletModal,
     signTransaction,
     positions,
+    setPositions,
+    lending,
     setLending,
+    notify,
   } = useAppShell();
 
   const [pools, setPools] = useState<Pool[]>([]);
@@ -131,8 +135,23 @@ function SandboxContent() {
 
       {tab === "lending" && (
         <Lending
+          state={lending}
           positions={positions}
-          onExplore={() => router.push("/app/discover")}
+          onExplore={() => {
+            const nowIso = new Date().toISOString();
+            setPositions((prev) => [
+              ...prev,
+              ...indexes.map((ix, idx) => ({
+                id: `paper-${Date.now()}-${idx}`,
+                indexId: ix.id,
+                name: ix.name,
+                amount: 100_000, // $1,000.00 in cents -> 1,000.00 simulated receipts
+                date: nowIso,
+                holdings: ix.holdings,
+              })),
+            ]);
+            notify("Minted 1,000 simulated paper receipts per index — ready to supply as collateral.");
+          }}
           onUpdate={setLending}
         />
       )}

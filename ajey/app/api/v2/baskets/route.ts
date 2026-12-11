@@ -4,7 +4,6 @@ import {
   PublicKey,
   Transaction,
   TransactionInstruction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
@@ -23,8 +22,11 @@ import {
   fetchOnchainTokenPrices,
   fetchOnchainTokensMulti,
 } from "@/lib/coingecko/endpoints";
-import { getStarterMetaBySymbol } from "@/lib/starter-indexes";
-import { getMultipleAccountsInfoChunked } from "@/lib/solana/tx-executor";
+import { getStarterMetaBySymbol, resolveBasketRouteId } from "@/lib/starter-indexes";
+import {
+  getMultipleAccountsInfoChunked,
+  sendAndConfirmServerTxHttp,
+} from "@/lib/solana/tx-executor";
 import {
   DEVNET_GENESIS_HASH,
   K_ONE,
@@ -173,9 +175,7 @@ export async function GET(req: NextRequest) {
               }),
             );
           }
-          await sendAndConfirmTransaction(connection, tx, [operator], {
-            commitment: "confirmed",
-          });
+          await sendAndConfirmServerTxHttp(connection, tx, [operator]);
           // Reload refreshed basket accounts
           const refreshedInfos = await getMultipleAccountsInfoChunked(
             connection,
@@ -544,13 +544,18 @@ export async function GET(req: NextRequest) {
       totalPendingFeesUsd += pendingWhole * navPerShareUsd;
 
       const regMeta = regByPda.get(b.address);
-      const starterMeta = getStarterMetaBySymbol(b.symbol);
+      const starterMeta = regMeta
+        ? (getStarterMetaBySymbol(regMeta.id) ?? getStarterMetaBySymbol(b.symbol))
+        : undefined;
       const splCount = b.constituents.filter((c) => !c.isToken2022).length;
       const t22Count = b.constituents.filter((c) => c.isToken2022).length;
       const sharedOverhead = b.tier === 0 ? 14 : 12;
 
       return {
-        id: regMeta?.id ?? starterMeta?.id ?? b.address,
+        id: resolveBasketRouteId({
+          basketAddress: b.address,
+          registryId: regMeta?.id,
+        }),
         address: b.address,
         creator: b.creator,
         basketId: b.basketId.toString(),

@@ -173,6 +173,13 @@ export function getStarterMetaBySymbol(symbol: string): StarterIndexPack | undef
   return STARTER_MEME_INDEXES.find((s) => s.symbol.toUpperCase() === upper || s.id.toUpperCase() === upper);
 }
 
+export function resolveBasketRouteId(params: {
+  basketAddress: string;
+  registryId?: string | null;
+}): string {
+  return params.registryId?.trim() || params.basketAddress;
+}
+
 export function buildVaultSharePermalink(origin: string, vaultIdOrSymbol: string): string {
   return `${origin}/app/vaults/${encodeURIComponent(vaultIdOrSymbol)}`;
 }

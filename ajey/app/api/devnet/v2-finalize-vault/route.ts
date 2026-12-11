@@ -6,7 +6,6 @@ import {
   PublicKey,
   Transaction,
   TransactionInstruction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
@@ -16,7 +15,10 @@ import {
 import registryJson from "@/config/devnet-v2.json";
 import { loadOperatorKeypair } from "@/lib/server/devnet-operator";
 import { boundedJson, requestGuard } from "@/lib/server/http";
-import { getMultipleAccountsInfoChunked } from "@/lib/solana/tx-executor";
+import {
+  getMultipleAccountsInfoChunked,
+  sendAndConfirmServerTxHttp,
+} from "@/lib/solana/tx-executor";
 import {
   DEVNET_GENESIS_HASH,
   VAULT_V2_PROGRAM_ID,
@@ -95,22 +97,27 @@ export async function POST(req: NextRequest) {
       );
     });
 
-    const signatures: string[] = [];
+    const ataBatches: TransactionInstruction[][] = [];
     const CHUNK = 8;
     for (let i = 0; i < createIxs.length; i += CHUNK) {
-      const batch = createIxs.slice(i, i + CHUNK);
-      const tx = new Transaction().add(
-        ComputeBudgetProgram.setComputeUnitLimit({ units: 350_000 }),
-        ...batch,
-      );
-      const sig = await sendAndConfirmTransaction(connection, tx, [operator], {
-        commitment: "confirmed",
-      });
-      signatures.push(sig);
+      ataBatches.push(createIxs.slice(i, i + CHUNK));
     }
+    const ataSigs = await Promise.all(
+      ataBatches.map((batch) =>
+        sendAndConfirmServerTxHttp(
+          connection,
+          new Transaction().add(
+            ComputeBudgetProgram.setComputeUnitLimit({ units: 350_000 }),
+            ...batch,
+          ),
+          [operator],
+        ),
+      ),
+    );
+    const signatures: string[] = [...ataSigs];
 
     // For 9-20 coin custom vaults, register basket PDA + share mint + vault ATAs in the Keeper ALT
-    // so both Keeper JIT Zaps (~610B) and direct User Atomic Mints (~1,223B) fit <= 1,232B!
+    // so both Keeper JIT Zaps (~560B) and direct User Atomic Mints (~1,223B) fit <= 1,232B!
     let altExtendedCount = 0;
     if (basket.constituents.length > 8 && registry.keeperAltAddress) {
       try {
@@ -131,7 +138,7 @@ export async function POST(req: NextRequest) {
             altRes.value.state.addresses.length + desired.length <= 255
           ) {
             for (let i = 0; i < desired.length; i += 20) {
-              const extSig = await sendAndConfirmTransaction(
+              const extSig = await sendAndConfirmServerTxHttp(
                 connection,
                 new Transaction().add(
                   AddressLookupTableProgram.extendLookupTable({
@@ -142,11 +149,12 @@ export async function POST(req: NextRequest) {
                   }),
                 ),
                 [operator],
-                { commitment: "confirmed" },
               );
               signatures.push(extSig);
             }
             altExtendedCount = desired.length;
+            // Allow 1-2 Solana slots warmup so newly extended ALT indices are immediately usable in v0 txs
+            await new Promise((r) => setTimeout(r, 1_200));
           }
         }
       } catch {

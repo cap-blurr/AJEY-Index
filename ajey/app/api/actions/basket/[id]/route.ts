@@ -10,6 +10,8 @@ import {
   VAULT_V2_PROGRAM_ID,
   buildOpenZapOrderIx,
   decodeBasket,
+  decodeProtocolConfig,
+  deriveConfigPda,
   finalizeUnsignedTx,
   type V2DeploymentRegistry,
 } from "@/lib/solana/vault-v2";
@@ -89,6 +91,7 @@ export async function GET(
   const origin = req.nextUrl.origin;
   const resolved = resolveBasketAddress(id);
 
+  let liveSymbol = resolved.fallbackSymbol;
   let title = `${resolved.fallbackName} (${resolved.fallbackSymbol}) — AjeyMarkets`;
   let description =
     "Risk-capped Solana memecoin index vault powered by CoinGecko Analyst depth & authority gates. Zap SOL into an escrowed decaying-quote order on Solana Devnet (0.20% protocol + 0.30% host fee; unconditional in-kind exit).";
@@ -100,14 +103,24 @@ export async function GET(
         process.env.SOLANA_RPC_URL ?? "https://api.devnet.solana.com",
         "confirmed",
       );
-      const acc = await connection.getAccountInfo(new PublicKey(resolved.basketPda));
+      const [acc, cfgAcc] = await Promise.all([
+        connection.getAccountInfo(new PublicKey(resolved.basketPda)),
+        connection.getAccountInfo(deriveConfigPda()),
+      ]);
+      const cfgPaused = cfgAcc ? decodeProtocolConfig(cfgAcc.data).mintPaused : false;
       if (acc && acc.owner.equals(VAULT_V2_PROGRAM_ID)) {
         const b = decodeBasket(resolved.basketPda, acc.data);
+        liveSymbol = b.symbol;
         const kMult = (Number(b.kScale) / Number(K_ONE)).toFixed(6);
         const tierLabel = b.tier === 0 ? "Flagship Index" : "Creator Static Vault (60/40 Split)";
         title = `Zap into ${b.name} (${b.symbol}) · ${b.constituents.length} Coins`;
         description = `${tierLabel} on Solana Devnet · ${b.constituents.length} verified constituents · Recipe multiplier k=${kMult} · Streaming ${(b.streamingFeeBps / 100).toFixed(2)}%/yr · Market & pool depth data provided by CoinGecko.`;
-        disabled = b.redeemOnly;
+        const ataInfos = await connection.getMultipleAccountsInfo(
+          b.constituents.map((c) => new PublicKey(c.vaultAta)),
+        );
+        const vaultReady = ataInfos.every(Boolean);
+        const capExpired = Math.floor(Date.now() / 1000) > b.capExpiresAt;
+        disabled = b.redeemOnly || cfgPaused || !vaultReady || capExpired;
       } else {
         disabled = true;
       }
@@ -125,7 +138,7 @@ export async function GET(
       icon: `${origin}/opengraph-image`,
       title,
       description,
-      label: `Zap SOL into ${resolved.fallbackSymbol}`,
+      label: `Zap SOL into ${liveSymbol}`,
       disabled,
       links: {
         actions: [
@@ -209,14 +222,35 @@ export async function POST(
     }
 
     const basketPk = new PublicKey(resolved.basketPda);
-    const basketAcc = await connection.getAccountInfo(basketPk);
+    const [basketAcc, cfgAcc] = await Promise.all([
+      connection.getAccountInfo(basketPk),
+      connection.getAccountInfo(deriveConfigPda()),
+    ]);
     if (!basketAcc || !basketAcc.owner.equals(VAULT_V2_PROGRAM_ID)) {
       return NextResponse.json(
         { message: "Basket PDA not found on Solana devnet." },
         { status: 404, headers: ACTION_HEADERS },
       );
     }
+    if (cfgAcc && decodeProtocolConfig(cfgAcc.data).mintPaused) {
+      return NextResponse.json(
+        { message: "New mints and SOL Zaps are temporarily paused by the Emergency Guardian." },
+        { status: 409, headers: ACTION_HEADERS },
+      );
+    }
     const basket = decodeBasket(basketPk, basketAcc.data);
+    if (basket.redeemOnly) {
+      return NextResponse.json(
+        { message: "This vault is currently in redeem-only mode." },
+        { status: 409, headers: ACTION_HEADERS },
+      );
+    }
+    if (Math.floor(Date.now() / 1000) > basket.capExpiresAt) {
+      return NextResponse.json(
+        { message: "Vault 24h depth cap needs a refresh heartbeat before new Zaps." },
+        { status: 409, headers: ACTION_HEADERS },
+      );
+    }
     const solUsd = await fetchSolUsdPrice();
 
     // Compute live per-share NAV from constituent base_units * k and live CoinGecko prices
@@ -250,9 +284,14 @@ export async function POST(
 
     const lamportsIn = BigInt(Math.round(amountRaw * 1_000_000_000));
     const netUsd = amountRaw * solUsd * 0.995; // after 0.20% proto + 0.30% host fee
-    const startShares = BigInt(
-      Math.max(1_000_000, Math.round((netUsd / safeNav) * Number(SHARE_SCALE))),
-    );
+    if (netUsd < safeNav) {
+      const minSol = Math.ceil((safeNav / (solUsd * 0.995)) * 1000) / 1000;
+      return NextResponse.json(
+        { message: `Minimum SOL Zap for 1.0 ${basket.symbol} share is ${minSol.toFixed(3)} SOL.` },
+        { status: 400, headers: ACTION_HEADERS },
+      );
+    }
+    const startShares = BigInt(Math.round((netUsd / safeNav) * Number(SHARE_SCALE)));
     const minShares = (startShares * 9_800n) / 10_000n; // 2% decaying floor over 5 minutes
     const orderId = BigInt(Date.now());
     const hostRecipient = new PublicKey(

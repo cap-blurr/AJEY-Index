@@ -6605,6 +6605,67 @@ td small {
   font-weight: 700;
 }
 
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-dim);
+  background: rgba(13, 4, 32, 0.82);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  transition: border-color 150ms ease-out, background 150ms ease-out, color 150ms ease-out;
+}
+
+.chip:hover {
+  color: var(--ink);
+  border-color: rgba(0, 229, 255, 0.5);
+}
+
+.chip.active {
+  color: var(--ink);
+  background: rgba(0, 229, 255, 0.16);
+  border-color: var(--aqua);
+}
+
+.compose-right {
+  min-width: 0;
+}
+
+.tray-status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vault-stage-card {
+  border-color: rgba(0, 229, 255, 0.24);
+}
+
+.open-claims-box {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 9px;
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+}
+
+.wallet-activity-failed {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 59, 92, 0.2);
+  color: var(--bear);
+  font-size: 10px;
+  font-weight: 700;
+}
+
 @media (max-width: 1240px) {
   .app-header-tools .tool-label {
     display: none;
@@ -6621,6 +6682,14 @@ td small {
   }
   .vault-kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .app-header .app-primary-nav {
+    width: calc(100% + 7vw);
+    margin: 0 -3.5vw;
+    padding: 0 3.5vw;
   }
 }
 

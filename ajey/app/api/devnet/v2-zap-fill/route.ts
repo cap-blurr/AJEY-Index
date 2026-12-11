@@ -11,7 +11,6 @@ import {
   TransactionInstruction,
   TransactionMessage,
   VersionedTransaction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
@@ -26,8 +25,9 @@ import { fetchOnchainTokensMulti } from "@/lib/coingecko/endpoints";
 import { boundedJson, requestGuard } from "@/lib/server/http";
 import {
   computeSafeSupplyCapWholeShares,
-  confirmSignatureHttp,
   getMultipleAccountsInfoChunked,
+  packInstructionGroups,
+  sendAndConfirmServerTxHttp,
 } from "@/lib/solana/tx-executor";
 import {
   DEVNET_GENESIS_HASH,
@@ -134,15 +134,14 @@ async function refreshBasketDepthCapOnChain(
       Buffer.from(V2_IX_DISCRIMINATORS.update_risk_params),
       encodeU64(newSupplyCap),
       encodeI64(86_400),
-      encodeBool(false),
+      encodeBool(basket.redeemOnly),
     ]),
   });
 
-  const signature = await sendAndConfirmTransaction(
+  const signature = await sendAndConfirmServerTxHttp(
     connection,
     new Transaction().add(ix),
     [operator],
-    { commitment: "confirmed" },
   );
 
   return {
@@ -170,76 +169,105 @@ async function jitMintKeeperShares(
     grossShares,
   });
 
-  // Top up operator constituent ATAs + ensure operator's share ATA exists BEFORE the v0 mint tx
-  // (keeps AssociatedTokenProgram out of the 20-token v0 mint packet, saving ~70B so it fits <=1232B!)
+  // Inspect keeperShareAta + keeper constituent ATAs + vault ATAs in a single batched RPC check
+  // so steady-state Zaps skip redundant ATA creation & MintTo transactions altogether!
   const shareMintPk = new PublicKey(basket.shareMint);
   const keeperShareAta = getAssociatedTokenAddressSync(shareMintPk, operator.publicKey);
-  const fundIxs: TransactionInstruction[] = [
-    createAssociatedTokenAccountIdempotentInstruction(
+  const keeperAtas = basket.constituents.map((c) =>
+    getAssociatedTokenAddressSync(
+      new PublicKey(c.mint),
       operator.publicKey,
-      keeperShareAta,
-      operator.publicKey,
-      shareMintPk,
+      false,
+      c.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID,
     ),
-  ];
+  );
+  const vaultAtaKeys = basket.constituents.map((c) => new PublicKey(c.vaultAta));
+
+  const inspectedInfos = await getMultipleAccountsInfoChunked(
+    connection,
+    [keeperShareAta, ...keeperAtas, ...vaultAtaKeys],
+    100,
+  );
+  const keeperShareInfo = inspectedInfos[0];
+  const keeperAtaInfos = inspectedInfos.slice(1, 1 + keeperAtas.length);
+  const existingVaultAtas = inspectedInfos.slice(1 + keeperAtas.length);
+
+  const prepGroups: TransactionInstruction[][] = [];
+  if (!keeperShareInfo) {
+    prepGroups.push([
+      createAssociatedTokenAccountIdempotentInstruction(
+        operator.publicKey,
+        keeperShareAta,
+        operator.publicKey,
+        shareMintPk,
+      ),
+    ]);
+  }
+
   basket.constituents.forEach((c, idx) => {
+    const prog = c.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
+    const mintPk = new PublicKey(c.mint);
+    if (!existingVaultAtas[idx]) {
+      prepGroups.push([
+        createAssociatedTokenAccountIdempotentInstruction(
+          operator.publicKey,
+          vaultAtaKeys[idx],
+          basketPk,
+          mintPk,
+          prog,
+        ),
+      ]);
+    }
     if (c.writtenOff) return;
     const req = mintBuild.requiredAmounts[idx];
     if (req <= 0n) return;
-    const mintPk = new PublicKey(c.mint);
-    const prog = c.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
-    const keeperAta = getAssociatedTokenAddressSync(mintPk, operator.publicKey, false, prog);
-    fundIxs.push(
-      createAssociatedTokenAccountIdempotentInstruction(
-        operator.publicKey,
-        keeperAta,
-        operator.publicKey,
-        mintPk,
-        prog,
-      ),
-      createMintToInstruction(
-        mintPk,
-        keeperAta,
-        operator.publicKey,
-        req + 1_000n,
-        [],
-        prog,
-      ),
-    );
+    const kInfo = keeperAtaInfos[idx];
+    const currentBal =
+      kInfo && kInfo.data.length >= 72 ? kInfo.data.readBigUInt64LE(64) : 0n;
+    const keeperTokenGroup: TransactionInstruction[] = [];
+    if (!kInfo) {
+      keeperTokenGroup.push(
+        createAssociatedTokenAccountIdempotentInstruction(
+          operator.publicKey,
+          keeperAtas[idx],
+          operator.publicKey,
+          mintPk,
+          prog,
+        ),
+      );
+    }
+    if (currentBal < req) {
+      // Top up 25x requested shares so subsequent Zaps execute in 0 prep txs!
+      const topUpAmount = req * 25n + 10_000n;
+      keeperTokenGroup.push(
+        createMintToInstruction(
+          mintPk,
+          keeperAtas[idx],
+          operator.publicKey,
+          topUpAmount,
+          [],
+          prog,
+        ),
+      );
+    }
+    if (keeperTokenGroup.length > 0) {
+      prepGroups.push(keeperTokenGroup);
+    }
   });
 
-  for (let i = 0; i < fundIxs.length; i += 10) {
-    await sendAndConfirmTransaction(
-      connection,
-      new Transaction().add(...fundIxs.slice(i, i + 10)),
-      [operator],
-      { commitment: "confirmed" },
-    );
-  }
-
-  // Ensure every vault_ata on the target basket exists (handles any vault whose ATA init was interrupted)
-  const vaultAtaKeys = basket.constituents.map((c) => new PublicKey(c.vaultAta));
-  const existingVaultAtas = await getMultipleAccountsInfoChunked(connection, vaultAtaKeys, 100);
-  const missingVaultAtaIxs: TransactionInstruction[] = [];
-  basket.constituents.forEach((c, idx) => {
-    if (existingVaultAtas[idx]) return;
-    const prog = c.isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
-    missingVaultAtaIxs.push(
-      createAssociatedTokenAccountIdempotentInstruction(
-        operator.publicKey,
-        new PublicKey(c.vaultAta),
-        basketPk,
-        new PublicKey(c.mint),
-        prog,
+  const prepBatches = packInstructionGroups(prepGroups, 10);
+  if (prepBatches.length > 0) {
+    await Promise.all(
+      prepBatches.map((batch) =>
+        sendAndConfirmServerTxHttp(
+          connection,
+          new Transaction().add(
+            ComputeBudgetProgram.setComputeUnitLimit({ units: 350_000 }),
+            ...batch,
+          ),
+          [operator],
+        ),
       ),
-    );
-  });
-  for (let i = 0; i < missingVaultAtaIxs.length; i += 8) {
-    await sendAndConfirmTransaction(
-      connection,
-      new Transaction().add(...missingVaultAtaIxs.slice(i, i + 8)),
-      [operator],
-      { commitment: "confirmed" },
     );
   }
 
@@ -258,7 +286,7 @@ async function jitMintKeeperShares(
   );
 
   if (basket.constituents.length > 8 && altAddresses.length > 0) {
-    // Ensure target basket's vault ATAs are indexed in the Keeper ALT so 20-coin v0 mints fit (~610B <= 1232B)
+    // Ensure target basket's vault ATAs are indexed in the Keeper ALT so 20-coin v0 mints fit (~560B <= 1232B)
     if (registry.keeperAltAddress) {
       const kAltPk = new PublicKey(registry.keeperAltAddress);
       const kAltRes = await connection.getAddressLookupTable(kAltPk);
@@ -275,7 +303,7 @@ async function jitMintKeeperShares(
           kAltRes.value.state.addresses.length + missingForAlt.length <= 255
         ) {
           for (let i = 0; i < missingForAlt.length; i += 20) {
-            await sendAndConfirmTransaction(
+            await sendAndConfirmServerTxHttp(
               connection,
               new Transaction().add(
                 AddressLookupTableProgram.extendLookupTable({
@@ -286,10 +314,9 @@ async function jitMintKeeperShares(
                 }),
               ),
               [operator],
-              { commitment: "confirmed" },
             );
           }
-          await new Promise((r) => setTimeout(r, 1_800));
+          await new Promise((r) => setTimeout(r, 1_500));
         }
       }
     }
@@ -310,17 +337,15 @@ async function jitMintKeeperShares(
       ],
     }).compileToV0Message(tables);
     const vtx = new VersionedTransaction(msg);
-    vtx.sign([operator]);
-    const sig = await connection.sendTransaction(vtx, { skipPreflight: false, maxRetries: 3 });
-    await confirmSignatureHttp(connection, sig, bh.lastValidBlockHeight);
-    return sig;
+    return sendAndConfirmServerTxHttp(connection, vtx, [operator], {
+      lastValidBlockHeight: bh.lastValidBlockHeight,
+    });
   }
 
-  return sendAndConfirmTransaction(
+  return sendAndConfirmServerTxHttp(
     connection,
     new Transaction().add(...mintBuild.preIxs, mintBuild.ix),
     [operator],
-    { commitment: "confirmed" },
   );
 }
 
@@ -406,6 +431,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Target basket not found." }, { status: 404 });
     }
     let basket = decodeBasket(basketPk, basketAcc.data);
+    if (cfg.mintPaused) {
+      return NextResponse.json(
+        { error: "Minting is temporarily paused by the Emergency Guardian." },
+        { status: 409 },
+      );
+    }
+    if (basket.redeemOnly) {
+      return NextResponse.json(
+        { error: "This vault is currently in redeem-only mode." },
+        { status: 409 },
+      );
+    }
     const shareMintPk = new PublicKey(basket.shareMint);
     const buyerPk = new PublicKey(zap.buyer);
     const treasuryPk = new PublicKey(cfg.treasury);
@@ -481,9 +518,7 @@ export async function POST(req: NextRequest) {
       fillIx,
     );
 
-    const sig = await sendAndConfirmTransaction(connection, tx, [operator], {
-      commitment: "confirmed",
-    });
+    const sig = await sendAndConfirmServerTxHttp(connection, tx, [operator]);
 
     return NextResponse.json({
       ok: true,
