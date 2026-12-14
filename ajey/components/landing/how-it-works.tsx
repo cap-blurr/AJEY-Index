@@ -1,11 +1,11 @@
 "use client";
 import { useRef } from "react";
-import { copy } from "@/lib/landing/copy";
+import { copy, hosts } from "@/lib/landing/copy";
 import { useLiveMarket } from "./live-market";
 import { MQ } from "./mq";
 import { pinRange, useSectionMotion } from "./motion";
 import LogoChip from "./logo-chip";
-import { Bubble, Chrome, Eyebrow, cssVars, cx } from "./ui";
+import { Bubble, ButtonLink, Chrome, Eyebrow, Face, cssVars, cx } from "./ui";
 import s from "./how-it-works.module.css";
 
 const FAN = [-10, 0, 10];
@@ -31,11 +31,27 @@ function Arrow({ index }: { index: number }) {
   );
 }
 
+function MarkIcon({ kind }: { kind: "old" | "ajey" }) {
+  if (kind === "old") {
+    return (
+      <svg className={cx(s.mark, s.markOld)} viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" />
+      </svg>
+    );
+  }
+  return (
+    <svg className={cx(s.mark, s.markAjey)} viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3.2 8.4l3.1 3.1 6.5-6.8" />
+    </svg>
+  );
+}
+
 export default function HowItWorks() {
   const { feed } = useLiveMarket();
   const root = useRef<HTMLElement>(null);
   const pin = useRef<HTMLDivElement>(null);
-  const { pick, hold, rules } = copy.how;
+  const versusRef = useRef<HTMLElement>(null);
+  const { pick, hold, rules, versus } = copy.how;
   const rows = rebalanceRows(feed.ticker.map((r) => r.symbol));
 
   useSectionMotion(root, ({ gsap }) => {
@@ -70,92 +86,178 @@ export default function HowItWorks() {
     return () => mm.revert();
   });
 
+  useSectionMotion(versusRef, ({ gsap }) => {
+    const q = gsap.utils.selector(versusRef);
+    gsap.from(q("[data-versus-reveal]"), {
+      autoAlpha: 0,
+      y: 22,
+      duration: 0.55,
+      stagger: 0.08,
+      ease: "power3.out",
+      scrollTrigger: { trigger: versusRef.current, start: "top 78%" },
+    });
+  });
+
   return (
-    <div ref={pin} className="pin" style={cssVars({ "--pin": "250svh" })}>
-      <section ref={root} id="how" className={s.section} aria-labelledby="how-title">
-        <div className={s.head}>
-          <Eyebrow>{copy.how.eyebrow}</Eyebrow>
-          <h2 id="how-title">
-            <Chrome className={s.title}>{copy.how.title}</Chrome>
-          </h2>
-        </div>
-        <ol className={s.steps}>
-          <li className={s.step} data-step="0">
-            <div className={s.visual}>
-              <div className={s.fan}>
-                {feed.indexes.slice(0, 3).map((index, i) => (
-                  <div key={index.id} className={s.indexCard} data-fan style={cssVars({ "--r": `${FAN[i] ?? 0}deg`, "--dx": `${(i - 1) * 42}%` })}>
-                    <b>{index.ticker}</b>
-                    <span>{index.name}</span>
-                    <small>{index.count} memes</small>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <h3 className={s.stepTitle}>
-              <span className={s.num}>1</span>
-              {pick.title}
-            </h3>
-            <p className={s.stepText}>{pick.text}</p>
-            <Arrow index={0} />
-          </li>
-          <li className={s.step} data-step="1">
-            <div className={s.visual}>
-              <div className={s.orbit}>
-                {feed.logos.slice(0, 8).map((logo, i) => (
-                  <span key={`${logo.symbol}-${i}`} className={s.orbitSlot} style={cssVars({ "--a": `${i * 45}deg` })}>
-                    <span className={s.orbitItem} data-orbit>
-                      <LogoChip symbol={logo.symbol} icon={logo.icon} size={40} />
-                    </span>
-                  </span>
-                ))}
-                <div className={s.coin} data-coin>
-                  <span>AJ500</span>
+    <>
+      <div ref={pin} className="pin" style={cssVars({ "--pin": "250svh" })}>
+        <section ref={root} id="how" className={s.section} aria-labelledby="how-title">
+          <div className={s.head}>
+            <Eyebrow>{copy.how.eyebrow}</Eyebrow>
+            <h2 id="how-title">
+              <Chrome className={s.title}>{copy.how.title}</Chrome>
+            </h2>
+          </div>
+          <ol className={s.steps}>
+            <li className={s.step} data-step="0">
+              <div className={s.visual}>
+                <div className={s.fan}>
+                  {feed.indexes.slice(0, 3).map((index, i) => (
+                    <div key={index.id} className={s.indexCard} data-fan style={cssVars({ "--r": `${FAN[i] ?? 0}deg`, "--dx": `${(i - 1) * 42}%` })}>
+                      <b>{index.ticker}</b>
+                      <span>{index.name}</span>
+                      <small>{index.count} memes</small>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-            <h3 className={s.stepTitle}>
-              <span className={s.num}>2</span>
-              {hold.title}
-              <span className={s.soon}>{hold.badge}</span>
-            </h3>
-            <p className={s.stepText}>{hold.text}</p>
-            <Bubble who="porky" data-soon>
-              {hold.porky}
-            </Bubble>
-            <Arrow index={1} />
-          </li>
-          <li className={s.step} data-step="2">
-            <div className={s.visual}>
-              <div>
-                <ul className={s.list}>
-                  {rows.map((row, i) => (
-                    <li key={`${row.symbol}-${i}`} className={cx(s.row, row.state !== "kept" && s[row.state])} data-row={row.state}>
-                      <span>{row.symbol}</span>
-                      {row.state === "out" && (
-                        <>
-                          <span className={s.strike} data-strike aria-hidden="true" />
-                          <em>OUT</em>
-                        </>
-                      )}
-                      {row.state === "in" && <em>NEW</em>}
-                    </li>
+              <h3 className={s.stepTitle}>
+                <span className={s.num}>1</span>
+                {pick.title}
+              </h3>
+              <p className={s.stepText}>{pick.text}</p>
+              <Arrow index={0} />
+            </li>
+            <li className={s.step} data-step="1">
+              <div className={s.visual}>
+                <div className={s.orbit}>
+                  {feed.logos.slice(0, 8).map((logo, i) => (
+                    <span key={`${logo.symbol}-${i}`} className={s.orbitSlot} style={cssVars({ "--a": `${i * 45}deg` })}>
+                      <span className={s.orbitItem} data-orbit>
+                        <LogoChip symbol={logo.symbol} icon={logo.icon} size={40} />
+                      </span>
+                    </span>
                   ))}
-                </ul>
-                <p className={s.note}>{rules.note}</p>
+                  <div className={s.coin} data-coin>
+                    <span>CULT20</span>
+                  </div>
+                </div>
               </div>
-            </div>
-            <h3 className={s.stepTitle}>
-              <span className={s.num}>3</span>
-              {rules.title}
-            </h3>
-            <p className={s.stepText}>{rules.text}</p>
-          </li>
-        </ol>
-        <Bubble who="porky" className={s.closing} data-closing>
-          {copy.how.porky}
-        </Bubble>
+              <h3 className={s.stepTitle}>
+                <span className={s.num}>2</span>
+                {hold.title}
+                <span className={s.liveBadge}>{hold.badge}</span>
+              </h3>
+              <p className={s.stepText}>{hold.text}</p>
+              <Bubble who="porky" data-soon>
+                {hold.porky}
+              </Bubble>
+              <Arrow index={1} />
+            </li>
+            <li className={s.step} data-step="2">
+              <div className={s.visual}>
+                <div>
+                  <ul className={s.list}>
+                    {rows.map((row, i) => (
+                      <li key={`${row.symbol}-${i}`} className={cx(s.row, row.state !== "kept" && s[row.state])} data-row={row.state}>
+                        <span>{row.symbol}</span>
+                        {row.state === "out" && (
+                          <>
+                            <span className={s.strike} data-strike aria-hidden="true" />
+                            <em>OUT</em>
+                          </>
+                        )}
+                        {row.state === "in" && <em>NEW</em>}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className={s.note}>{rules.note}</p>
+                </div>
+              </div>
+              <h3 className={s.stepTitle}>
+                <span className={s.num}>3</span>
+                {rules.title}
+              </h3>
+              <p className={s.stepText}>{rules.text}</p>
+            </li>
+          </ol>
+          <Bubble who="porky" className={s.closing} data-closing>
+            {copy.how.porky}
+          </Bubble>
+        </section>
+      </div>
+
+      <section ref={versusRef} id="why-ajey" className={s.versus} aria-labelledby="versus-title">
+        <div className={s.versusInner}>
+          <div className={s.versusHead} data-versus-reveal>
+            <h2 id="versus-title">
+              <Chrome className={s.versusTitle}>{versus.title}</Chrome>
+            </h2>
+            <p className={s.versusSub}>{versus.sub}</p>
+          </div>
+
+          <div className={s.banter} data-versus-reveal>
+            <article className={cx(s.speaker, s.speakerDjango)}>
+              <div className={s.speakerHead}>
+                <Face who="django" size={52} />
+                <div>
+                  <span className={s.speakerRole}>{hosts.django.role}</span>
+                  <h3 className={s.speakerName}>{hosts.django.name}</h3>
+                </div>
+              </div>
+              <p className={s.speakerQuote}>&ldquo;{versus.djangoPitch}&rdquo;</p>
+            </article>
+
+            <article className={cx(s.speaker, s.speakerPorky)}>
+              <div className={s.speakerHead}>
+                <Face who="porky" size={52} />
+                <div>
+                  <span className={s.speakerRole}>{hosts.porky.role}</span>
+                  <h3 className={s.speakerName}>{hosts.porky.name}</h3>
+                </div>
+              </div>
+              <p className={s.speakerQuote}>&ldquo;{versus.porkyReply}&rdquo;</p>
+            </article>
+          </div>
+
+          <div className={s.ledgerWrap} data-versus-reveal>
+            <table className={s.ledger}>
+              <caption className="sr-only">Comparison between traditional single-coin memecoin trading and AjeyMarkets vaults</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Dimension</th>
+                  <th scope="col" className={s.colOld}>{versus.oldLabel}</th>
+                  <th scope="col" className={s.colAjey}>{versus.newLabel}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {versus.rows.map((item) => (
+                  <tr key={item.axis}>
+                    <th scope="row" className={s.axisCell}>{item.axis}</th>
+                    <td className={s.oldCell} data-label={versus.oldLabel}>
+                      <span className={s.cellLine}>
+                        <MarkIcon kind="old" />
+                        <span>{item.old}</span>
+                      </span>
+                    </td>
+                    <td className={s.ajeyCell} data-label={versus.newLabel}>
+                      <span className={s.cellLine}>
+                        <MarkIcon kind="ajey" />
+                        <span>{item.ajey}</span>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className={s.versusFoot} data-versus-reveal>
+            <ButtonLink href="/app">{versus.cta} &rarr;</ButtonLink>
+            <p className={s.versusAttr}>{versus.attribution}</p>
+          </div>
+        </div>
       </section>
-    </div>
+    </>
   );
 }
