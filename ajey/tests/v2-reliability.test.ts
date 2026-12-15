@@ -1023,5 +1023,12 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
     const copySrc = readFileSync("lib/landing/copy.ts", "utf8");
     assert.equal(copySrc.includes("atomic mint"), false, "Landing copy must not mention removed atomic mint");
     assert.equal(copySrc.includes("2-step redeem"), false, "Landing copy must not mention removed 2-step redeem");
+
+    const css = readFileSync("app/globals.css", "utf8");
+    assert.match(
+      css,
+      /@media\s*\(max-width:\s*760px\)\s*\{\s*\.app-header\s*\{[\s\S]*?height:\s*auto;[\s\S]*?margin-bottom:\s*0;/,
+      "Mobile .app-header must use height: auto and margin-bottom: 0 so wrapped nav/tools never clip .direct-zap-topbar",
+    );
   });
 });

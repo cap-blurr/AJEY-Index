@@ -6704,10 +6704,46 @@ td small {
 }
 
 @media (max-width: 760px) {
+  .app-header {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    margin-bottom: 0;
+    padding: 10px 3.5% 0;
+    row-gap: 8px;
+    column-gap: 8px;
+    align-items: center;
+  }
+
+  .app-header .logo {
+    font-size: 20px;
+  }
+
+  .app-header-tools {
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .app-header-tools .xray-toggle,
+  .app-header-tools .logout-landing-btn {
+    padding: 7px 9px;
+  }
+
+  .app-header-tools .wallet-button {
+    padding: 7px 10px;
+    font-size: 11px;
+    gap: 5px;
+  }
+
   .app-header .app-primary-nav {
+    order: 3;
     width: calc(100% + 7vw);
-    margin: 0 -3.5vw;
+    margin: 2px -3.5vw 0;
     padding: 0 3.5vw;
+    height: 44px;
+    border-top: 1px solid rgba(185, 140, 255, 0.14);
+    border-bottom: 0;
+    background: rgba(12, 4, 30, 0.92);
   }
 }
 
@@ -7715,7 +7751,17 @@ td small {
 
 @media (max-width: 520px) {
   .direct-zap-workspace {
-    padding-top: 10px;
+    padding-top: 14px;
+  }
+
+  .direct-zap-topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .direct-zap-top-actions {
+    flex-wrap: wrap;
+    margin-left: auto;
   }
 
   .direct-zap-card {
