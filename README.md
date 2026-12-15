@@ -15,19 +15,31 @@ Instead of praying on one coin across 15 manual swaps, traders **buy a whole mem
 
 ---
 
-## Visual Product Walkthrough
+## Visual Product Walkthrough (Live Production UI)
 
-### 1. Live CoinGecko Meta Radar, 3D Coverflow Starter Packs & Token Screener (`API X-Ray` Enabled)
-![Discover and Starter Meme Packs](ajey/docs/hackathon/visuals/01-starter-metas-discovery.svg)
+### 1. Landing — Dual-Track How It Works (`SOL -> Basket -> SOL` & `Launch -> Earn 60% Paid in SOL`)
+![How It Works Dual Signal Tracks](ajey/docs/hackathon/visuals/00-how-it-works.png)
 
-### 2. 1-Click Custom Meme Index Studio, Arcade Spin Wheel, Survivorship-Honest OHLCV Backtest & 60/40 Split
-![Create Index and Backtest Studio](ajey/docs/hackathon/visuals/02-create-backtest-60-40.svg)
+### 2. Discover — Live CoinGecko Market Regime, 3D Coverflow Starter Packs & Sticky Basket Dock
+![Discover Meme Indexes and 3D Coverflow](ajey/docs/hackathon/visuals/01-discover-coverflow.png)
 
-### 3. Dual Live Leaderboards: Best Performing Creator Indexes & Highest Volume
-![Dual Live Leaderboards](ajey/docs/hackathon/visuals/03-dual-leaderboards.svg)
+### 3. Create & Prove — Meme Roulette Wheel & CoinGecko Historical ROI Proof (With Outlier Stress Toggles)
+![CoinGecko Historical ROI Proof Backtester](ajey/docs/hackathon/visuals/02-create-roi-backtest.png)
 
-### 4. Distributed 5-Role On-Chain Governance, Fee-Receiving Wallets & Non-Custodial Solvency
-![Distributed 5-Role Security Architecture](ajey/docs/hackathon/visuals/04-distributed-5-role-security.svg)
+### 4. 1-Signature Launch — Live Solana Vault, Rendered `1200×630` Social OG Card & Native Solana Blink
+![Viral Launch Share Card and Solana Blink](ajey/docs/hackathon/visuals/03-viral-launch-blink-card.png)
+
+### 5. Instant SOL Zap (`/zap/[id]`) — Pulsing CoinGecko WebSocket NAV, 1-Click Buy with SOL & Sell for SOL
+![Instant SOL Zap and Sell for SOL Desk](ajey/docs/hackathon/visuals/04-instant-sol-zap.png)
+
+### 6. Dual Live Leaderboards — Best Performing Creator Indexes & Highest Volume (60% Creator Earnings in SOL)
+![Dual Live Leaderboards](ajey/docs/hackathon/visuals/05-dual-leaderboards.png)
+
+### 7. User & Creator Dashboard (`/app/dashboard`) — Live Positions, 1-Click SOL Exits & Direct SOL Fee Claims
+![User Portfolio and Creator SOL Dashboard](ajey/docs/hackathon/visuals/06-user-creator-dashboard.png)
+
+### 8. Isolated Protocol Admin Console (`/admin`) — 5 Separated On-Chain Role Keys, Fee Vaults & Judge Audit View
+![Isolated 5-Role Protocol Admin Console](ajey/docs/hackathon/visuals/07-isolated-admin-console.png)
 
 ---
 
@@ -36,30 +48,29 @@ Instead of praying on one coin across 15 manual swaps, traders **buy a whole mem
 AjeyMarkets works **instantly with zero wallet connection** for live CoinGecko research, backtesting, and governance verification, and supports **Phantom, Solflare, Backpack, and OKX on Solana Devnet** for live on-chain vault launches, SOL Zaps, atomic sells, and creator fee claims.
 
 ### Part A — Instant Exploration (No Wallet Needed, ~60 Seconds)
-1. **Landing & Dual-Track Overview (`/`):** Open [ajeymarkets.vercel.app](https://ajeymarkets.vercel.app) to watch/toggle the Miami podcast hero, see the **Dual-Track How It Works** flow (**Trade Any Basket** vs. **Launch & Earn 60% Paid in SOL**), and review Django & Porky's **Old Trenches vs. AjeyMarkets** risk ledger. Click **Enter app**.
+1. **Landing & Dual-Track Overview (`/`):** Open [ajeymarkets.vercel.app](https://ajeymarkets.vercel.app) to watch/toggle the Miami podcast hero, see the **Dual-Track How It Works** flow (**Invest SOL in a meme basket** vs. **Create your own & earn 60%**), and review Django & Porky's **Why Ajey Beats the Trenches** risk ledger. Click **Enter app** (or **Open Live Terminal**).
 2. **Inspect Live CoinGecko Telemetry (`API X-Ray`):** In the top header on any `/app` tab, click **`API X-Ray`** to expand the live server-proxied CoinGecko endpoint trace bar showing exact SDK routes, HTTP status, latency, plan tier (`All` / `Analyst+`), and cache status (`0` client keys exposed).
 3. **Discover Narratives & Screen Memes (`/app/discover`):**
    - Check the top **Global Market Regime & News** strip (7-day Fear & Greed delta, SOL dominance, trending coins, and crypto headlines).
-   - Browse the **3D Focus Coverflow Carousels** for the **6 Live Starter Meme Indexes** (`$CULT20`, `$DOGPND`, `$CATCBL`, `$TRENCH`, `$AISLOP`, `$META6`) and **Surging On-Chain Narratives** (scored `0–100` by **Meta Heat**).
-   - Filter **Breakout Runners**, **Fresh Launches**, or search any Solana ticker/mint to inspect live CoinGecko price, MCap, DEX reserve liquidity, **7d Holder Conviction** (`GROWING` / `STEADY` / `BLEEDING`), **LP Rug-Pull Alerts**, **2% Pool-Depth TVL Cap**, and **SPL / Token-2022 Authority Verdict** (`ADMIT` / `WATCH` / `REJECT`).
-4. **Compose & Backtest Without Survivorship Bias (`/app/create`):**
-   - Click **`+`** on 5–20 coins in `Discover` (or click **`Remix`** on any starter pack), or spin the **1-Meme Arcade Roulette Wheel** inside `Create` to add screened memes one by one.
-   - Click **`Spin Meme Name`** for a unique memeable name & `$TICKER`, switch between **Capped `sqrt(MCap)`**, **Equal Weight**, and **Capped Market Cap** (`24%` max single-coin cap so `Effective N >= 4.0`), and optionally blend a tokenized RWA shock-absorber sleeve (`GLDx`, `SGOVx`, `SPYx`, `SOL`).
-   - Run the **Survivorship-Honest CoinGecko OHLCV Backtester** (`7D` / `30D` / `90D` / `180D` / `365D`), including interactive *"Exclude Best Coin"* / *"Exclude Worst Coin"* stress toggles.
+   - Browse the **3D Focus Coverflow Carousels** for **Ready-to-Trade Meme Indexes** (`$CULT20`, `$DOGPND`, `$CATCBL`, `$TRENCH`, `$AISLOP`, `$META6`) and **Trending Solana Narratives** (scored `0–100` by glowy **Meta Heat** semi-rings).
+   - Filter **Breakout Runners** (**Trending**, **New Launches**, or search any Solana ticker/mint) to inspect live CoinGecko price, MCap, DEX reserve liquidity, **7d Holder Conviction** (`GROWING` / `STEADY` / `BLEEDING`), **LP Rug-Pull Alerts**, **2% Pool-Depth TVL Cap**, and **SPL / Token-2022 Authority Verdict** (`ADMIT` / `WATCH` / `REJECT`).
+4. **Spin, Prove & Launch Without Survivorship Bias (`/app/create`):**
+   - Click **`+`** on 5–20 coins in `Discover`, click **`Remix`** on any starter pack/leaderboard vault, or click **`Spin Wheel (+1 Meme)`** inside **`Create`** (`Spin, prove & launch`) to deal screened CoinGecko Solana memes one by one.
+   - Review the **CoinGecko Historical ROI Proof** Y-axis chart (`7D` / `30D` / `90D` / `180D` / `1Y` weighted index ROI vs. single-coin median & SOL) with interactive **`Included/Excluded Best`** and **`Included/Excluded Worst`** outlier toggles *(pure meme drafts match on-chain Devnet vaults 1:1)*.
+   - Click **`Spin Name`** (36 unique presets + duplicate-name launch blocker), open **`Customize Fees & Weights`** to choose **`Capped √MCap (Rec)`** or **`Equal Weight`** (with **`Auto-Fix Weights`** enforcing `24%` max single-coin cap so `Effective N >= 4.0`).
 5. **Check Leaderboards & Judge Governance Audit (`/app/leaderboards` & `/admin`):**
-   - Open **`Leaderboards`** to compare **Best Performing Creator Indexes** (`24h` & `Since Inception` CoinGecko fixed-unit ROI) and **Highest Volume Indexes** (tamper-proof on-chain fee odometer).
-   - Open [`/admin`](https://ajeymarkets.vercel.app/admin) (also linked in the footer as **Protocol Admin**) and click **Judge Read-Only Audit Mode** to verify `5 / 5` distinct Devnet governance keys, live fee-receiving wallet balances, and protocol safety caps without connecting an admin wallet.
+   - Open **`Leaderboards`** to compare **Best Performing Creator Indexes** (`24h` & `Since Launch` CoinGecko fixed-unit ROI) and **Highest Volume Indexes** (displaying creator earnings in **SOL** + USD equivalent), with 1-click **Trade** and **`Remix`** actions.
+   - Open [`/admin`](https://ajeymarkets.vercel.app/admin) (also linked in the footer as **Protocol Admin**) and click **`Judge Read-Only Audit View`** to verify `5 / 5` distinct Devnet governance keys, live Cold Fee Treasury & role balances, and protocol safety caps without connecting an admin wallet *(authorized operators can connect Phantom and cleanly **`Sign Out`** without silent reconnect)*.
 
 ### Part B — Live Solana Devnet Trading & Creator ETF Launch (~90 Seconds)
-1. **Switch Wallet to Solana Devnet:** In **Phantom** (or Solflare / Backpack), open **Settings -> Developer Settings -> Testnet Mode -> Solana Devnet**, fund with Devnet SOL ([faucet.solana.com](https://faucet.solana.com)), and click **Connect wallet** in the top header. *(Switching accounts inside Phantom automatically hot-swaps your isolated drafts, portfolio, and tx history.)*
+1. **Switch Wallet to Solana Devnet:** In **Phantom** (or Solflare / Backpack), open **Settings -> Developer Settings -> Testnet Mode -> Solana Devnet**, fund with Devnet SOL ([faucet.solana.com](https://faucet.solana.com)), and click **Connect wallet** in the top header. *(Switching accounts inside Phantom hot-swaps your isolated drafts, portfolio, and permissions instantly with zero page reload.)*
 2. **Buy Any Index in 1 Click with SOL (`/app/vaults` or `/zap/cult20`):**
-   - Pick any live vault (e.g., **`The Culture 20 ($CULT20)`** or **`Cat Cabal ($CATCBL)`**), enter an amount like `0.05 SOL` under **Buy with SOL**, and approve once. Your SOL escrows into an on-chain decaying-quote `ZapOrder` PDA and fills immediately into physical vault shares in your wallet.
-3. **Cash Out to SOL — or Unconditionally Redeem Physical Constituents:**
-   - Switch to **Sell to SOL** on the vault desk to unwind your index shares straight back into SOL in one click.
-   - Or open **Advanced Physical Basket Mint / Redeem** to use the **0-Popup Judge Constituent Faucet** (mints Devnet constituent tokens directly to your wallet), execute a **20-token single-tx `v0` + ALT atomic physical mint**, or run the unstoppable 2-step `burn_for_claim -> claim_constituents` physical exit.
+   - Pick any live vault (e.g., **`The Culture 20 ($CULT20)`** or **`Cat Cabal ($CATCBL)`**), see the pulsing **`● LIVE WS`** CoinGecko NAV, select **`Buy with SOL`** (`0.1 / 0.25 / 0.5 / 1 SOL` presets or custom), and approve once. Your SOL escrows into an on-chain decaying-quote `ZapOrder` PDA and fills immediately into physically backed vault shares in your wallet.
+3. **Sell for SOL in 1 Phantom Popup (Unconditional On-Chain Unwind):**
+   - Switch to **`Sell for SOL`** (`25% / 50% / 75% / Max`), approve **1 Phantom signature**, and receive exact live CoinGecko NAV in SOL (net of exit fee) immediately while the protocol burns your shares and unwinds the underlying vault reserves via unconditional `burn_for_claim` + chunked `claim_constituents` (open even during an Emergency Mint Pause).
 4. **Launch Your Own Meme Index & Claim 60% Creator Fees in SOL (`/app/create` -> `/app/dashboard`):**
-   - In **`Create`**, click **`Launch $TICKER On-Chain (Earn 60% Fees)`** (single wallet signature via Keeper ALT) to deploy your vault and generate a live **X Social Card (`/og/vault/[id]`)**, **Direct Zap Link (`/zap/[id]`)**, and **Solana Blink (`/api/actions/basket/[id]`)**.
-   - Open **`Dashboard` (`/app/dashboard`)** anytime to track your index share holdings, manage vaults you created, and click **`Claim SOL`** to harvest your `60%` creator fee share directly in SOL.
+   - In **`Create`**, click **`Launch $TICKER On-Chain (Earn 60% SOL Fees)`** (single wallet signature via Keeper ALT) to deploy your vault and auto-scroll to the celebratory viral share card with **`Zap SOL into $TICKER`**, **`Copy Zap & Blink Link`** (`/zap/[id]` + `/actions.json`), and **`Post on X`** (auto-embedding dynamic `1200x630` PNG card `/og/vault/[id]`).
+   - Open **`Dashboard` (`/app/dashboard`)** anytime to track live index holdings (`Zap More` / `Sell for SOL`), manage vaults you created, and click **`Claim SOL`** to harvest your `60%` creator fees directly in SOL in 1 signature.
 
 ---
 
