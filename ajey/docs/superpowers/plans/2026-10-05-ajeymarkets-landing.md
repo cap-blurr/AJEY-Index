@@ -28,7 +28,7 @@ All paths below are relative to `ajey/` unless they start with the repo root. Ru
   - reduced `(prefers-reduced-motion: reduce)`
 - **Server markup is the final state of every section.** Animations only set start states on the client.
 - **Layout order:** Django is always on the left and Porky on the right when they appear together.
-- **The character name is `Django (former slave)`, verbatim.**
+- **The character name is `Django`, verbatim.**
 - **All landing copy lives in `lib/landing/copy.ts`.** X links render only when a handle is set (all empty for now).
 - **Honesty:**
   - Never imply the token can be bought.
@@ -714,7 +714,7 @@ type Host = {
 
 export const hosts = {
   django: {
-    name: "Django (former slave)",
+    name: "Django",
     short: "Django",
     role: "THE BULL",
     tag: "BULL",

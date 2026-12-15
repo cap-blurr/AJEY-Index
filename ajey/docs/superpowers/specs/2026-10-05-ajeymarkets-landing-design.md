@@ -56,14 +56,14 @@ The page should use few words and lots of imagery, with one idea per screen like
 ## 4. Brand
 
 ### Characters
-| | Django (former slave) | Porky Peppa |
+| | Django | Porky Peppa |
 |---|---|---|
 | Role | The Bull | The Bear |
 | Colour | Bull green `#19d27c` (green shirt) | Bear red `#ff3b5c` (red shirt) |
 | Position when together | Left | Right |
 | Voice | Hype, hopium, "number go up" | Deadpan realist; he delivers the risk lines |
 
-The full character name "Django (former slave)" is used deliberately. This is the user's informed decision.
+The character name "Django" is used across the landing page and terminal.
 
 ### Visual tokens
 | Token | Value | Use |
@@ -128,7 +128,7 @@ All copy lives in `lib/landing/copy.ts`. The strings below are the initial value
 - CTAs:
   - **Explore the AJ 500** (primary) → `/app`
   - **Meet the hosts ↓** (secondary) → `#hosts`
-- Name tags: `BULL · Django (former slave)` placed over Django, and `BEAR · Porky Peppa` over Porky. Positions are percentages of the image, tuned at build time.
+- Name tags: `BULL · Django` placed over Django, and `BEAR · Porky Peppa` over Porky. Positions are percentages of the image, tuned at build time.
 - Ticker along the bottom edge:
   - Leading item: `AJ500 · {holdings} memes`.
   - Then live constituents: `SYMBOL $price ±24h%`.
@@ -164,7 +164,7 @@ All copy lives in `lib/landing/copy.ts`. The strings below are the initial value
 - Small print: "Reference index · token not yet issued · prices from Jupiter".
 
 ### 05 · Meet the hosts — `#hosts`
-| | Django (former slave) — THE BULL | Porky Peppa — THE BEAR |
+| | Django — THE BULL | Porky Peppa — THE BEAR |
 |---|---|---|
 | Stats | HOPIUM 99 · PATIENCE 12 · CONVICTION 100 | REALISM 97 · FUN 8 · TOLD-YOU-SO 100 |
 | Bio | "Woke up in Miami in 2020 with no memory and a strong feeling about dog coins. Has never once sold." | "Same morning, different beach. Reads the charts, reads the room, and somehow still ends up here." |
