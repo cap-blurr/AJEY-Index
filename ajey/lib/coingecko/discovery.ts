@@ -272,6 +272,47 @@ export function extractDiscoveryTokensFromPoolPayload(
   });
 }
 
+export type BacktestBarInput = {
+  timestamp: number;
+  close: number;
+  high?: number;
+  low?: number;
+  volumeUsd?: number;
+};
+
+export type BacktestConstituentMeta = {
+  symbol?: string;
+  name?: string;
+  imageUrl?: string | null;
+  priceUsd?: number | null;
+  priceChange24hPct?: number | null;
+  marketCapUsd?: number | null;
+  liquidityUsd?: number | null;
+  volume24hUsd?: number | null;
+};
+
+export type BacktestConstituentSeries = {
+  mint: string;
+  symbol: string;
+  name: string;
+  imageUrl: string | null;
+  weight: number;
+  weightPct: number;
+  startPriceUsd: number;
+  endPriceUsd: number;
+  periodHighUsd: number;
+  periodLowUsd: number;
+  periodDexVolumeUsd: number;
+  priceChange24hPct: number | null;
+  marketCapUsd: number | null;
+  liquidityUsd: number | null;
+  volume24hUsd: number | null;
+  returnPct: number;
+  annualizedVolPct: number;
+  maxDrawdownPct: number;
+  roiSeriesPct: number[];
+};
+
 export type BacktestPoint = {
   timestamp: number;
   date: string;
@@ -286,6 +327,7 @@ export type BacktestSummary = {
   startTimestamp: number;
   endTimestamp: number;
   daysObserved: number;
+  bucketSeconds: number;
   constituentCount: number;
   basketReturnPct: number;
   singleCoinMedianReturnPct: number;
@@ -298,6 +340,26 @@ export type BacktestSummary = {
   kEnd: number;
   streamingFeeDragPct: number;
   zapRoundTripFeePct: number;
+  totalPoolLiquidityUsd: number;
+  total24hDexVolumeUsd: number;
+  totalPeriodDexVolumeUsd: number;
+  bestCoin: {
+    mint: string;
+    symbol: string;
+    name: string;
+    imageUrl: string | null;
+    returnPct: number;
+    maxDrawdownPct: number;
+  } | null;
+  worstCoin: {
+    mint: string;
+    symbol: string;
+    name: string;
+    imageUrl: string | null;
+    returnPct: number;
+    maxDrawdownPct: number;
+  } | null;
+  constituents: BacktestConstituentSeries[];
   points: BacktestPoint[];
   computedBy: "AjeyMarkets";
 };
@@ -309,7 +371,10 @@ function median(values: number[]): number {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function computeSeriesVolAndDrawdown(navs: number[]): {
+function computeSeriesVolAndDrawdown(
+  navs: number[],
+  periodsPerYear = 365,
+): {
   annualizedVolPct: number;
   maxDrawdownPct: number;
 } {
@@ -339,7 +404,7 @@ function computeSeriesVolAndDrawdown(navs: number[]): {
   const mean = logReturns.reduce((s, r) => s + r, 0) / logReturns.length;
   const variance =
     logReturns.reduce((s, r) => s + (r - mean) * (r - mean), 0) / (logReturns.length - 1);
-  const annualizedVolPct = Math.sqrt(Math.max(0, variance) * 365) * 100;
+  const annualizedVolPct = Math.sqrt(Math.max(0, variance) * periodsPerYear) * 100;
   return {
     annualizedVolPct,
     maxDrawdownPct: Math.abs(maxDd) * 100,
@@ -347,49 +412,56 @@ function computeSeriesVolAndDrawdown(navs: number[]): {
 }
 
 export function simulateBasketBacktest(args: {
-  seriesByMint: Record<string, Array<{ timestamp: number; close: number }>>;
+  seriesByMint: Record<string, BacktestBarInput[]>;
   weightsByMint: Record<string, number>;
+  metaByMint?: Record<string, BacktestConstituentMeta>;
   benchmarkSeries?: Array<{ timestamp: number; close: number }>;
   annualStreamingFeeRate?: number;
   zapEachWayFeeRate?: number;
+  bucketSeconds?: number;
 }): BacktestSummary | null {
   const annualFee = clamp(args.annualStreamingFeeRate ?? 0.02, 0, 0.25);
   const zapEachWay = clamp(args.zapEachWayFeeRate ?? 0.006, 0, 0.05);
+  const bucketSec = Math.max(3_600, Math.trunc(args.bucketSeconds ?? 86_400));
+  const periodsPerYear = 365 * (86_400 / bucketSec);
 
   const mints = Object.keys(args.weightsByMint).filter(
     (m) => args.weightsByMint[m] > 0 && (args.seriesByMint[m]?.length ?? 0) >= 2,
   );
   if (!mints.length) return null;
 
-  // Normalize weights across available series so partial series never inflate >100%.
   const weightSum = mints.reduce((s, m) => s + args.weightsByMint[m], 0);
   if (weightSum <= 0) return null;
 
-  // Normalize timestamps to UTC day buckets (seconds).
-  const dayBuckets = new Set<number>();
-  const normalizedByMint = new Map<string, Map<number, number>>();
+  const timeBuckets = new Set<number>();
+  const normalizedByMint = new Map<string, Map<number, BacktestBarInput>>();
 
   for (const mint of mints) {
-    const map = new Map<number, number>();
+    const map = new Map<number, BacktestBarInput>();
     const sorted = [...args.seriesByMint[mint]].sort((a, b) => a.timestamp - b.timestamp);
     for (const bar of sorted) {
       if (bar.close > 0 && Number.isFinite(bar.close)) {
-        const dayTs = Math.floor(bar.timestamp / 86_400) * 86_400;
-        map.set(dayTs, bar.close);
-        dayBuckets.add(dayTs);
+        const bTs = Math.floor(bar.timestamp / bucketSec) * bucketSec;
+        const prev = map.get(bTs);
+        map.set(bTs, {
+          timestamp: bTs,
+          close: bar.close,
+          high: Math.max(bar.high ?? bar.close, prev?.high ?? bar.close),
+          low: prev?.low != null ? Math.min(bar.low ?? bar.close, prev.low) : (bar.low ?? bar.close),
+          volumeUsd: (prev?.volumeUsd ?? 0) + Math.max(0, bar.volumeUsd ?? 0),
+        });
+        timeBuckets.add(bTs);
       }
     }
     normalizedByMint.set(mint, map);
   }
 
-  const sortedDays = [...dayBuckets].sort((a, b) => a - b);
-  if (sortedDays.length < 2) return null;
+  const sortedBuckets = [...timeBuckets].sort((a, b) => a - b);
+  if (sortedBuckets.length < 2) return null;
 
-  // Start on the earliest day where at least 60% of weighted constituents have launched/traded,
-  // or fallback to the first day with >=1 constituent, then hold fixed units without dropping faded coins.
   let startIdx = 0;
-  for (let i = 0; i < sortedDays.length; i++) {
-    const d = sortedDays[i];
+  for (let i = 0; i < sortedBuckets.length; i++) {
+    const d = sortedBuckets[i];
     let coveredWeight = 0;
     for (const m of mints) {
       const firstKnown = [...(normalizedByMint.get(m)?.keys() ?? [])][0];
@@ -403,10 +475,9 @@ export function simulateBasketBacktest(args: {
     }
   }
 
-  const activeDays = sortedDays.slice(startIdx);
-  if (activeDays.length < 2) return null;
+  const activeBuckets = sortedBuckets.slice(startIdx);
+  if (activeBuckets.length < 2) return null;
 
-  // Establish initial prices (first available price on or after start day) and fixed token units for $100 base NAV.
   const BASE_NAV = 100;
   const unitsByMint = new Map<string, number>();
   const initialPriceByMint = new Map<string, number>();
@@ -415,8 +486,8 @@ export function simulateBasketBacktest(args: {
   for (const m of mints) {
     const map = normalizedByMint.get(m)!;
     let initPrice: number | undefined;
-    for (const d of activeDays) {
-      const p = map.get(d);
+    for (const d of activeBuckets) {
+      const p = map.get(d)?.close;
       if (p !== undefined && p > 0) {
         initPrice = p;
         break;
@@ -430,24 +501,25 @@ export function simulateBasketBacktest(args: {
 
   if (!activeMints.length) return null;
   const activeWeightSum = activeMints.reduce((s, m) => s + args.weightsByMint[m], 0);
+  const normWeightByMint = new Map<string, number>();
   for (const m of activeMints) {
     const normW = args.weightsByMint[m] / activeWeightSum;
+    normWeightByMint.set(m, normW);
     const initP = initialPriceByMint.get(m)!;
     unitsByMint.set(m, (BASE_NAV * normW) / initP);
   }
 
-  // Benchmark map (optional, e.g. SOL)
   const benchMap = new Map<number, number>();
   if (args.benchmarkSeries?.length) {
     for (const b of args.benchmarkSeries) {
       if (b.close > 0 && Number.isFinite(b.close)) {
-        benchMap.set(Math.floor(b.timestamp / 86_400) * 86_400, b.close);
+        benchMap.set(Math.floor(b.timestamp / bucketSec) * bucketSec, b.close);
       }
     }
   }
   let benchInit: number | null = null;
   let lastBench: number | null = null;
-  for (const d of activeDays) {
+  for (const d of activeBuckets) {
     const bp = benchMap.get(d);
     if (bp !== undefined) {
       benchInit = bp;
@@ -457,25 +529,35 @@ export function simulateBasketBacktest(args: {
   }
 
   const lastPriceByMint = new Map<string, number>();
+  const highByMint = new Map<string, number>();
+  const lowByMint = new Map<string, number>();
+  const periodVolByMint = new Map<string, number>();
   for (const m of activeMints) {
-    lastPriceByMint.set(m, initialPriceByMint.get(m)!);
+    const initP = initialPriceByMint.get(m)!;
+    lastPriceByMint.set(m, initP);
+    highByMint.set(m, initP);
+    lowByMint.set(m, initP);
+    periodVolByMint.set(m, 0);
   }
 
   const perCoinNavHistory = new Map<string, number[]>();
   for (const m of activeMints) perCoinNavHistory.set(m, []);
 
   const points: BacktestPoint[] = [];
-  const startTs = activeDays[0];
+  const startTs = activeBuckets[0];
 
-  for (const dayTs of activeDays) {
+  for (const bTs of activeBuckets) {
     let grossNav = 0;
     const singleNavsToday: number[] = [];
 
     for (const m of activeMints) {
       const map = normalizedByMint.get(m)!;
-      const observed = map.get(dayTs);
-      if (observed !== undefined && observed > 0) {
-        lastPriceByMint.set(m, observed);
+      const obs = map.get(bTs);
+      if (obs && obs.close > 0) {
+        lastPriceByMint.set(m, obs.close);
+        highByMint.set(m, Math.max(highByMint.get(m)!, obs.high ?? obs.close));
+        lowByMint.set(m, Math.min(lowByMint.get(m)!, obs.low ?? obs.close));
+        periodVolByMint.set(m, periodVolByMint.get(m)! + (obs.volumeUsd ?? 0));
       }
       const p = lastPriceByMint.get(m)!;
       const units = unitsByMint.get(m)!;
@@ -486,18 +568,22 @@ export function simulateBasketBacktest(args: {
       perCoinNavHistory.get(m)!.push(coinNav);
     }
 
-    const elapsedDays = Math.max(0, (dayTs - startTs) / 86_400);
+    const elapsedDays = Math.max(0, (bTs - startTs) / 86_400);
     const k = Math.pow(1 - annualFee, elapsedDays / 365);
     const netNav = grossNav * k;
 
-    const bObs = benchMap.get(dayTs);
+    const bObs = benchMap.get(bTs);
     if (bObs !== undefined) lastBench = bObs;
     const benchmarkNav =
       benchInit !== null && lastBench !== null ? BASE_NAV * (lastBench / benchInit) : null;
 
+    const iso = new Date(bTs * 1000).toISOString();
+    const dateLabel =
+      bucketSec < 86_400 ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}` : iso.slice(0, 10);
+
     points.push({
-      timestamp: dayTs,
-      date: new Date(dayTs * 1000).toISOString().slice(0, 10),
+      timestamp: bTs,
+      date: dateLabel,
       basketNav: Number(netNav.toFixed(4)),
       basketGrossNav: Number(grossNav.toFixed(4)),
       singleCoinMedianNav: Number(median(singleNavsToday).toFixed(4)),
@@ -506,17 +592,46 @@ export function simulateBasketBacktest(args: {
     });
   }
 
-  const basketStats = computeSeriesVolAndDrawdown(points.map((p) => p.basketNav));
-  const perCoinStats = activeMints.map((m) => {
-    const navs = perCoinNavHistory.get(m)!;
-    const st = computeSeriesVolAndDrawdown(navs);
-    const ret = ((navs[navs.length - 1] - BASE_NAV) / BASE_NAV) * 100;
-    return { ret, vol: st.annualizedVolPct, dd: st.maxDrawdownPct };
-  });
+  const basketStats = computeSeriesVolAndDrawdown(
+    points.map((p) => p.basketNav),
+    periodsPerYear,
+  );
 
-  const singleMedianRet = median(perCoinStats.map((s) => s.ret));
-  const singleMedianVol = median(perCoinStats.map((s) => s.vol));
-  const singleMedianDd = median(perCoinStats.map((s) => s.dd));
+  const constituents: BacktestConstituentSeries[] = activeMints
+    .map((m) => {
+      const navs = perCoinNavHistory.get(m)!;
+      const st = computeSeriesVolAndDrawdown(navs, periodsPerYear);
+      const roiSeriesPct = navs.map((nv) => Number((nv - BASE_NAV).toFixed(4)));
+      const ret = roiSeriesPct[roiSeriesPct.length - 1] ?? 0;
+      const meta = args.metaByMint?.[m];
+      const normW = normWeightByMint.get(m) ?? 0;
+      return {
+        mint: m,
+        symbol: meta?.symbol?.trim() || m.slice(0, 6).toUpperCase(),
+        name: meta?.name?.trim() || meta?.symbol?.trim() || m.slice(0, 8),
+        imageUrl: meta?.imageUrl ?? null,
+        weight: normW,
+        weightPct: Number((normW * 100).toFixed(2)),
+        startPriceUsd: initialPriceByMint.get(m)!,
+        endPriceUsd: lastPriceByMint.get(m)!,
+        periodHighUsd: highByMint.get(m)!,
+        periodLowUsd: lowByMint.get(m)!,
+        periodDexVolumeUsd: Number((periodVolByMint.get(m) ?? 0).toFixed(2)),
+        priceChange24hPct: meta?.priceChange24hPct ?? null,
+        marketCapUsd: meta?.marketCapUsd ?? null,
+        liquidityUsd: meta?.liquidityUsd ?? null,
+        volume24hUsd: meta?.volume24hUsd ?? null,
+        returnPct: Number(ret.toFixed(2)),
+        annualizedVolPct: Number(st.annualizedVolPct.toFixed(2)),
+        maxDrawdownPct: Number(st.maxDrawdownPct.toFixed(2)),
+        roiSeriesPct,
+      };
+    })
+    .sort((a, b) => b.returnPct - a.returnPct);
+
+  const singleMedianRet = median(constituents.map((s) => s.returnPct));
+  const singleMedianVol = median(constituents.map((s) => s.annualizedVolPct));
+  const singleMedianDd = median(constituents.map((s) => s.maxDrawdownPct));
 
   const firstPt = points[0];
   const lastPt = points[points.length - 1];
@@ -531,10 +646,18 @@ export function simulateBasketBacktest(args: {
       ? ((singleMedianVol - basketStats.annualizedVolPct) / singleMedianVol) * 100
       : 0;
 
+  const totalPoolLiquidityUsd = constituents.reduce((s, c) => s + (c.liquidityUsd ?? 0), 0);
+  const total24hDexVolumeUsd = constituents.reduce((s, c) => s + (c.volume24hUsd ?? 0), 0);
+  const totalPeriodDexVolumeUsd = constituents.reduce((s, c) => s + c.periodDexVolumeUsd, 0);
+
+  const top = constituents[0] ?? null;
+  const bottom = constituents.length > 1 ? constituents[constituents.length - 1] : top;
+
   return {
     startTimestamp: startTs,
     endTimestamp: lastPt.timestamp,
     daysObserved: Math.max(1, Math.round((lastPt.timestamp - startTs) / 86_400)),
+    bucketSeconds: bucketSec,
     constituentCount: activeMints.length,
     basketReturnPct: Number(basketReturnPct.toFixed(2)),
     singleCoinMedianReturnPct: Number(singleMedianRet.toFixed(2)),
@@ -547,7 +670,151 @@ export function simulateBasketBacktest(args: {
     kEnd: lastPt.kMultiplier,
     streamingFeeDragPct: Number(((1 - lastPt.kMultiplier) * 100).toFixed(3)),
     zapRoundTripFeePct: Number((zapEachWay * 2 * 100).toFixed(2)),
+    totalPoolLiquidityUsd: Number(totalPoolLiquidityUsd.toFixed(2)),
+    total24hDexVolumeUsd: Number(total24hDexVolumeUsd.toFixed(2)),
+    totalPeriodDexVolumeUsd: Number(totalPeriodDexVolumeUsd.toFixed(2)),
+    bestCoin: top
+      ? {
+          mint: top.mint,
+          symbol: top.symbol,
+          name: top.name,
+          imageUrl: top.imageUrl,
+          returnPct: top.returnPct,
+          maxDrawdownPct: top.maxDrawdownPct,
+        }
+      : null,
+    worstCoin: bottom
+      ? {
+          mint: bottom.mint,
+          symbol: bottom.symbol,
+          name: bottom.name,
+          imageUrl: bottom.imageUrl,
+          returnPct: bottom.returnPct,
+          maxDrawdownPct: bottom.maxDrawdownPct,
+        }
+      : null,
+    constituents,
     points,
     computedBy: "AjeyMarkets",
+  };
+}
+
+export type RecomputedBacktestChartPoint = {
+  timestamp: number;
+  date: string;
+  indexRoiPct: number;
+  medianRoiPct: number;
+  bestCoinRoiPct: number | null;
+  worstCoinRoiPct: number | null;
+  benchmarkRoiPct: number | null;
+};
+
+export type RecomputedBacktestView = {
+  includedCount: number;
+  totalCount: number;
+  weightedIndexReturnPct: number;
+  singleCoinMedianReturnPct: number;
+  benchmarkReturnPct: number | null;
+  annualizedVolPct: number;
+  maxDrawdownPct: number;
+  singleCoinMedianMaxDrawdownPct: number;
+  volReductionPct: number;
+  bestCoin: BacktestSummary["bestCoin"];
+  worstCoin: BacktestSummary["worstCoin"];
+  includedConstituents: BacktestConstituentSeries[];
+  points: RecomputedBacktestChartPoint[];
+};
+
+export function recomputeBacktestView(
+  summary: BacktestSummary,
+  opts: { includeBestCoin: boolean; includeWorstCoin: boolean },
+): RecomputedBacktestView {
+  const all = summary.constituents ?? [];
+  if (all.length === 0) {
+    return {
+      includedCount: 0,
+      totalCount: 0,
+      weightedIndexReturnPct: summary.basketReturnPct,
+      singleCoinMedianReturnPct: summary.singleCoinMedianReturnPct,
+      benchmarkReturnPct: summary.benchmarkReturnPct,
+      annualizedVolPct: summary.annualizedVolPct,
+      maxDrawdownPct: summary.maxDrawdownPct,
+      singleCoinMedianMaxDrawdownPct: summary.singleCoinMedianMaxDrawdownPct,
+      volReductionPct: summary.volReductionPct,
+      bestCoin: summary.bestCoin,
+      worstCoin: summary.worstCoin,
+      includedConstituents: [],
+      points: summary.points.map((p) => ({
+        timestamp: p.timestamp,
+        date: p.date,
+        indexRoiPct: Number((p.basketNav - 100).toFixed(2)),
+        medianRoiPct: Number((p.singleCoinMedianNav - 100).toFixed(2)),
+        bestCoinRoiPct: null,
+        worstCoinRoiPct: null,
+        benchmarkRoiPct: p.benchmarkNav !== null ? Number((p.benchmarkNav - 100).toFixed(2)) : null,
+      })),
+    };
+  }
+
+  const best = all[0];
+  const worst = all[all.length - 1];
+  const excluded = new Set<string>();
+  if (!opts.includeBestCoin && all.length > 1) {
+    excluded.add(best.mint);
+  }
+  if (!opts.includeWorstCoin && all.length - excluded.size > 1) {
+    excluded.add(worst.mint);
+  }
+
+  const included = all.filter((c) => !excluded.has(c.mint));
+  const wSum = included.reduce((s, c) => s + (c.weight > 0 ? c.weight : 1 / included.length), 0) || 1;
+  const normWeights = included.map((c) => (c.weight > 0 ? c.weight : 1 / included.length) / wSum);
+
+  const navSeries: number[] = [];
+  const points: RecomputedBacktestChartPoint[] = summary.points.map((pt, idx) => {
+    let grossFactor = 0;
+    const roisAtT: number[] = [];
+    for (let j = 0; j < included.length; j++) {
+      const cRoi = included[j].roiSeriesPct[idx] ?? 0;
+      roisAtT.push(cRoi);
+      grossFactor += normWeights[j] * (1 + cRoi / 100);
+    }
+    const netNav = 100 * grossFactor * pt.kMultiplier;
+    navSeries.push(netNav);
+    return {
+      timestamp: pt.timestamp,
+      date: pt.date,
+      indexRoiPct: Number((netNav - 100).toFixed(2)),
+      medianRoiPct: Number(median(roisAtT).toFixed(2)),
+      bestCoinRoiPct: Number((best.roiSeriesPct[idx] ?? 0).toFixed(2)),
+      worstCoinRoiPct: Number((worst.roiSeriesPct[idx] ?? 0).toFixed(2)),
+      benchmarkRoiPct:
+        pt.benchmarkNav !== null ? Number((pt.benchmarkNav - 100).toFixed(2)) : null,
+    };
+  });
+
+  const bucketSec = summary.bucketSeconds || 86_400;
+  const periodsPerYear = 365 * (86_400 / bucketSec);
+  const st = computeSeriesVolAndDrawdown(navSeries, periodsPerYear);
+  const medVol = median(included.map((c) => c.annualizedVolPct));
+  const medDd = median(included.map((c) => c.maxDrawdownPct));
+  const medRet = median(included.map((c) => c.returnPct));
+  const lastIdxRoi = points[points.length - 1]?.indexRoiPct ?? 0;
+  const volRed = medVol > 0 ? ((medVol - st.annualizedVolPct) / medVol) * 100 : 0;
+
+  return {
+    includedCount: included.length,
+    totalCount: all.length,
+    weightedIndexReturnPct: Number(lastIdxRoi.toFixed(2)),
+    singleCoinMedianReturnPct: Number(medRet.toFixed(2)),
+    benchmarkReturnPct: summary.benchmarkReturnPct,
+    annualizedVolPct: Number(st.annualizedVolPct.toFixed(2)),
+    maxDrawdownPct: Number(st.maxDrawdownPct.toFixed(2)),
+    singleCoinMedianMaxDrawdownPct: Number(medDd.toFixed(2)),
+    volReductionPct: Number(volRed.toFixed(2)),
+    bestCoin: summary.bestCoin,
+    worstCoin: summary.worstCoin,
+    includedConstituents: included,
+    points,
   };
 }

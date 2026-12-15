@@ -1,17 +1,21 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
   Award,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Dices,
   Download,
   ExternalLink,
-  Play,
+  RefreshCw,
+  RotateCw,
   Share2,
-  ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   X,
@@ -22,7 +26,6 @@ import {
   ComputeBudgetProgram,
   PublicKey,
 } from "@solana/web3.js";
-import { HostBubble } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
 import {
   makeBrowserRpcConnection,
@@ -38,13 +41,18 @@ import {
   cleanDraftSymbol,
   computeDraftTelemetry,
   formatCompactUsd,
-  formatTokenPrice,
+  MAX_BASKET_CONSTITUENTS,
   MIN_BASKET_CONSTITUENTS,
   type BasketDraft,
-  type SleeveAsset,
+  type BasketDraftItem,
 } from "./basket-state";
-import type { BacktestSummary } from "@/lib/coingecko/discovery";
-import type { WeightingRule } from "@/lib/coingecko/risk-engine";
+import {
+  recomputeBacktestView,
+  type BacktestSummary,
+  type RecomputedBacktestView,
+} from "@/lib/coingecko/discovery";
+import type { RiskVerdict, WeightingRule } from "@/lib/coingecko/risk-engine";
+import type { TokenStandard } from "@/lib/coingecko/solana-mints";
 import {
   MEME_NAME_SPINNER_POOL,
   STARTER_MEME_INDEXES,
@@ -61,6 +69,8 @@ import {
   type V2TestMintMeta,
 } from "@/lib/solana/vault-v2";
 import { formatSolanaTxError } from "@/lib/solana/wallet-connector";
+
+type HorizonDays = 7 | 30 | 90 | 180 | 365;
 
 type Props = {
   draft: BasketDraft;
@@ -86,90 +96,442 @@ type LaunchedVaultReceipt = {
   signature: string;
 };
 
-function BacktestChart({ summary }: { summary: BacktestSummary }) {
-  const pts = summary.points;
+function formatSignedPct(val: number, digits = 1): string {
+  const clean = Number.isFinite(val) ? val : 0;
+  return `${clean >= 0 ? "+" : ""}${clean.toFixed(digits)}%`;
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function buildSlicePath(
+  cx: number,
+  cy: number,
+  rOuter: number,
+  rInner: number,
+  startAngle: number,
+  endAngle: number,
+): string {
+  const p1 = polarToCartesian(cx, cy, rOuter, endAngle);
+  const p2 = polarToCartesian(cx, cy, rOuter, startAngle);
+  const p3 = polarToCartesian(cx, cy, rInner, startAngle);
+  const p4 = polarToCartesian(cx, cy, rInner, endAngle);
+  const largeArc = endAngle - startAngle <= 180 ? "0" : "1";
+  return [
+    `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 ${largeArc} 0 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+    `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 ${largeArc} 1 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+    "Z",
+  ].join(" ");
+}
+
+function MemeRouletteWheel({
+  pool,
+  selectedMints,
+  rotationDeg,
+  spinning,
+  highlightedMint,
+  onSpinBasket,
+  onSpinOneMore,
+  onToggleToken,
+}: {
+  pool: BasketDraftItem[];
+  selectedMints: Set<string>;
+  rotationDeg: number;
+  spinning: boolean;
+  highlightedMint: string | null;
+  onSpinBasket: () => void;
+  onSpinOneMore: () => void;
+  onToggleToken: (item: BasketDraftItem) => void;
+}) {
+  const wheelCoins = pool.slice(0, 20);
+  const count = Math.max(wheelCoins.length, 1);
+  const step = 360 / count;
+  const cx = 170;
+  const cy = 170;
+  const rOuter = 154;
+  const rInner = 54;
+
+  return (
+    <div className="meme-wheel-panel">
+      <div className="meme-wheel-stage">
+        <div className="meme-wheel-pointer" aria-hidden="true" />
+        <svg
+          viewBox="0 0 340 340"
+          className="meme-wheel-svg"
+          role="img"
+          aria-label="Interactive Solana Meme Roulette Wheel"
+        >
+          <circle
+            cx={cx}
+            cy={cy}
+            r={162}
+            fill="#120429"
+            stroke="rgba(255, 46, 136, 0.55)"
+            strokeWidth="3"
+          />
+          <g
+            style={{
+              transformOrigin: `${cx}px ${cy}px`,
+              transform: `rotate(${rotationDeg}deg)`,
+              transition: spinning
+                ? "transform 1.15s cubic-bezier(0.16, 1, 0.3, 1)"
+                : "transform 0.25s ease-out",
+            }}
+          >
+            {wheelCoins.map((coin, idx) => {
+              const start = idx * step;
+              const end = (idx + 1) * step;
+              const mid = start + step / 2;
+              const isSelected = selectedMints.has(coin.mint);
+              const isHighlight = highlightedMint === coin.mint;
+              const labelPos = polarToCartesian(cx, cy, 110, mid);
+              const fill = isHighlight
+                ? "rgba(0, 229, 255, 0.42)"
+                : isSelected
+                  ? idx % 2 === 0
+                    ? "rgba(255, 46, 136, 0.36)"
+                    : "rgba(0, 229, 255, 0.28)"
+                  : idx % 2 === 0
+                    ? "#1c093d"
+                    : "#15062f";
+              const stroke = isSelected
+                ? "rgba(0, 229, 255, 0.72)"
+                : "rgba(185, 140, 255, 0.2)";
+
+              return (
+                <g
+                  key={coin.mint}
+                  className="meme-wheel-slice"
+                  onClick={() => onToggleToken(coin)}
+                >
+                  <path
+                    d={buildSlicePath(cx, cy, rOuter, rInner, start, end)}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={isSelected ? "1.6" : "1"}
+                  />
+                  <text
+                    x={labelPos.x}
+                    y={labelPos.y}
+                    fill={isSelected ? "#ffffff" : "rgba(255, 244, 251, 0.74)"}
+                    fontSize={count > 14 ? "9.5" : "11"}
+                    fontWeight={isSelected ? "800" : "600"}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    transform={`rotate(${mid - 90}, ${labelPos.x.toFixed(1)}, ${labelPos.y.toFixed(1)})`}
+                  >
+                    {coin.symbol.replace(/^\$/, "").slice(0, 6)}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+
+        <button
+          type="button"
+          className={spinning ? "meme-wheel-hub spinning" : "meme-wheel-hub"}
+          onClick={onSpinBasket}
+          disabled={spinning || wheelCoins.length === 0}
+          aria-label="Spin meme wheel to deal a random basket"
+        >
+          <RotateCw size={18} className={spinning ? "spin" : ""} />
+          <span>{spinning ? "DEALING" : "SPIN"}</span>
+        </button>
+      </div>
+
+      <div className="meme-wheel-actions">
+        <button
+          type="button"
+          className="meta-btn-primary"
+          onClick={onSpinBasket}
+          disabled={spinning || wheelCoins.length === 0}
+        >
+          <Dices size={15} /> Spin Lucky 8 Basket
+        </button>
+        <button
+          type="button"
+          className="meta-btn-secondary"
+          onClick={onSpinOneMore}
+          disabled={
+            spinning ||
+            wheelCoins.length === 0 ||
+            selectedMints.size >= MAX_BASKET_CONSTITUENTS
+          }
+        >
+          <Sparkles size={14} /> +1 Random Meme
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BacktestRoiChart({
+  view,
+  showOutlierCurves,
+  showSolCurve,
+}: {
+  view: RecomputedBacktestView;
+  showOutlierCurves: boolean;
+  showSolCurve: boolean;
+}) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const pts = view.points;
   if (pts.length < 2) return null;
 
-  const allValues = pts.flatMap((p) =>
-    [p.basketNav, p.singleCoinMedianNav, p.benchmarkNav].filter(
-      (v): v is number => v !== null && Number.isFinite(v),
-    ),
-  );
-  const lo = Math.min(...allValues) * 0.96;
-  const hi = Math.max(...allValues) * 1.04;
-  const span = hi - lo || 1;
-  const W = 760;
-  const H = 220;
-  const padX = 16;
-  const padY = 18;
+  const seriesValues: number[] = [0];
+  for (const p of pts) {
+    seriesValues.push(p.indexRoiPct, p.medianRoiPct);
+    if (showSolCurve && p.benchmarkRoiPct !== null) {
+      seriesValues.push(p.benchmarkRoiPct);
+    }
+    if (showOutlierCurves) {
+      if (p.bestCoinRoiPct !== null) seriesValues.push(p.bestCoinRoiPct);
+      if (p.worstCoinRoiPct !== null) seriesValues.push(p.worstCoinRoiPct);
+    }
+  }
 
-  const toPath = (pick: (p: (typeof pts)[number]) => number | null) =>
+  const rawMin = Math.min(...seriesValues);
+  const rawMax = Math.max(...seriesValues);
+  const padRange = Math.max(8, (rawMax - rawMin) * 0.1);
+  const minY = Math.floor((rawMin - padRange) / 5) * 5;
+  const maxY = Math.ceil((rawMax + padRange) / 5) * 5;
+  const spanY = Math.max(10, maxY - minY);
+
+  const W = 860;
+  const H = 290;
+  const padLeft = 64;
+  const padRight = 20;
+  const padTop = 18;
+  const padBottom = 34;
+  const plotW = W - padLeft - padRight;
+  const plotH = H - padTop - padBottom;
+
+  const xFor = (i: number) => padLeft + (i / (pts.length - 1)) * plotW;
+  const yFor = (val: number) => padTop + (1 - (val - minY) / spanY) * plotH;
+
+  const buildPath = (pick: (p: (typeof pts)[number]) => number | null) =>
     pts
       .map((p, i) => {
         const v = pick(p);
-        if (v === null) return "";
-        const x = padX + (i / (pts.length - 1)) * (W - padX * 2);
-        const y = H - padY - ((v - lo) / span) * (H - padY * 2);
-        return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+        if (v === null || !Number.isFinite(v)) return "";
+        return `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`;
       })
       .filter(Boolean)
       .join(" ");
 
-  const basketPath = toPath((p) => p.basketNav);
-  const medianPath = toPath((p) => p.singleCoinMedianNav);
-  const solPath = toPath((p) => p.benchmarkNav);
-  const base100Y = H - padY - ((100 - lo) / span) * (H - padY * 2);
+  const buildAreaPath = (pick: (p: (typeof pts)[number]) => number) => {
+    const line = buildPath(pick);
+    const zeroY = Math.min(padTop + plotH, Math.max(padTop, yFor(0)));
+    return `${line} L${xFor(pts.length - 1).toFixed(1)},${zeroY.toFixed(1)} L${xFor(0).toFixed(1)},${zeroY.toFixed(1)} Z`;
+  };
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) =>
+    Math.round(minY + t * spanY),
+  );
+  if (!yTicks.includes(0) && minY < 0 && maxY > 0) {
+    yTicks.push(0);
+    yTicks.sort((a, b) => a - b);
+  }
+
+  const xTickIndices = Array.from(
+    new Set([
+      0,
+      Math.floor((pts.length - 1) * 0.33),
+      Math.floor((pts.length - 1) * 0.66),
+      pts.length - 1,
+    ]),
+  );
+
+  const activeIdx = hoverIdx !== null && pts[hoverIdx] ? hoverIdx : pts.length - 1;
+  const activePt = pts[activeIdx];
+  const dollarFrom1k = Math.max(0, 1000 * (1 + activePt.indexRoiPct / 100));
 
   return (
-    <div className="bt-chart-box">
-      <div className="bt-legend">
-        <span className="leg-basket">
-          <i /> Basket Net NAV ($100 base, after k)
+    <div className="roi-chart-card">
+      {/* Live Hover / Latest Point Readout Strip */}
+      <div className="roi-hover-readout tabular-nums">
+        <span className="roi-readout-date">{activePt.date}</span>
+        <span className="roi-readout-item idx">
+          <i /> Weighted Index: <strong>{formatSignedPct(activePt.indexRoiPct)}</strong>{" "}
+          <small>(${dollarFrom1k.toFixed(0)} on $1k)</small>
         </span>
-        <span className="leg-median">
-          <i /> Single-Coin Median
+        <span className="roi-readout-item med">
+          <i /> Coin Median: <strong>{formatSignedPct(activePt.medianRoiPct)}</strong>
         </span>
-        <span className="leg-sol">
-          <i /> SOL Benchmark
-        </span>
+        {showSolCurve && activePt.benchmarkRoiPct !== null && (
+          <span className="roi-readout-item sol">
+            <i /> SOL: <strong>{formatSignedPct(activePt.benchmarkRoiPct)}</strong>
+          </span>
+        )}
+        {showOutlierCurves && view.bestCoin && activePt.bestCoinRoiPct !== null && (
+          <span className="roi-readout-item best">
+            <i /> Best ({view.bestCoin.symbol}):{" "}
+            <strong>{formatSignedPct(activePt.bestCoinRoiPct)}</strong>
+          </span>
+        )}
+        {showOutlierCurves && view.worstCoin && activePt.worstCoinRoiPct !== null && (
+          <span className="roi-readout-item worst">
+            <i /> Worst ({view.worstCoin.symbol}):{" "}
+            <strong>{formatSignedPct(activePt.worstCoinRoiPct)}</strong>
+          </span>
+        )}
       </div>
+
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="bt-svg"
+        className="roi-svg"
         role="img"
-        aria-label="Historical basket backtest vs single coin median and SOL"
+        aria-label="CoinGecko historical percentage ROI comparison chart"
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const relX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * W;
+          const clamped = Math.max(padLeft, Math.min(padLeft + plotW, relX));
+          const ratio = (clamped - padLeft) / plotW;
+          setHoverIdx(Math.round(ratio * (pts.length - 1)));
+        }}
+        onMouseLeave={() => setHoverIdx(null)}
       >
-        <line
-          x1={padX}
-          x2={W - padX}
-          y1={base100Y}
-          y2={base100Y}
-          stroke="rgba(255,244,251,0.16)"
-          strokeDasharray="4 4"
-        />
-        {solPath && (
+        <defs>
+          <linearGradient id="ajeyIndexArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#00e5ff" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#00e5ff" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
+        {/* Horizontal Y-Axis Gridlines + % ROI Tick Labels */}
+        {yTicks.map((tick) => {
+          const y = yFor(tick);
+          const isZero = tick === 0;
+          return (
+            <g key={tick}>
+              <line
+                x1={padLeft}
+                x2={W - padRight}
+                y1={y}
+                y2={y}
+                stroke={
+                  isZero
+                    ? "rgba(255, 244, 251, 0.36)"
+                    : "rgba(185, 140, 255, 0.14)"
+                }
+                strokeWidth={isZero ? "1.3" : "1"}
+                strokeDasharray={isZero ? "5 4" : undefined}
+              />
+              <text
+                x={padLeft - 10}
+                y={y + 4}
+                textAnchor="end"
+                fill={isZero ? "#fff4fb" : "rgba(255, 244, 251, 0.65)"}
+                fontSize="11.5"
+                fontWeight={isZero ? "700" : "500"}
+              >
+                {tick > 0 ? `+${tick}%` : `${tick}%`}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* X-Axis Date Labels */}
+        {xTickIndices.map((idx) => (
+          <text
+            key={idx}
+            x={xFor(idx)}
+            y={H - 8}
+            textAnchor={
+              idx === 0 ? "start" : idx === pts.length - 1 ? "end" : "middle"
+            }
+            fill="rgba(255, 244, 251, 0.62)"
+            fontSize="11"
+          >
+            {pts[idx]?.date}
+          </text>
+        ))}
+
+        {/* Optional Best / Worst Coin Outlier Lines */}
+        {showOutlierCurves && (
+          <>
+            <path
+              d={buildPath((p) => p.bestCoinRoiPct)}
+              fill="none"
+              stroke="rgba(25, 210, 124, 0.72)"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+            />
+            <path
+              d={buildPath((p) => p.worstCoinRoiPct)}
+              fill="none"
+              stroke="rgba(255, 59, 92, 0.72)"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+            />
+          </>
+        )}
+
+        {/* Optional SOL Benchmark Line */}
+        {showSolCurve && (
           <path
-            d={solPath}
+            d={buildPath((p) => p.benchmarkRoiPct)}
             fill="none"
-            stroke="rgba(185,140,255,0.65)"
-            strokeWidth="1.6"
+            stroke="rgba(185, 140, 255, 0.78)"
+            strokeWidth="1.7"
+            strokeDasharray="4 3"
+          />
+        )}
+
+        {/* Single-Coin Median Line */}
+        <path
+          d={buildPath((p) => p.medianRoiPct)}
+          fill="none"
+          stroke="#ff8a3d"
+          strokeWidth="2"
+          strokeDasharray="6 4"
+        />
+
+        {/* Weighted Index Area + Primary Neon Line */}
+        <path d={buildAreaPath((p) => p.indexRoiPct)} fill="url(#ajeyIndexArea)" />
+        <path
+          d={buildPath((p) => p.indexRoiPct)}
+          fill="none"
+          stroke="#00e5ff"
+          strokeWidth="2.8"
+        />
+
+        {/* Hover Crosshair + Active Dots */}
+        {hoverIdx !== null && (
+          <line
+            x1={xFor(activeIdx)}
+            x2={xFor(activeIdx)}
+            y1={padTop}
+            y2={padTop + plotH}
+            stroke="rgba(255, 244, 251, 0.35)"
             strokeDasharray="3 3"
           />
         )}
-        <path
-          d={medianPath}
-          fill="none"
-          stroke="var(--bear)"
-          strokeWidth="1.8"
-          strokeDasharray="6 4"
+        <circle
+          cx={xFor(activeIdx)}
+          cy={yFor(activePt.indexRoiPct)}
+          r="4.5"
+          fill="#00e5ff"
+          stroke="#0d0420"
+          strokeWidth="2"
         />
-        <path d={basketPath} fill="none" stroke="var(--aqua)" strokeWidth="2.6" />
+        <circle
+          cx={xFor(activeIdx)}
+          cy={yFor(activePt.medianRoiPct)}
+          r="3.8"
+          fill="#ff8a3d"
+          stroke="#0d0420"
+          strokeWidth="1.5"
+        />
       </svg>
-      <div className="bt-axis">
-        <span>{pts[0]?.date}</span>
-        <span>Base = $100.00 · Fixed units · Survivorship-inclusive pool OHLCV</span>
-        <span>{pts[pts.length - 1]?.date}</span>
-      </div>
     </div>
   );
 }
@@ -188,22 +550,106 @@ export default function ComposeStudio({
   onBackToDiscover,
   onNotify,
 }: Props) {
-  const telemetry = computeDraftTelemetry(draft);
-  const [days, setDays] = useState<30 | 90 | 180>(90);
+  // Force pure meme draft (0% RWA sleeve) so backtest matches on-chain Devnet vault 1:1
+  const cleanDraft = useMemo<BasketDraft>(
+    () => (draft.sleevePct !== 0 ? { ...draft, sleevePct: 0 } : draft),
+    [draft],
+  );
+  const telemetry = useMemo(() => computeDraftTelemetry(cleanDraft), [cleanDraft]);
+
+  const [memePool, setMemePool] = useState<BasketDraftItem[]>([]);
+  const [poolLoading, setPoolLoading] = useState(true);
+  const [wheelRotation, setWheelRotation] = useState(0);
+  const [wheelSpinning, setWheelSpinning] = useState(false);
+  const [highlightedMint, setHighlightedMint] = useState<string | null>(null);
+
+  const [days, setDays] = useState<HorizonDays>(90);
+  const [includeBestCoin, setIncludeBestCoin] = useState(true);
+  const [includeWorstCoin, setIncludeWorstCoin] = useState(true);
+  const [showOutlierCurves, setShowOutlierCurves] = useState(true);
+  const [showSolCurve, setShowSolCurve] = useState(true);
+  const [showAllCoinsBreakdown, setShowAllCoinsBreakdown] = useState(false);
+
   const [btLoading, setBtLoading] = useState(false);
   const [btError, setBtError] = useState("");
   const [btSummary, setBtSummary] = useState<BacktestSummary | null>(null);
   const [btTraces, setBtTraces] = useState<XrayTraceItem[]>([]);
-  const [showLegQuotes, setShowLegQuotes] = useState(false);
-  const [allocUsd, setAllocUsd] = useState("1000");
+
+  const [showCustomize, setShowCustomize] = useState(false);
   const [spinIdx, setSpinIdx] = useState(0);
   const [deployBusy, setDeployBusy] = useState("");
   const [deployError, setDeployError] = useState("");
   const [launchedReceipt, setLaunchedReceipt] = useState<LaunchedVaultReceipt | null>(null);
   const [copiedKind, setCopiedKind] = useState<"link" | "blink" | null>(null);
+
   const submittingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const pendingDraftIdRef = useRef<{ sig: string; basketId: bigint } | null>(null);
+
+  // Load 20 verified CoinGecko Solana memes for the Spin Wheel & Quick-Pick grid
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchMemePool() {
+      setPoolLoading(true);
+      try {
+        const res = await fetch("/api/cg/cult20-audit");
+        const json = await res.json();
+        if (!res.ok || cancelled) return;
+        const loaded: BasketDraftItem[] = (json.constituents ?? []).map(
+          (c: Record<string, unknown>) => ({
+            mint: String(c.mint),
+            symbol: String(c.symbol),
+            name: String(c.name),
+            imageUrl: typeof c.imageUrl === "string" ? c.imageUrl : null,
+            standard: (c.standard as TokenStandard) ?? "spl",
+            decimals: typeof c.decimals === "number" ? c.decimals : 6,
+            priceUsd: Number(c.livePriceUsd ?? c.referencePrice ?? 0),
+            priceChange24hPct:
+              c.priceChange24hPct != null && Number.isFinite(Number(c.priceChange24hPct))
+                ? Number(c.priceChange24hPct)
+                : null,
+            marketCapUsd: Number(c.marketCapUsd ?? 1),
+            liquidityUsd: Number(c.liquidityUsd ?? 25_000),
+            volume24hUsd: Number(c.volume24hUsd ?? 0),
+            primaryPoolAddress:
+              typeof c.primaryPoolAddress === "string" ? c.primaryPoolAddress : undefined,
+            gtScore: c.gtScore != null ? Number(c.gtScore) : null,
+            lpAdjustedTop10Pct:
+              c.lpAdjustedTop10Pct != null ? Number(c.lpAdjustedTop10Pct) : null,
+            verdict:
+              ((c.risk as { verdict?: RiskVerdict } | undefined)?.verdict ?? "ADMIT"),
+          }),
+        );
+        if (!cancelled) {
+          setMemePool(loaded);
+        }
+      } catch {
+        // fallback to draft items if offline
+      } finally {
+        if (!cancelled) setPoolLoading(false);
+      }
+    }
+    void fetchMemePool();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Merge memePool with any extra Discover tokens already in draft
+  const mergedPool = useMemo(() => {
+    const byMint = new Map<string, BasketDraftItem>();
+    for (const item of memePool) byMint.set(item.mint, item);
+    for (const item of cleanDraft.items) {
+      const existing = byMint.get(item.mint);
+      byMint.set(item.mint, existing ? { ...item, ...existing } : item);
+    }
+    return [...byMint.values()];
+  }, [memePool, cleanDraft.items]);
+
+  const selectedMints = useMemo(
+    () => new Set(cleanDraft.items.map((i) => i.mint)),
+    [cleanDraft.items],
+  );
 
   // Isolate transient launch receipt & errors whenever connected wallet changes
   useEffect(() => {
@@ -225,8 +671,8 @@ export default function ComposeStudio({
   }
 
   const runBacktest = useCallback(
-    async (horizon: 30 | 90 | 180) => {
-      if (!draft.items.length) return;
+    async (horizon: HorizonDays) => {
+      if (cleanDraft.items.length < 2) return;
       setBtLoading(true);
       setBtError("");
       try {
@@ -234,20 +680,17 @@ export default function ComposeStudio({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            constituents: draft.items.map((i) => ({
+            constituents: cleanDraft.items.map((i) => ({
               mint: i.mint,
               symbol: i.symbol,
-              mcap: i.marketCapUsd > 0 ? i.marketCapUsd : Math.max(1, i.liquidityUsd * 4),
+              mcap:
+                i.marketCapUsd > 0 ? i.marketCapUsd : Math.max(1, i.liquidityUsd * 4),
               primaryPoolAddress: i.primaryPoolAddress,
             })),
-            rule: draft.rule,
-            maxCap: draft.maxCapPct / 100,
-            sleeve:
-              draft.sleevePct > 0
-                ? { asset: draft.sleeveAsset, pct: draft.sleevePct }
-                : undefined,
+            rule: cleanDraft.rule,
+            maxCap: cleanDraft.maxCapPct / 100,
             days: horizon,
-            annualStreamingFeeBps: draft.streamingFeeBps,
+            annualStreamingFeeBps: cleanDraft.streamingFeeBps,
             zapEachWayFeeBps: telemetry.allInUserEntryBps,
           }),
         });
@@ -262,27 +705,38 @@ export default function ComposeStudio({
       }
     },
     [
-      draft.items,
-      draft.maxCapPct,
-      draft.rule,
-      draft.sleeveAsset,
-      draft.sleevePct,
-      draft.streamingFeeBps,
+      cleanDraft.items,
+      cleanDraft.maxCapPct,
+      cleanDraft.rule,
+      cleanDraft.streamingFeeBps,
       telemetry.allInUserEntryBps,
     ],
   );
 
+  const draftMintsKey = useMemo(
+    () => cleanDraft.items.map((i) => i.mint).join(","),
+    [cleanDraft.items],
+  );
+
   useEffect(() => {
     const t = setTimeout(() => {
-      if (draft.items.length >= 2) {
+      if (cleanDraft.items.length >= 2) {
         void runBacktest(days);
       } else {
         setBtSummary(null);
       }
-    }, 0);
+    }, 120);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, draft.rule, draft.maxCapPct, draft.sleeveAsset, draft.sleevePct, draft.items.length]);
+  }, [days, cleanDraft.rule, cleanDraft.maxCapPct, cleanDraft.streamingFeeBps, draftMintsKey]);
+
+  const recomputedView = useMemo(
+    () =>
+      btSummary
+        ? recomputeBacktestView(btSummary, { includeBestCoin, includeWorstCoin })
+        : null,
+    [btSummary, includeBestCoin, includeWorstCoin],
+  );
 
   function handleSpinMemeName() {
     const next = (spinIdx + 1) % MEME_NAME_SPINNER_POOL.length;
@@ -293,15 +747,111 @@ export default function ComposeStudio({
       name: chosen.name,
       ticker: chosen.ticker,
       metaTag: chosen.metaTag,
+      sleevePct: 0,
     }));
-    onNotify(`Rolled meme ticker: ${chosen.name} ($${chosen.ticker})`);
+    onNotify(`Rolled ticker: ${chosen.name} ($${chosen.ticker})`);
+  }
+
+  function handleToggleCoin(coin: BasketDraftItem) {
+    onChangeDraft((prev) => {
+      const exists = prev.items.some((x) => x.mint === coin.mint);
+      if (exists) {
+        return {
+          ...prev,
+          sleevePct: 0,
+          items: prev.items.filter((x) => x.mint !== coin.mint),
+        };
+      }
+      if (prev.items.length >= MAX_BASKET_CONSTITUENTS) return prev;
+      return { ...prev, sleevePct: 0, items: [...prev.items, coin] };
+    });
+  }
+
+  function handleSpinLuckyBasket() {
+    const eligible = mergedPool.filter((c) => c.verdict !== "REJECT");
+    if (eligible.length === 0 || wheelSpinning) return;
+
+    setWheelSpinning(true);
+    const extraSpins = 720 + Math.floor(Math.random() * 540);
+    setWheelRotation((r) => r + extraSpins);
+
+    const shuffled = [...eligible].sort(() => Math.random() - 0.5);
+    const handSize = Math.min(8, shuffled.length);
+    const picked = shuffled.slice(0, handSize);
+    const nextNameIdx = (spinIdx + 1) % MEME_NAME_SPINNER_POOL.length;
+    setSpinIdx(nextNameIdx);
+    const nextIdentity = MEME_NAME_SPINNER_POOL[nextNameIdx];
+
+    setTimeout(() => {
+      setHighlightedMint(picked[0]?.mint ?? null);
+      setIncludeBestCoin(true);
+      setIncludeWorstCoin(true);
+      onChangeDraft((prev) => ({
+        ...prev,
+        name:
+          prev.name === "Solana Meta Index" || prev.items.length === 0
+            ? nextIdentity.name
+            : prev.name,
+        ticker:
+          prev.ticker === "META" || prev.items.length === 0
+            ? nextIdentity.ticker
+            : prev.ticker,
+        metaTag: nextIdentity.metaTag,
+        sleevePct: 0,
+        items: picked,
+      }));
+      setWheelSpinning(false);
+      onNotify(
+        `Dealt ${picked.length} memes: ${picked
+          .slice(0, 4)
+          .map((p) => p.symbol)
+          .join(", ")} +${Math.max(0, picked.length - 4)} more!`,
+      );
+    }, 1150);
+  }
+
+  function handleSpinOneMore() {
+    const wheelCoins = mergedPool.slice(0, 20);
+    const unselected = wheelCoins.filter(
+      (c) => !selectedMints.has(c.mint) && c.verdict !== "REJECT",
+    );
+    if (unselected.length === 0 || wheelSpinning) return;
+
+    const winner = unselected[Math.floor(Math.random() * unselected.length)];
+    const winnerIdx = Math.max(
+      0,
+      wheelCoins.findIndex((c) => c.mint === winner.mint),
+    );
+    const step = 360 / Math.max(1, wheelCoins.length);
+    const targetSliceCenter = winnerIdx * step + step / 2;
+    const currentMod = ((wheelRotation % 360) + 360) % 360;
+    const desiredMod = (360 - targetSliceCenter) % 360;
+    const delta = ((desiredMod - currentMod + 360) % 360) + 720;
+
+    setWheelSpinning(true);
+    setWheelRotation((r) => r + delta);
+
+    setTimeout(() => {
+      setHighlightedMint(winner.mint);
+      onChangeDraft((prev) => {
+        if (
+          prev.items.some((x) => x.mint === winner.mint) ||
+          prev.items.length >= MAX_BASKET_CONSTITUENTS
+        ) {
+          return prev;
+        }
+        return { ...prev, sleevePct: 0, items: [...prev.items, winner] };
+      });
+      setWheelSpinning(false);
+      onNotify(`Wheel landed on ${winner.symbol} — added to your basket!`);
+    }, 1150);
   }
 
   async function handleLaunchCustomVaultOnChain() {
     if (submittingRef.current) return;
     if (!address) return onConnectWallet();
-    if (draft.items.length < MIN_BASKET_CONSTITUENTS) {
-      setDeployError(`Pick at least ${MIN_BASKET_CONSTITUENTS} memes first.`);
+    if (cleanDraft.items.length < MIN_BASKET_CONSTITUENTS) {
+      setDeployError(`Pick or spin at least ${MIN_BASKET_CONSTITUENTS} memes first.`);
       return;
     }
 
@@ -310,7 +860,7 @@ export default function ComposeStudio({
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setDeployError("");
-    setDeployBusy("Fetching live CoinGecko prices & Solana Devnet mint registry…");
+    setDeployBusy("Preparing on-chain vault recipe…");
     try {
       const regRes = await fetch("/api/v2/baskets", { cache: "no-store" });
       const regJson = (await regRes.json()) as {
@@ -327,7 +877,6 @@ export default function ComposeStudio({
         throw new Error(regJson.error || "Unable to load Devnet vault registry.");
       }
 
-      // Live CoinGecko price map across devnet mirror mints
       const livePxByDevnetMint = new Map<string, number>();
       for (const b of regJson.baskets ?? []) {
         for (const c of b.constituents ?? []) {
@@ -336,11 +885,15 @@ export default function ComposeStudio({
       }
 
       const usedDevnet = new Set<string>();
-      const count = Math.min(draft.items.length, 20, regJson.testMints.length);
-      const paired: Array<{ draftMint: string; draftPrice: number; tm: V2TestMintMeta }> = [];
+      const count = Math.min(cleanDraft.items.length, 20, regJson.testMints.length);
+      const paired: Array<{
+        draftMint: string;
+        draftPrice: number;
+        tm: V2TestMintMeta;
+      }> = [];
 
       for (let i = 0; i < count; i++) {
-        const item = draft.items[i];
+        const item = cleanDraft.items[i];
         const exact = regJson.testMints.find(
           (tm) =>
             !usedDevnet.has(tm.mint) &&
@@ -359,7 +912,6 @@ export default function ComposeStudio({
         }
       }
 
-      // Strictly normalize weights across all mapped constituents so sum(w_hat) === 1.0000 ($1.0000 inception NAV)
       const rawWeights = paired.map(
         (p) => telemetry.weightsByMint[p.draftMint] || 1 / paired.length,
       );
@@ -386,10 +938,9 @@ export default function ComposeStudio({
 
       const connection = makeBrowserRpcConnection();
       const creatorPk = new PublicKey(address);
-      const cleanName = draft.name.trim().slice(0, 32) || "Custom Meme Index";
-      const cleanSymbol = cleanDraftSymbol(draft.ticker, "META");
+      const cleanName = cleanDraft.name.trim().slice(0, 32) || "Custom Meme Index";
+      const cleanSymbol = cleanDraftSymbol(cleanDraft.ticker, "META");
 
-      // Reuse deterministic draft basketId across retries so a retry never spawns duplicate vaults or double-pays rent
       const draftSig = `${address}:${cleanName}:${cleanSymbol}:${constituents.map((c) => c.mint.toBase58()).join(",")}`;
       let basketId: bigint;
       if (pendingDraftIdRef.current?.sig === draftSig) {
@@ -400,7 +951,10 @@ export default function ComposeStudio({
       }
 
       const capWhole = BigInt(
-        Math.max(5_000, Math.min(25_000, Math.round(telemetry.capacityCapUsd || 25_000))),
+        Math.max(
+          5_000,
+          Math.min(25_000, Math.round(telemetry.capacityCapUsd || 25_000)),
+        ),
       );
 
       const created = buildCreateBasketIx({
@@ -409,10 +963,10 @@ export default function ComposeStudio({
         tier: TIER_CREATOR_STATIC,
         name: cleanName,
         symbol: cleanSymbol,
-        metaTag: draft.metaTag.slice(0, 24) || "creator-meme",
-        mintFeeBps: Math.min(50, Math.max(10, draft.mintFeeBps)),
-        redeemFeeBps: Math.min(50, Math.max(10, draft.mintFeeBps)),
-        streamingFeeBps: Math.min(500, Math.max(25, draft.streamingFeeBps)),
+        metaTag: cleanDraft.metaTag.slice(0, 24) || "creator-meme",
+        mintFeeBps: Math.min(50, Math.max(10, cleanDraft.mintFeeBps)),
+        redeemFeeBps: Math.min(50, Math.max(10, cleanDraft.mintFeeBps)),
+        streamingFeeBps: Math.min(500, Math.max(25, cleanDraft.streamingFeeBps)),
         initialSupplyCapShares: capWhole * SHARE_SCALE,
         constituents,
       });
@@ -423,7 +977,7 @@ export default function ComposeStudio({
       if (!existingBasket) {
         if (constituents.length <= 8) {
           setDeployBusy(
-            `Approve creation of $${cleanSymbol} (${constituents.length} memes) in wallet…`,
+            `Approve launch of $${cleanSymbol} (${constituents.length} memes) in wallet…`,
           );
           const built = await finalizeUnsignedTx(connection, creatorPk, [
             ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
@@ -442,15 +996,14 @@ export default function ComposeStudio({
             onStatus: (s) => setDeployBusy(`$${cleanSymbol}: ${s}`),
           });
         } else {
-          // 9..20 constituents: 1 single wallet signature via v0 + shared Devnet ALT,
-          // then server keeper permissionlessly initializes all vault ATAs with ZERO extra popups!
           const altAddr =
-            regJson.sharedMintAltAddress ?? "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn";
+            regJson.sharedMintAltAddress ??
+            "5SDXjCASn5DWspbXmuo53k4vy9xUxPZWYH77t4nCxjFn";
           const altRes = await connection.getAddressLookupTable(new PublicKey(altAddr));
           const tables: AddressLookupTableAccount[] = altRes.value ? [altRes.value] : [];
 
           setDeployBusy(
-            `Approve 1-click deployment of $${cleanSymbol} (${constituents.length} memes) in wallet…`,
+            `Approve 1-click launch of $${cleanSymbol} (${constituents.length} memes) in wallet…`,
           );
           const builtV0 = await finalizeVersionedTx(
             connection,
@@ -472,9 +1025,10 @@ export default function ComposeStudio({
         }
       }
 
-      // Permissionlessly ensure all vault constituent ATAs exist on Devnet (0 extra user wallet popups!)
       if (constituents.length > 8 || existingBasket) {
-        setDeployBusy(`Finalizing ${constituents.length} vault token accounts on Solana Devnet…`);
+        setDeployBusy(
+          `Finalizing ${constituents.length} vault token accounts on Solana Devnet…`,
+        );
         const finRes = await fetch("/api/devnet/v2-finalize-vault", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -488,7 +1042,7 @@ export default function ComposeStudio({
         if (!finRes.ok || !finJson.ok) {
           throw new Error(
             finJson.error ||
-              "Vault PDA created on-chain, but token account finalization is still pending. Open Vaults to finish setup.",
+              "Vault created on-chain; open Vaults to finish token account setup in 1 click.",
           );
         }
         if (!createSig && finJson.signatures?.[0]) {
@@ -506,7 +1060,7 @@ export default function ComposeStudio({
         signature: createSig,
       });
       onNotify(
-        `Launched ${cleanName} ($${cleanSymbol}) on Solana Devnet! Share your link to earn 60% creator fees.`,
+        `Launched ${cleanName} ($${cleanSymbol}) on Solana! Share your link or Blink to earn 60% fees.`,
       );
     } catch (e) {
       setDeployError(formatSolanaTxError(e));
@@ -521,102 +1075,42 @@ export default function ComposeStudio({
     const payload = {
       schema: "ajey-vault-v2-recipe",
       createdAt: new Date().toISOString(),
-      name: draft.name,
-      ticker: draft.ticker,
-      metaTag: draft.metaTag,
+      name: cleanDraft.name,
+      ticker: cleanDraft.ticker,
+      metaTag: cleanDraft.metaTag,
       tier: "CreatorStatic",
-      rule: draft.rule,
-      maxCapPct: draft.maxCapPct,
-      defensiveSleeve:
-        draft.sleevePct > 0 ? { asset: draft.sleeveAsset, weightPct: draft.sleevePct } : null,
+      rule: cleanDraft.rule,
+      maxCapPct: cleanDraft.maxCapPct,
       fees: {
         zapFeeBps: 50,
-        zapSplit: "20 bps protocol + 30 bps host (unsplit)",
-        basketMintRedeemBps: draft.mintFeeBps,
-        streamingAnnualBps: draft.streamingFeeBps,
+        basketMintRedeemBps: cleanDraft.mintFeeBps,
+        streamingAnnualBps: cleanDraft.streamingFeeBps,
         creatorBasketSharePct: 60,
         protocolBasketSharePct: 40,
       },
-      safety: {
-        atomicAccountsNormal: telemetry.atomicNormal.totalAccounts,
-        atomicAccountsRebalance: telemetry.atomicRebalance.totalAccounts,
-        fitsSingleSolanaTx: telemetry.atomicNormal.fitsAtomicTx,
-        effectiveN: telemetry.effectiveCount,
-        depthDerivedMaxTvlUsd: telemetry.capacityCapUsd,
-        bottleneck: telemetry.bottleneck,
-      },
-      constituents: draft.items.map((item) => ({
+      constituents: cleanDraft.items.map((item) => ({
         mint: item.mint,
         symbol: item.symbol,
         standard: item.standard,
         decimals: item.decimals,
-        targetWeightPct: Number(((telemetry.weightsByMint[item.mint] ?? 0) * 100).toFixed(4)),
+        targetWeightPct: Number(
+          ((telemetry.weightsByMint[item.mint] ?? 0) * 100).toFixed(4),
+        ),
         referencePriceUsd: item.priceUsd,
-        baseUnitsPerDollarShare:
-          item.priceUsd > 0
-            ? Math.round(
-                (((telemetry.weightsByMint[item.mint] ?? 0) * 1) / item.priceUsd) *
-                  Math.pow(10, item.decimals),
-              )
-            : 0,
       })),
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${draft.ticker.toLowerCase() || "basket"}-v2-recipe.json`;
+    a.download = `${cleanDraft.ticker.toLowerCase() || "basket"}-recipe.json`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify("Exported v2 vault recipe JSON.");
+    onNotify("Exported vault recipe JSON.");
   }
 
-  if (draft.items.length === 0) {
-    return (
-      <div className="lab-workspace">
-        <h1>
-          <Chrome>Create</Chrome> <Neon className="h1-punch">&amp; backtest index</Neon>
-        </h1>
-        <div className="lab-empty-hero">
-          <p>
-            Pick a fun starter meme pack below to customize in 1 click, or bunch surging narratives
-            from Discover — then launch your own ticker on-chain and earn 60% of every mint &amp;
-            Zap fee.
-          </p>
-          <div className="starter-quick-pills">
-            {STARTER_MEME_INDEXES.map((pack) => (
-              <button
-                key={pack.id}
-                type="button"
-                className="preset-chip"
-                onClick={() =>
-                  pack.id === "cult20"
-                    ? void onLoadCult20(false)
-                    : void onLoadStarterPack(pack, false)
-                }
-              >
-                <Sparkles size={12} /> {pack.name} (${pack.symbol})
-              </button>
-            ))}
-          </div>
-          <div className="lab-empty-actions" style={{ marginTop: "16px" }}>
-            <button
-              type="button"
-              className="meta-btn-primary"
-              onClick={() => void onLoadCult20(false)}
-            >
-              <Sparkles size={15} /> Load CULT20 Flagship
-            </button>
-            <button type="button" className="meta-btn-secondary" onClick={onBackToDiscover}>
-              Spot New Memes on Discover <ArrowRight size={15} />
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const parsedAlloc = Number(allocUsd) > 0 ? Number(allocUsd) : 1000;
   const canLaunchOnChain =
     telemetry.meetsMinimumCount &&
     telemetry.meetsMinEffectiveN &&
@@ -624,633 +1118,746 @@ export default function ComposeStudio({
     telemetry.rejectedCount === 0 &&
     !deployBusy;
 
+  const neededMore = Math.max(0, MIN_BASKET_CONSTITUENTS - cleanDraft.items.length);
+  const edgeOverMedian = recomputedView
+    ? recomputedView.weightedIndexReturnPct - recomputedView.singleCoinMedianReturnPct
+    : 0;
+
   return (
-    <div className="lab-workspace">
-      <div className="lab-hero-row">
+    <div className="lab-workspace create-arcade-flow">
+      <div className="create-arcade-head">
         <div>
           <h1>
-            <Chrome>Create</Chrome> <Neon className="h1-punch">your meme index</Neon>
+            <Chrome>Spin, prove</Chrome> <Neon className="h1-punch">&amp; launch</Neon>
           </h1>
           <p className="lab-lead">
-            Name your basket, tune Capped √MCap weights &amp; your 60/40 creator fee split, check
-            the CoinGecko OHLCV backtest, and launch directly on-chain.
+            Spin a diversified Solana meme hand, verify its CoinGecko ROI against solo rugs, and
+            launch your own ticker in 1 signature to earn 60% of every trade fee.
           </p>
         </div>
-        {telemetry.bottleneck && (
-          <HostBubble
-            line={
-              telemetry.capacityCapUsd < 200_000
-                ? {
-                    who: "porky",
-                    text: `${telemetry.bottleneck.symbol} caps safe vault TVL at ${formatCompactUsd(telemetry.capacityCapUsd)} on a 2% pool-depth budget. Trim thin legs to scale.`,
-                  }
-                : {
-                    who: "django",
-                    text: `Eff N = ${telemetry.effectiveCount.toFixed(1)} across ${draft.items.length} memes (${telemetry.atomicNormal.totalAccounts}/64 accts). Ship it and collect 60%.`,
-                  }
-            }
-          />
-        )}
       </div>
 
-      {/* QUICK STARTER REMIX STRIP */}
-      <div className="starter-remix-bar">
-        <span className="lab-muted">Quick-load template:</span>
-        {STARTER_MEME_INDEXES.map((pack) => (
-          <button
-            key={pack.id}
-            type="button"
-            className={draft.ticker.toUpperCase() === pack.symbol ? "preset-chip active" : "preset-chip"}
-            onClick={() =>
-              pack.id === "cult20"
-                ? void onLoadCult20(false)
-                : void onLoadStarterPack(pack, false)
-            }
-          >
-            ${pack.symbol} · {pack.name}
-          </button>
-        ))}
-      </div>
-
-      {/* CELEBRATORY VIRAL SHARE CARD WHEN LAUNCHED */}
+      {/* CELEBRATORY VIRAL SHARE CARD WITH LIVE SOCIAL PREVIEW IMAGE */}
       {launchedReceipt && (
         <section className="viral-launch-card" role="status">
-          <div className="viral-launch-head">
-            <div>
+          <div className="viral-launch-grid">
+            <div className="viral-launch-copy">
               <span className="verdict-pill admit">
-                <Check size={12} /> LIVE ON SOLANA DEVNET · 60% CREATOR FEE ACTIVE
+                <Check size={12} /> LIVE ON SOLANA · 60% CREATOR FEE ACTIVE
               </span>
               <h2>
                 {launchedReceipt.name} (${launchedReceipt.symbol}) Is Live!
               </h2>
               <p className="lab-sub">
-                {launchedReceipt.constituentCount} memes bundled into Vault PDA{" "}
-                <code>{launchedReceipt.basketPda.slice(0, 8)}…</code> · Tx{" "}
-                <a
-                  href={`https://explorer.solana.com/tx/${launchedReceipt.signature}?cluster=devnet`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-explorer-link"
+                {launchedReceipt.constituentCount} memes bundled into Vault{" "}
+                <code>{launchedReceipt.basketPda.slice(0, 8)}…</code>
+                {launchedReceipt.signature && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <a
+                      href={`https://explorer.solana.com/tx/${launchedReceipt.signature}?cluster=devnet`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-explorer-link"
+                    >
+                      View Tx <ExternalLink size={11} />
+                    </a>
+                  </>
+                )}
+              </p>
+
+              <div className="viral-launch-actions">
+                <button
+                  type="button"
+                  className="meta-btn-primary"
+                  onClick={() => onOpenVaults(launchedReceipt.basketPda)}
                 >
-                  {launchedReceipt.signature.slice(0, 8)}… <ExternalLink size={11} />
-                </a>
+                  <Zap size={14} /> Buy / Zap SOL into ${launchedReceipt.symbol}
+                </button>
+                <button
+                  type="button"
+                  className="meta-btn-secondary"
+                  onClick={() => {
+                    const link = buildVaultSharePermalink(
+                      window.location.origin,
+                      launchedReceipt.basketPda,
+                    );
+                    void navigator.clipboard.writeText(link);
+                    setCopiedKind("link");
+                    onNotify("Copied shareable vault link with social preview card!");
+                    setTimeout(() => setCopiedKind(null), 2200);
+                  }}
+                >
+                  {copiedKind === "link" ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedKind === "link" ? "Link Copied!" : "Copy Share Link"}
+                </button>
+                <button
+                  type="button"
+                  className="meta-btn-secondary"
+                  onClick={() => {
+                    const permalink = buildVaultSharePermalink(
+                      window.location.origin,
+                      launchedReceipt.basketPda,
+                    );
+                    window.open(
+                      buildVaultXShareUrl({
+                        name: launchedReceipt.name,
+                        symbol: launchedReceipt.symbol,
+                        constituentCount: launchedReceipt.constituentCount,
+                        permalink,
+                      }),
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                  }}
+                >
+                  <Share2 size={14} /> Post on X
+                </button>
+                <button
+                  type="button"
+                  className="meta-btn-secondary"
+                  onClick={() => {
+                    const actionUrl = `${window.location.origin}/api/actions/basket/${launchedReceipt.basketPda}`;
+                    const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}&cluster=devnet`;
+                    void navigator.clipboard.writeText(blinkUrl);
+                    setCopiedKind("blink");
+                    onNotify("Copied Solana Blink! Followers can Zap SOL straight from X/Dialect.");
+                    setTimeout(() => setCopiedKind(null), 2200);
+                  }}
+                >
+                  {copiedKind === "blink" ? <Check size={14} /> : <Sparkles size={14} />}
+                  {copiedKind === "blink" ? "Blink Copied!" : "Copy Solana Blink"}
+                </button>
+                <button
+                  type="button"
+                  className="lab-btn-ghost compact"
+                  onClick={onOpenLeaderboards}
+                >
+                  <Award size={14} /> Leaderboards
+                </button>
+              </div>
+              <p className="blink-explainer-line">
+                <strong>Share Link</strong> embeds the preview card on X, Telegram &amp; Discord.{" "}
+                <strong>Solana Blink</strong> turns your post into an interactive 1-click SOL buy
+                widget inside X &amp; Phantom.
               </p>
             </div>
-          </div>
 
-          <div className="viral-launch-actions">
-            <button
-              type="button"
-              className="meta-btn-primary"
-              onClick={() => onOpenVaults(launchedReceipt.basketPda)}
-            >
-              <Zap size={14} /> Zap SOL / Trade ${launchedReceipt.symbol}
-            </button>
-            <button
-              type="button"
-              className="meta-btn-secondary"
-              onClick={() => {
-                const link = buildVaultSharePermalink(
-                  window.location.origin,
-                  launchedReceipt.basketPda,
-                );
-                void navigator.clipboard.writeText(link);
-                setCopiedKind("link");
-                onNotify("Copied shareable vault permalink!");
-                setTimeout(() => setCopiedKind(null), 2200);
-              }}
-            >
-              {copiedKind === "link" ? <Check size={14} /> : <Copy size={14} />}
-              {copiedKind === "link" ? "Link Copied!" : "Copy Share Link"}
-            </button>
-            <button
-              type="button"
-              className="meta-btn-secondary"
-              onClick={() => {
-                const permalink = buildVaultSharePermalink(
-                  window.location.origin,
-                  launchedReceipt.basketPda,
-                );
-                window.open(
-                  buildVaultXShareUrl({
-                    name: launchedReceipt.name,
-                    symbol: launchedReceipt.symbol,
-                    constituentCount: launchedReceipt.constituentCount,
-                    permalink,
-                  }),
-                  "_blank",
-                  "noopener,noreferrer",
-                );
-              }}
-            >
-              <Share2 size={14} /> Share on X
-            </button>
-            <button
-              type="button"
-              className="meta-btn-secondary"
-              onClick={() => {
-                const actionUrl = `${window.location.origin}/api/actions/basket/${launchedReceipt.basketPda}`;
-                const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}&cluster=devnet`;
-                void navigator.clipboard.writeText(blinkUrl);
-                setCopiedKind("blink");
-                onNotify("Copied Solana Blink URL!");
-                setTimeout(() => setCopiedKind(null), 2200);
-              }}
-            >
-              {copiedKind === "blink" ? <Check size={14} /> : <Sparkles size={14} />}
-              {copiedKind === "blink" ? "Blink Copied!" : "Copy Solana Blink"}
-            </button>
-            <button
-              type="button"
-              className="meta-btn-secondary"
-              onClick={onOpenLeaderboards}
-            >
-              <Award size={14} /> View on Leaderboards
-            </button>
+            <div className="viral-og-preview-wrap">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/api/og/vault/${encodeURIComponent(launchedReceipt.basketPda)}`}
+                alt={`Social link preview card for ${launchedReceipt.name}`}
+                className="viral-og-preview-img"
+              />
+            </div>
           </div>
         </section>
       )}
 
-      {deployError && (
-        <div className="lab-alert-error" role="alert">
-          {deployError}
+      {/* ZONE 1: MEME ROULETTE SPIN WHEEL + VISUAL COIN DECK */}
+      <section className="lab-section arcade-zone" aria-label="Pick or spin your memes">
+        <div className="arcade-zone-head">
+          <div>
+            <h2>Pick or Spin Your Memes</h2>
+            <p className="lab-sub">
+              Spin the wheel to deal a random meme hand, load a starter pack, or tap coins directly
+              (5 to 20 memes).
+            </p>
+          </div>
+          <div className="arcade-count-badge tabular-nums">
+            <span className={cleanDraft.items.length >= MIN_BASKET_CONSTITUENTS ? "ready" : "need"}>
+              {cleanDraft.items.length} / {MAX_BASKET_CONSTITUENTS} selected
+            </span>
+            {neededMore > 0 && <small>Pick {neededMore} more</small>}
+          </div>
         </div>
-      )}
-      {deployBusy && (
-        <div className="lab-alert-info busy-with-cancel" role="status">
-          <span>{deployBusy}</span>
-          <button type="button" className="lab-btn-ghost compact" onClick={cancelDeploy}>
-            <X size={13} /> Cancel
-          </button>
-        </div>
-      )}
 
-      <div className="compose-workbench">
-        {/* LEFT COLUMN: RECIPE & CREATOR ECONOMICS */}
-        <section className="lab-section compose-left" aria-label="Basket recipe configuration">
-          <div className="lab-section-bar">
-            <h2>1. Name, Weighting &amp; Your 60% Fee Split</h2>
+        {/* Starter Pack Presets */}
+        <div className="starter-remix-bar">
+          <span className="lab-muted">Quick packs:</span>
+          {STARTER_MEME_INDEXES.map((pack) => (
+            <button
+              key={pack.id}
+              type="button"
+              className={
+                cleanDraft.ticker.toUpperCase() === pack.symbol
+                  ? "preset-chip active"
+                  : "preset-chip"
+              }
+              onClick={() =>
+                pack.id === "cult20"
+                  ? void onLoadCult20(false)
+                  : void onLoadStarterPack(pack, false)
+              }
+            >
+              ${pack.symbol} · {pack.name}
+            </button>
+          ))}
+          {cleanDraft.items.length > 0 && (
             <button
               type="button"
-              className="meta-btn-secondary"
-              onClick={handleSpinMemeName}
-              title="Roll a fun memeable index name and ticker"
+              className="preset-chip clear-chip"
+              onClick={() =>
+                onChangeDraft((prev) => ({ ...prev, sleevePct: 0, items: [] }))
+              }
             >
-              <Dices size={14} /> Spin Meme Name
+              <Trash2 size={12} /> Clear
             </button>
+          )}
+        </div>
+
+        <div className="arcade-picker-grid">
+          <MemeRouletteWheel
+            pool={mergedPool}
+            selectedMints={selectedMints}
+            rotationDeg={wheelRotation}
+            spinning={wheelSpinning}
+            highlightedMint={highlightedMint}
+            onSpinBasket={handleSpinLuckyBasket}
+            onSpinOneMore={handleSpinOneMore}
+            onToggleToken={handleToggleCoin}
+          />
+
+          <div className="meme-deck-panel">
+            {poolLoading && mergedPool.length === 0 ? (
+              <div className="bt-skeleton" aria-busy="true" />
+            ) : (
+              <div className="meme-deck-grid" role="group" aria-label="Solana meme tokens">
+                {mergedPool.map((coin) => {
+                  const selected = selectedMints.has(coin.mint);
+                  const weightPct = (telemetry.weightsByMint[coin.mint] ?? 0) * 100;
+                  const chg = coin.priceChange24hPct;
+                  return (
+                    <button
+                      key={coin.mint}
+                      type="button"
+                      aria-pressed={selected}
+                      className={selected ? "meme-tile selected" : "meme-tile"}
+                      onClick={() => handleToggleCoin(coin)}
+                    >
+                      <div className="meme-tile-top">
+                        {coin.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={coin.imageUrl}
+                            alt=""
+                            className="meme-tile-avatar"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span className="meme-tile-fallback">
+                            {coin.symbol.replace(/^\$/, "").slice(0, 2)}
+                          </span>
+                        )}
+                        <span className="meme-tile-sym">{coin.symbol}</span>
+                        {selected && (
+                          <span className="meme-tile-weight tabular-nums">
+                            {weightPct.toFixed(0)}%
+                          </span>
+                        )}
+                      </div>
+                      <div className="meme-tile-sub tabular-nums">
+                        {chg !== null && chg !== undefined ? (
+                          <span className={chg >= 0 ? "lab-pos" : "lab-neg"}>
+                            {formatSignedPct(chg, 1)}
+                          </span>
+                        ) : (
+                          <span className="lab-muted">{formatCompactUsd(coin.liquidityUsd)}</span>
+                        )}
+                        <span className="meme-tile-check">
+                          {selected ? <Check size={12} /> : "+"}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="meme-deck-foot">
+              <span className="lab-muted">
+                All 20 coins pass Solana revoked mint/freeze authority checks.
+              </span>
+              <button type="button" className="text-link-btn" onClick={onBackToDiscover}>
+                + Browse Trending Runners on Discover <ArrowRight size={13} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ZONE 2: COINGECKO HISTORICAL % ROI BACKTEST WITH Y-AXIS & OUTLIER TOGGLES */}
+      <section
+        className={
+          xray ? "lab-section arcade-zone xray-outline" : "lab-section arcade-zone"
+        }
+        aria-label="CoinGecko ROI backtest"
+      >
+        <div className="arcade-zone-head">
+          <div>
+            <h2>CoinGecko Historical ROI Proof</h2>
+            <p className="lab-sub">
+              Weighted index return vs. single-coin median from real CoinGecko DEX pool OHLCV.
+              Toggle the best or worst coin in/out to stress-test outlier impact.
+            </p>
           </div>
 
-          <div className="compose-fields-row">
-            <label className="lab-field">
+          <div className="roi-period-bar">
+            <div className="lab-segmented" role="group" aria-label="Backtest timeframe">
+              {(
+                [
+                  [7, "7D"],
+                  [30, "30D"],
+                  [90, "90D"],
+                  [180, "180D"],
+                  [365, "1Y"],
+                ] as [HorizonDays, string][]
+              ).map(([d, label]) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={days === d ? "active" : ""}
+                  onClick={() => setDays(d)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="lab-btn-ghost compact"
+              onClick={() => void runBacktest(days)}
+              disabled={btLoading || cleanDraft.items.length < 2}
+              title="Re-fetch live CoinGecko OHLCV"
+            >
+              <RefreshCw size={13} className={btLoading ? "spin" : ""} />{" "}
+              {btLoading ? "Loading…" : "Refresh"}
+            </button>
+          </div>
+        </div>
+
+        <ApiXrayInspector
+          active={xray}
+          traces={btTraces}
+          label="CoinGecko Pool OHLCV & Token Multi (/pools/{pool}/ohlcv)"
+        />
+
+        {cleanDraft.items.length < 2 ? (
+          <div className="arcade-chart-empty">
+            <p>Spin the Meme Wheel or tap at least 2 coins above to plot live CoinGecko ROI.</p>
+            <button
+              type="button"
+              className="meta-btn-primary"
+              onClick={handleSpinLuckyBasket}
+            >
+              <Dices size={15} /> Spin Lucky 8 Basket Now
+            </button>
+          </div>
+        ) : btError ? (
+          <div className="lab-error" role="alert">
+            <span>{btError}</span>
+            <button type="button" onClick={() => void runBacktest(days)}>
+              Retry
+            </button>
+          </div>
+        ) : btLoading && !recomputedView ? (
+          <div className="bt-skeleton" aria-busy="true" />
+        ) : recomputedView && btSummary ? (
+          <>
+            {/* Interactive Outlier Inclusion & Overlay Toggles */}
+            <div className="roi-toggles-row">
+              {recomputedView.bestCoin && (
+                <button
+                  type="button"
+                  aria-pressed={includeBestCoin}
+                  className={
+                    includeBestCoin ? "outlier-toggle active best" : "outlier-toggle muted"
+                  }
+                  onClick={() => setIncludeBestCoin((v) => !v)}
+                >
+                  {includeBestCoin ? <Check size={13} /> : <X size={13} />}
+                  <span>
+                    {includeBestCoin ? "Included" : "Excluded"} Best:{" "}
+                    <strong>{recomputedView.bestCoin.symbol}</strong> (
+                    {formatSignedPct(recomputedView.bestCoin.returnPct)})
+                  </span>
+                </button>
+              )}
+
+              {recomputedView.worstCoin &&
+                recomputedView.worstCoin.mint !== recomputedView.bestCoin?.mint && (
+                  <button
+                    type="button"
+                    aria-pressed={includeWorstCoin}
+                    className={
+                      includeWorstCoin
+                        ? "outlier-toggle active worst"
+                        : "outlier-toggle muted"
+                    }
+                    onClick={() => setIncludeWorstCoin((v) => !v)}
+                  >
+                    {includeWorstCoin ? <Check size={13} /> : <X size={13} />}
+                    <span>
+                      {includeWorstCoin ? "Included" : "Excluded"} Worst:{" "}
+                      <strong>{recomputedView.worstCoin.symbol}</strong> (
+                      {formatSignedPct(recomputedView.worstCoin.returnPct)})
+                    </span>
+                  </button>
+                )}
+
+              <div className="roi-overlay-toggles">
+                <button
+                  type="button"
+                  aria-pressed={showOutlierCurves}
+                  className={showOutlierCurves ? "chip active" : "chip"}
+                  onClick={() => setShowOutlierCurves((v) => !v)}
+                >
+                  Best/Worst Lines
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showSolCurve}
+                  className={showSolCurve ? "chip active" : "chip"}
+                  onClick={() => setShowSolCurve((v) => !v)}
+                >
+                  SOL Line
+                </button>
+              </div>
+            </div>
+
+            {/* 3 Clear Headline Proof Cards */}
+            <div className="roi-headline-strip tabular-nums">
+              <div className="roi-stat-box primary-stat">
+                <span>
+                  Weighted Index ROI ({recomputedView.includedCount}/{recomputedView.totalCount}{" "}
+                  coins · {btSummary.daysObserved}d)
+                </span>
+                <strong
+                  className={
+                    recomputedView.weightedIndexReturnPct >= 0 ? "lab-pos" : "lab-neg"
+                  }
+                >
+                  {formatSignedPct(recomputedView.weightedIndexReturnPct, 1)}
+                </strong>
+                <small>
+                  $1,000 → $
+                  {Math.max(
+                    0,
+                    1000 * (1 + recomputedView.weightedIndexReturnPct / 100),
+                  ).toFixed(0)}{" "}
+                  net of fees
+                </small>
+              </div>
+
+              <div className="roi-stat-box">
+                <span>Accurate Single-Coin Median</span>
+                <strong
+                  className={
+                    recomputedView.singleCoinMedianReturnPct >= 0 ? "lab-pos" : "lab-neg"
+                  }
+                >
+                  {formatSignedPct(recomputedView.singleCoinMedianReturnPct, 1)}
+                </strong>
+                <small className={edgeOverMedian >= 0 ? "lab-pos" : "lab-muted"}>
+                  Index vs. Median: {formatSignedPct(edgeOverMedian, 1)}
+                </small>
+              </div>
+
+              <div className="roi-stat-box">
+                <span>Drawdown &amp; CoinGecko Pool Depth</span>
+                <strong>−{recomputedView.maxDrawdownPct.toFixed(1)}% max DD</strong>
+                <small>
+                  Pool Reserve {formatCompactUsd(btSummary.totalPoolLiquidityUsd)} · 24h DEX Vol{" "}
+                  {formatCompactUsd(btSummary.total24hDexVolumeUsd)}
+                </small>
+              </div>
+            </div>
+
+            <BacktestRoiChart
+              view={recomputedView}
+              showOutlierCurves={showOutlierCurves}
+              showSolCurve={showSolCurve}
+            />
+
+            {/* Maximized CoinGecko Constituent Breakdown (Best -> Worst) */}
+            {btSummary.constituents.length > 0 && (
+              <div className="cg-constituent-breakdown">
+                <div className="cg-breakdown-head">
+                  <span>
+                    CoinGecko Constituent Performance ({btSummary.daysObserved}d ROI · Pool Depth ·
+                    24h Vol)
+                  </span>
+                  {btSummary.constituents.length > 6 && (
+                    <button
+                      type="button"
+                      className="text-link-btn"
+                      onClick={() => setShowAllCoinsBreakdown((v) => !v)}
+                    >
+                      {showAllCoinsBreakdown
+                        ? "Show Top & Bottom 6"
+                        : `Show All ${btSummary.constituents.length} Coins`}
+                    </button>
+                  )}
+                </div>
+
+                <div className="cg-breakdown-grid tabular-nums">
+                  {(showAllCoinsBreakdown || btSummary.constituents.length <= 6
+                    ? btSummary.constituents
+                    : [
+                        ...btSummary.constituents.slice(0, 3),
+                        ...btSummary.constituents.slice(-3),
+                      ]
+                  ).map((c) => {
+                    const isBest = c.mint === btSummary.bestCoin?.mint;
+                    const isWorst =
+                      c.mint === btSummary.worstCoin?.mint &&
+                      btSummary.constituents.length > 1;
+                    const excluded =
+                      (isBest && !includeBestCoin) || (isWorst && !includeWorstCoin);
+                    return (
+                      <div
+                        key={c.mint}
+                        className={
+                          excluded
+                            ? "cg-coin-stat excluded"
+                            : isBest
+                              ? "cg-coin-stat best"
+                              : isWorst
+                                ? "cg-coin-stat worst"
+                                : "cg-coin-stat"
+                        }
+                      >
+                        <div className="cg-coin-stat-top">
+                          {c.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={c.imageUrl} alt="" className="meme-tile-avatar" />
+                          ) : (
+                            <span className="meme-tile-fallback">
+                              {c.symbol.replace(/^\$/, "").slice(0, 2)}
+                            </span>
+                          )}
+                          <strong>{c.symbol}</strong>
+                          {isBest && <span className="cg-rank-tag best">BEST</span>}
+                          {isWorst && <span className="cg-rank-tag worst">WORST</span>}
+                          <span
+                            className={
+                              c.returnPct >= 0
+                                ? "cg-coin-roi lab-pos"
+                                : "cg-coin-roi lab-neg"
+                            }
+                          >
+                            {formatSignedPct(c.returnPct, 1)}
+                          </span>
+                        </div>
+                        <div className="cg-coin-stat-meta">
+                          <span>Wt {c.weightPct.toFixed(1)}%</span>
+                          <span>Depth {formatCompactUsd(c.liquidityUsd)}</span>
+                          <span>24h Vol {formatCompactUsd(c.volume24hUsd)}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <CoinGeckoAttribution mode="both" />
+          </>
+        ) : null}
+      </section>
+
+      {/* ZONE 3: MINIMALIST NAME & 1-CLICK LAUNCH BAR */}
+      <section className="lab-section arcade-zone launch-zone" aria-label="Name and launch index">
+        {deployError && (
+          <div className="lab-alert-error" role="alert">
+            {deployError}
+          </div>
+        )}
+        {deployBusy && (
+          <div className="lab-alert-info busy-with-cancel" role="status">
+            <span>{deployBusy}</span>
+            <button type="button" className="lab-btn-ghost compact" onClick={cancelDeploy}>
+              <X size={13} /> Cancel
+            </button>
+          </div>
+        )}
+
+        <div className="arcade-launch-bar">
+          <div className="arcade-identity-inputs">
+            <label className="lab-field grow">
               <span>Index Name</span>
               <input
                 type="text"
                 maxLength={32}
-                value={draft.name}
+                placeholder="e.g. Left Curve Legends"
+                value={cleanDraft.name}
                 onChange={(e) =>
-                  onChangeDraft((d) => ({ ...d, name: e.target.value }))
+                  onChangeDraft((d) => ({ ...d, sleevePct: 0, name: e.target.value }))
                 }
               />
             </label>
-            <label className="lab-field short">
+            <label className="lab-field ticker-field">
               <span>$Ticker</span>
               <input
                 type="text"
                 maxLength={8}
-                value={draft.ticker}
+                placeholder="LEFT"
+                value={cleanDraft.ticker}
                 onChange={(e) =>
                   onChangeDraft((d) => ({
                     ...d,
+                    sleevePct: 0,
                     ticker: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""),
                   }))
                 }
               />
             </label>
-          </div>
-
-          <div className="lab-control-block">
-            <span className="lab-label">Asset Allocation Algorithm</span>
-            <div className="lab-segmented full" role="group" aria-label="Weighting rule">
-              {(
-                [
-                  ["sqrt_mcap_capped", `Capped √MCap (${draft.maxCapPct}%)`],
-                  ["equal", "Equal Weight"],
-                  ["mcap", "Market Cap"],
-                ] as [WeightingRule, string][]
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={draft.rule === key ? "active" : ""}
-                  onClick={() => onChangeDraft((d) => ({ ...d, rule: key }))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="lab-control-block">
-            <div className="lab-slider-head">
-              <span className="lab-label">Non-Meme Shock-Absorber Sleeve</span>
-              <strong>
-                {draft.sleevePct}% {draft.sleevePct > 0 ? draft.sleeveAsset : "(100% Pure Meme)"}
-              </strong>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={40}
-              step={5}
-              value={draft.sleevePct}
-              onChange={(e) =>
-                onChangeDraft((d) => ({ ...d, sleevePct: Number(e.target.value) }))
-              }
-              className="lab-range"
-              aria-label="Shock absorber sleeve percentage"
-            />
-            <div className="lab-segmented" role="group" aria-label="Sleeve asset">
-              {(
-                [
-                  ["GLDx", "GLDx (Gold)"],
-                  ["SGOVx", "SGOVx (T-Bills)"],
-                  ["SPYx", "SPYx (S&P 500)"],
-                  ["SOL", "SOL"],
-                ] as [SleeveAsset, string][]
-              ).map(([asset, label]) => (
-                <button
-                  key={asset}
-                  type="button"
-                  className={draft.sleeveAsset === asset ? "active" : ""}
-                  onClick={() =>
-                    onChangeDraft((d) => ({
-                      ...d,
-                      sleeveAsset: asset,
-                      sleevePct: d.sleevePct === 0 ? 20 : d.sleevePct,
-                    }))
-                  }
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="lab-control-block">
-            <div className="lab-slider-head">
-              <span className="lab-label">Creator Mint/Redeem Fee (60% You / 40% Protocol)</span>
-              <strong>{(draft.mintFeeBps / 100).toFixed(2)}% each way</strong>
-            </div>
-            <input
-              type="range"
-              min={10}
-              max={50}
-              step={5}
-              value={draft.mintFeeBps}
-              onChange={(e) =>
-                onChangeDraft((d) => ({ ...d, mintFeeBps: Number(e.target.value) }))
-              }
-              className="lab-range"
-              aria-label="Creator basket fee bps"
-            />
-            <div className="fee-split-summary">
-              <span>
-                Zap all-in: <b>{(telemetry.allInUserEntryBps / 100).toFixed(2)}%</b>
-              </span>
-              <span>
-                You earn: <b className="lab-pos">{(telemetry.creatorMintTakeBps / 100).toFixed(2)}%</b>
-              </span>
-              <span>
-                Proto + Host: <b>{(telemetry.protocolMintTakeBps / 100).toFixed(2)}%</b>
-              </span>
-            </div>
-          </div>
-
-          <div className="lab-control-block">
-            <div className="lab-slider-head">
-              <span className="lab-label">Annual Streaming Fee (Recipe Multiplier k)</span>
-              <strong>
-                {(draft.streamingFeeBps / 100).toFixed(2)}%/yr → 1yr k ={" "}
-                {telemetry.k365Days.k.toFixed(4)}
-              </strong>
-            </div>
-            <input
-              type="range"
-              min={25}
-              max={500}
-              step={25}
-              value={draft.streamingFeeBps}
-              onChange={(e) =>
-                onChangeDraft((d) => ({ ...d, streamingFeeBps: Number(e.target.value) }))
-              }
-              className="lab-range"
-              aria-label="Annual streaming fee bps"
-            />
-          </div>
-
-          {/* CONSTITUENT LIST */}
-          <div className="compose-constituents-head">
-            <h3>Constituents ({draft.items.length} / 20)</h3>
-            <button type="button" className="text-link-btn" onClick={onBackToDiscover}>
-              + Add more live coins from Discover
+            <button
+              type="button"
+              className="meta-btn-secondary spin-name-btn"
+              onClick={handleSpinMemeName}
+            >
+              <Dices size={14} /> Spin Name
             </button>
           </div>
-          <div className="lab-table-wrap compact">
-            <table className="lab-table">
-              <thead>
-                <tr>
-                  <th>Asset</th>
-                  <th>Std</th>
-                  <th className="num">Weight</th>
-                  <th className="num">Pool Depth</th>
-                  <th>Gate</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {draft.sleevePct > 0 && (
-                  <tr className="sleeve-row">
-                    <td>
-                      <strong>{draft.sleeveAsset}</strong>{" "}
-                      <span className="tok-name">Defensive Sleeve</span>
-                    </td>
-                    <td>
-                      <span className="std-pill spl">SPL</span>
-                    </td>
-                    <td className="num">
-                      <strong>{draft.sleevePct.toFixed(1)}%</strong>
-                    </td>
-                    <td className="num">Institutional</td>
-                    <td>
-                      <span className="verdict-pill admit">
-                        <ShieldCheck size={12} /> SLEEVE
-                      </span>
-                    </td>
-                    <td />
-                  </tr>
-                )}
-                {draft.items.map((item) => {
-                  const w = (telemetry.weightsByMint[item.mint] ?? 0) * 100;
-                  return (
-                    <tr key={item.mint}>
-                      <td>
-                        <strong>{item.symbol}</strong>{" "}
-                        <span className="tok-name">{formatTokenPrice(item.priceUsd)}</span>
-                      </td>
-                      <td>
-                        <span
-                          className={
-                            item.standard === "token-2022" ? "std-pill t22" : "std-pill spl"
-                          }
-                        >
-                          {item.standard === "token-2022" ? "T22" : "SPL"}
-                        </span>
-                      </td>
-                      <td className="num">{w.toFixed(2)}%</td>
-                      <td className="num">{formatCompactUsd(item.liquidityUsd)}</td>
-                      <td>
-                        <span className={`verdict-pill ${item.verdict.toLowerCase()}`}>
-                          {item.verdict}
-                        </span>
-                      </td>
-                      <td className="num">
-                        <button
-                          type="button"
-                          className="row-del-btn"
-                          onClick={() =>
-                            onChangeDraft((d) => ({
-                              ...d,
-                              items: d.items.filter((x) => x.mint !== item.mint),
-                            }))
-                          }
-                          aria-label={`Remove ${item.symbol}`}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+
+          <button
+            type="button"
+            className="arcade-launch-cta"
+            onClick={() => void handleLaunchCustomVaultOnChain()}
+            disabled={!canLaunchOnChain && Boolean(address)}
+          >
+            <Sparkles size={17} />
+            {!address
+              ? `Connect Wallet to Launch $${cleanDraft.ticker || "INDEX"}`
+              : neededMore > 0
+                ? `Pick ${neededMore} More Meme${neededMore > 1 ? "s" : ""} to Launch`
+                : `Launch $${cleanDraft.ticker || "INDEX"} On-Chain (Keep 60% Fees)`}
+          </button>
+        </div>
+
+        {!telemetry.meetsMinEffectiveN && telemetry.meetsMinimumCount && (
+          <div className="compose-gate-warning" role="status" style={{ marginTop: "12px" }}>
+            <AlertTriangle size={15} />
+            <span>
+              Diversification check: Effective N is {telemetry.effectiveCount.toFixed(1)} (min 4.0).
+              Add 1–2 more coins or switch weighting to Equal Weight below.
+            </span>
           </div>
-        </section>
+        )}
 
-        {/* RIGHT COLUMN: SAFETY TELEMETRY + REAL OHLCV BACKTEST + DIRECT LAUNCH */}
-        <section
-          className={xray ? "lab-section compose-right xray-outline" : "lab-section compose-right"}
-          aria-label="Safety telemetry and historical backtest"
-        >
-          <div className="safety-strip">
-            <div className="safety-kpi">
-              <span>64-Account Atomic Mint</span>
-              <strong className={telemetry.atomicNormal.fitsAtomicTx ? "lab-pos" : "lab-neg"}>
-                {telemetry.atomicNormal.totalAccounts} / 64 accts
-              </strong>
-              <small>
-                {telemetry.splCount} SPL · {telemetry.token2022Count} T22 (v0+ALT ready)
-              </small>
-            </div>
-            <div className="safety-kpi">
-              <span>Effective N</span>
-              <strong className={telemetry.meetsMinEffectiveN ? "lab-pos" : "lab-warn"}>
-                {telemetry.effectiveCount.toFixed(2)}
-              </strong>
-              <small>
-                {telemetry.meetsMinimumCount && telemetry.meetsMinEffectiveN
-                  ? "Passes ≥5 coins & Eff N ≥ 4"
-                  : `Need ≥${MIN_BASKET_CONSTITUENTS} coins & Eff N ≥ 4`}
-              </small>
-            </div>
-            <div className="safety-kpi">
-              <span>2% Pool-Depth Max TVL</span>
-              <strong>{formatCompactUsd(telemetry.capacityCapUsd)}</strong>
-              <small>
-                {telemetry.bottleneck
-                  ? `Capped by ${telemetry.bottleneck.symbol}`
-                  : "No liquidity bottleneck"}
-              </small>
-            </div>
-          </div>
+        {/* Progressive Disclosure: Smart Defaults Summary + Optional Advanced Controls */}
+        <div className="arcade-defaults-bar">
+          <span className="lab-muted tabular-nums">
+            Defaults:{" "}
+            <b>
+              {cleanDraft.rule === "sqrt_mcap_capped"
+                ? `Capped √MCap (${cleanDraft.maxCapPct}%)`
+                : cleanDraft.rule === "equal"
+                  ? "Equal Weight"
+                  : "Market Cap"}
+            </b>{" "}
+            · <b>{(cleanDraft.mintFeeBps / 100).toFixed(2)}%</b> trade fee (You earn 60%) ·{" "}
+            <b>{(cleanDraft.streamingFeeBps / 100).toFixed(2)}%/yr</b> stream ·{" "}
+            <b>{formatCompactUsd(telemetry.capacityCapUsd)}</b> 2% pool-depth cap
+          </span>
+          <button
+            type="button"
+            className="text-link-btn"
+            aria-expanded={showCustomize}
+            onClick={() => setShowCustomize((v) => !v)}
+          >
+            <SlidersHorizontal size={13} /> Customize Fees &amp; Weights{" "}
+            {showCustomize ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </button>
+        </div>
 
-          <div className="lab-section-bar">
-            <div>
-              <h2>2. CoinGecko Pool OHLCV Backtest</h2>
-              <p className="lab-sub">
-                Fixed physical units from inception, net of daily k-multiplier decay, vs.
-                single-coin median.
-              </p>
-            </div>
-            <div className="lab-segmented" role="group" aria-label="Backtest window">
-              {([30, 90, 180] as const).map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  className={days === h ? "active" : ""}
-                  onClick={() => setDays(h)}
-                >
-                  {h}D
-                </button>
-              ))}
-              <button
-                type="button"
-                className="meta-btn-secondary run-backtest-btn"
-                onClick={() => void runBacktest(days)}
-                disabled={btLoading}
-              >
-                <Play size={13} /> {btLoading ? "Running…" : "Run Backtest"}
-              </button>
-            </div>
-          </div>
-
-          <ApiXrayInspector
-            active={xray}
-            traces={btTraces}
-            label="Historical Backtester (/pools/{pool}/ohlcv/day)"
-          />
-
-          {btError ? (
-            <div className="lab-error" role="alert">
-              <span>{btError}</span>
-              <button type="button" onClick={() => void runBacktest(days)}>
-                Retry
-              </button>
-            </div>
-          ) : btLoading ? (
-            <div className="bt-skeleton" aria-busy="true" />
-          ) : btSummary ? (
-            <>
-              <BacktestChart summary={btSummary} />
-              <div className="bt-metrics-grid">
-                <div>
-                  <span>Basket Net Return ({btSummary.daysObserved}d)</span>
-                  <strong className={btSummary.basketReturnPct >= 0 ? "lab-pos" : "lab-neg"}>
-                    {btSummary.basketReturnPct >= 0 ? "+" : ""}
-                    {btSummary.basketReturnPct.toFixed(1)}%
-                  </strong>
-                </div>
-                <div>
-                  <span>Single-Coin Median</span>
-                  <strong
-                    className={btSummary.singleCoinMedianReturnPct >= 0 ? "lab-pos" : "lab-neg"}
+        {showCustomize && (
+          <div className="arcade-customize-drawer">
+            <div className="lab-control-block">
+              <span className="lab-label">Weighting Method</span>
+              <div className="lab-segmented full" role="group" aria-label="Weighting rule">
+                {(
+                  [
+                    ["sqrt_mcap_capped", `Capped √MCap (${cleanDraft.maxCapPct}%)`],
+                    ["equal", "Equal Weight"],
+                    ["mcap", "Market Cap"],
+                  ] as [WeightingRule, string][]
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={cleanDraft.rule === key ? "active" : ""}
+                    onClick={() =>
+                      onChangeDraft((d) => ({ ...d, sleevePct: 0, rule: key }))
+                    }
                   >
-                    {btSummary.singleCoinMedianReturnPct >= 0 ? "+" : ""}
-                    {btSummary.singleCoinMedianReturnPct.toFixed(1)}%
-                  </strong>
-                </div>
-                <div>
-                  <span>Vol Reduction vs Single</span>
-                  <strong className="lab-pos">
-                    {btSummary.volReductionPct >= 0 ? "−" : "+"}
-                    {Math.abs(btSummary.volReductionPct).toFixed(1)}%
-                  </strong>
-                </div>
-                <div>
-                  <span>Basket Ann. Vol</span>
-                  <strong>{btSummary.annualizedVolPct.toFixed(1)}%</strong>
-                </div>
-                <div>
-                  <span>Basket Max Drawdown</span>
-                  <strong className="lab-neg">−{btSummary.maxDrawdownPct.toFixed(1)}%</strong>
-                </div>
-                <div>
-                  <span>Single Median Drawdown</span>
-                  <strong className="lab-neg">
-                    −{btSummary.singleCoinMedianMaxDrawdownPct.toFixed(1)}%
-                  </strong>
-                </div>
+                    {label}
+                  </button>
+                ))}
               </div>
-            </>
-          ) : (
-            <div className="lab-empty">
-              <p>Add at least 2 liquid Solana tokens to run a multi-asset pool OHLCV backtest.</p>
             </div>
-          )}
 
-          {(!telemetry.meetsMinimumCount ||
-            !telemetry.meetsMinEffectiveN ||
-            !telemetry.atomicNormal.fitsAtomicTx ||
-            telemetry.rejectedCount > 0) && (
-            <div className="compose-gate-warning" role="status">
-              <AlertTriangle size={15} />
-              <span>
-                On-chain vault launch requires 5–20 tokens, Effective N ≥ 4.0, ≤64 transaction
-                accounts, and 0 active mint/freeze authorities.
+            <div className="lab-control-block">
+              <div className="lab-slider-head tabular-nums">
+                <span className="lab-label">Creator Trade Fee (60% You / 40% Protocol)</span>
+                <strong>{(cleanDraft.mintFeeBps / 100).toFixed(2)}%</strong>
+              </div>
+              <input
+                type="range"
+                min={10}
+                max={50}
+                step={5}
+                value={cleanDraft.mintFeeBps}
+                onChange={(e) =>
+                  onChangeDraft((d) => ({
+                    ...d,
+                    sleevePct: 0,
+                    mintFeeBps: Number(e.target.value),
+                  }))
+                }
+                className="lab-range"
+                aria-label="Creator trade fee bps"
+              />
+            </div>
+
+            <div className="lab-control-block">
+              <div className="lab-slider-head tabular-nums">
+                <span className="lab-label">Annual Streaming Fee</span>
+                <strong>{(cleanDraft.streamingFeeBps / 100).toFixed(2)}%/yr</strong>
+              </div>
+              <input
+                type="range"
+                min={25}
+                max={500}
+                step={25}
+                value={cleanDraft.streamingFeeBps}
+                onChange={(e) =>
+                  onChangeDraft((d) => ({
+                    ...d,
+                    sleevePct: 0,
+                    streamingFeeBps: Number(e.target.value),
+                  }))
+                }
+                className="lab-range"
+                aria-label="Annual streaming fee bps"
+              />
+            </div>
+
+            <div className="arcade-customize-foot tabular-nums">
+              <span className="lab-muted">
+                Solana v0 Budget: {telemetry.atomicNormal.totalAccounts}/64 accts · Effective N:{" "}
+                {telemetry.effectiveCount.toFixed(2)}
               </span>
+              <button type="button" className="lab-btn-ghost compact" onClick={exportRecipeJson}>
+                <Download size={13} /> Export Recipe JSON
+              </button>
             </div>
-          )}
-
-          <div className="compose-cta-bar">
-            <button
-              type="button"
-              className="meta-btn-primary"
-              onClick={() => void handleLaunchCustomVaultOnChain()}
-              disabled={!canLaunchOnChain}
-            >
-              <Sparkles size={15} />{" "}
-              {address
-                ? `Launch $${draft.ticker || "INDEX"} On-Chain (Earn 60% Fees)`
-                : `Connect Wallet to Launch $${draft.ticker || "INDEX"}`}
-            </button>
-            <button
-              type="button"
-              className="meta-btn-secondary"
-              onClick={() => onOpenVaults()}
-            >
-              Trade Existing Vaults <ArrowRight size={14} />
-            </button>
-            <button
-              type="button"
-              className="meta-btn-secondary"
-              onClick={() => setShowLegQuotes((v) => !v)}
-            >
-              {showLegQuotes ? "Hide Jupiter Legs" : "Jupiter Swap Legs"}
-            </button>
-            <button type="button" className="meta-btn-secondary" onClick={exportRecipeJson}>
-              <Download size={14} /> Recipe JSON
-            </button>
           </div>
-
-          {showLegQuotes && (
-            <div className="leg-preview-box">
-              <div className="leg-preview-head">
-                <span>Non-Custodial Leg Allocation Preview (USDC → Constituent on Jupiter)</span>
-                <label className="leg-alloc-input">
-                  <span>Order $</span>
-                  <input
-                    type="number"
-                    min={10}
-                    max={100000}
-                    value={allocUsd}
-                    onChange={(e) => setAllocUsd(e.target.value)}
-                  />
-                </label>
-              </div>
-              <div className="leg-grid">
-                {draft.items.map((item) => {
-                  const weight = telemetry.weightsByMint[item.mint] ?? 0;
-                  const legDollars = parsedAlloc * weight;
-                  return (
-                    <a
-                      key={item.mint}
-                      href={`https://jup.ag/swap/USDC-${item.mint}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="leg-pill"
-                    >
-                      <strong>{item.symbol}</strong>
-                      <span>${legDollars.toFixed(2)}</span>
-                      <ExternalLink size={12} />
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <CoinGeckoAttribution mode="both" />
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

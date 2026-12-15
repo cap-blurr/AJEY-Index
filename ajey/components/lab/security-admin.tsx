@@ -8,13 +8,10 @@ import {
   KeyRound,
   Lock,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
   Unlock,
   X,
 } from "lucide-react";
 import { PublicKey } from "@solana/web3.js";
-import { HostBubble } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
 import {
   makeBrowserRpcConnection,
@@ -352,23 +349,35 @@ export default function SecurityAdminConsole({
 
   return (
     <div className="lab-workspace">
-      <div className="lab-hero-row">
+      <div className="lab-header-row">
         <div>
           <h1>
-            <Chrome>Distributed admin</Chrome>{" "}
-            <Neon className="h1-punch">&amp; fee security</Neon>
+            <Chrome>Protocol</Chrome>{" "}
+            <Neon className="h1-punch">security &amp; roles</Neon>
           </h1>
           <p className="lab-lead">
-            Live on-chain 5-role separation, Emergency Mint Pause circuit breaker, exact fee-receiving
-            wallets, and 2-step multisig handover.
+            Live 5-key separation, 1-click Emergency Mint Pause, and permissionless 60/40 creator
+            fee harvesting.
           </p>
         </div>
-        <HostBubble
-          line={{
-            who: "porky",
-            text: "Five separate keys, unstoppable burn-and-claim exits, and Guardian can hit Emergency Pause in one block without ever being able to unpause.",
-          }}
-        />
+        <div className="lab-header-actions">
+          <span className={gov?.separationVerified ? "verdict-pill admit" : "verdict-pill watch"}>
+            <Check size={12} />{" "}
+            {gov?.separationVerified
+              ? "5 / 5 DISTINCT ROLE KEYS VERIFIED"
+              : loading
+                ? "VERIFYING…"
+                : "ROLE CHECK"}
+          </span>
+          <button
+            type="button"
+            className="lab-btn-ghost"
+            onClick={() => void loadGovernance()}
+            aria-label="Refresh on-chain governance"
+          >
+            <RefreshCw size={14} className={loading ? "spin" : ""} /> Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -403,70 +412,32 @@ export default function SecurityAdminConsole({
 
       {/* TOP SECTION: LIVE STATUS + PROMINENT EMERGENCY CIRCUIT BREAKER */}
       <section className="lab-section" aria-label="Circuit breaker and 5-role status">
-        <div className="lab-section-bar">
-          <div>
-            <h2>
-              {gov?.separationVerified ? (
-                <ShieldCheck size={18} className="inline-head-icon lab-pos" />
-              ) : (
-                <ShieldAlert size={18} className="inline-head-icon" />
-              )}
-              On-Chain 5-Domain Separation &amp; Emergency Circuit Breaker
-            </h2>
-            <p className="lab-sub">
-              Verified directly from <code>ProtocolConfig</code> ({shortPk(data?.configPda ?? "")})
-              and <code>GovernanceConfig</code> ({shortPk(data?.governancePda ?? "")}) on Solana Devnet.
-            </p>
-          </div>
-          <div className="lab-header-actions">
-            <span className={gov?.separationVerified ? "verdict-pill admit" : "verdict-pill watch"}>
-              <Check size={12} />{" "}
-              {gov?.separationVerified
-                ? "5 / 5 DISTINCT ROLE KEYS VERIFIED"
-                : loading
-                  ? "VERIFYING ON-CHAIN…"
-                  : "ROLE CHECK"}
-            </span>
-            <button
-              type="button"
-              className="lab-icon-action"
-              onClick={() => void loadGovernance()}
-              aria-label="Refresh on-chain governance"
-            >
-              <RefreshCw size={14} className={loading ? "spin" : ""} />
-            </button>
-          </div>
-        </div>
-
         {cfg && fees && (
           <div className="lb-summary-strip tabular-nums">
             <div className="safety-kpi">
               <span>Global Mint Circuit Breaker</span>
               <strong className={cfg.mintPaused ? "lab-neg" : "lab-pos"}>
-                {cfg.mintPaused ? "PAUSED (Exits Open)" : "ACTIVE · NORMAL"}
+                {cfg.mintPaused ? "PAUSED · EXITS OPEN" : "ACTIVE · NORMAL"}
               </strong>
-              <small>Unconditional Burn &amp; Claim is never pausable</small>
+              <small>User exits remain open in all states</small>
             </div>
             <div className="safety-kpi">
-              <span>Protocol Treasury SOL + Shares</span>
+              <span>Cold Fee Treasury</span>
               <strong>{(Number(BigInt(fees.treasurySolLamports)) / 1e9).toFixed(4)} SOL</strong>
-              <small>+${fees.totalHarvestedTreasuryUsd.toFixed(2)} harvested vault shares</small>
+              <small>+${fees.totalHarvestedTreasuryUsd.toFixed(2)} harvested shares</small>
             </div>
             <div className="safety-kpi">
               <span>Host / Blink Fee Vault</span>
               <strong>{(Number(BigInt(fees.hostFeeSolLamports)) / 1e9).toFixed(4)} SOL</strong>
-              <small>0.30% SOL Zap routing fee vault</small>
+              <small>0.30% SOL Zap routing fees</small>
             </div>
             <div className="safety-kpi">
-              <span>Creator Fee Split (On-Chain)</span>
+              <span>Creator Fee Split</span>
               <strong className="lab-pos">
                 {(cfg.creatorFeeShareBps / 100).toFixed(0)}% Creator /{" "}
                 {((10_000 - cfg.creatorFeeShareBps) / 100).toFixed(0)}% Proto
               </strong>
-              <small>
-                Hard ceilings: ≤{(cfg.maxBasketFeeBps / 100).toFixed(2)}% mint · ≤
-                {(cfg.maxStreamingFeeBps / 100).toFixed(1)}%/yr
-              </small>
+              <small>Enforced on-chain</small>
             </div>
           </div>
         )}

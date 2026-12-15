@@ -58,6 +58,8 @@ import {
   clearSavedWalletSession,
   connectSolanaWallet,
   discoverWalletOptions,
+  extractSwitchedAccountAddress,
+  resolveAllProvidersForKind,
   type InjectedSolanaProvider,
   type WalletKind,
   type WalletOption,
@@ -169,7 +171,13 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   const providerRef = useRef<InjectedSolanaProvider | undefined>(undefined);
+  const walletKindRef = useRef<WalletKind | null>(null);
+  const addressRef = useRef("");
+  const connectingRef = useRef(false);
+  const signingInFlightRef = useRef(false);
+  const syncInFlightRef = useRef(false);
   const [address, setAddress] = useState("");
+  const [needsSwitchAuthKind, setNeedsSwitchAuthKind] = useState<WalletKind | null>(null);
   const [solBalance, setSolBalance] = useState<number | null>(null);
   const [walletOptions, setWalletOptions] = useState<WalletOption[]>([]);
   const [walletModal, setWalletModal] = useState(false);
@@ -205,6 +213,25 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     }
   }, [address]);
 
+  useEffect(() => {
+    addressRef.current = address;
+  }, [address]);
+
+  const applyWalletSwitch = useCallback((nextAddr: string, nextProvider?: InjectedSolanaProvider) => {
+    if (nextProvider) providerRef.current = nextProvider;
+    setNeedsSwitchAuthKind(null);
+    if (nextAddr && nextAddr !== addressRef.current) {
+      const hadPrev = Boolean(addressRef.current);
+      addressRef.current = nextAddr;
+      setAddress(nextAddr);
+      if (hadPrev) {
+        setToast(
+          `Switched wallet to ${nextAddr.slice(0, 4)}…${nextAddr.slice(-4)}.`,
+        );
+      }
+    }
+  }, []);
+
   // Discover wallets & silently restore trusted session on initial mount
   useEffect(() => {
     const t = setTimeout(() => {
@@ -213,9 +240,11 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     try {
       const savedKind = localStorage.getItem(WALLET_STORAGE_KEY) as WalletKind | null;
       if (savedKind) {
+        walletKindRef.current = savedKind;
         void connectSolanaWallet(savedKind, true)
           .then(({ provider: p, address: addr }) => {
             providerRef.current = p;
+            addressRef.current = addr;
             setAddress(addr);
           })
           .catch(() => {
@@ -300,61 +329,137 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Listen for Phantom / wallet extension account switches and disconnects
+  // Listen for Phantom / wallet extension account switches, focus returns, and live pubkey mutations
   useEffect(() => {
-    const p = providerRef.current;
-    if (!p) return;
-    const handleAccountChanged = (arg?: unknown) => {
-      const nextKey =
-        arg && typeof arg === "object" && "toString" in arg
-          ? (arg as { toString(): string }).toString()
-          : (p.publicKey?.toString?.() ?? "");
-      if (nextKey) {
-        setAddress(nextKey);
-        setToast(
-          `Switched wallet to ${nextKey.slice(0, 4)}…${nextKey.slice(-4)}. Workspace isolated.`,
-        );
+    const getSavedKind = (): WalletKind | null => {
+      if (walletKindRef.current) return walletKindRef.current;
+      try {
+        return (localStorage.getItem(WALLET_STORAGE_KEY) as WalletKind | null) ?? null;
+      } catch {
+        return null;
+      }
+    };
+
+    const syncActiveWallet = async (forceTrustedConnect: boolean) => {
+      if (
+        connectingRef.current ||
+        signingInFlightRef.current ||
+        syncInFlightRef.current
+      ) {
         return;
       }
-      // Extension switched to an account that has not yet authorized this site (or locked):
-      // try silent trusted reconnect once; if untrusted, prompt clearly instead of failing silently.
-      void p
-        .connect({ onlyIfTrusted: true })
-        .then((res) => {
-          const trustedKey =
-            (res && typeof res === "object" && "publicKey" in res
-              ? res.publicKey?.toString?.()
-              : null) ??
-            p.publicKey?.toString?.() ??
-            "";
-          if (trustedKey) {
-            setAddress(trustedKey);
-            setToast(
-              `Switched wallet to ${trustedKey.slice(0, 4)}…${trustedKey.slice(-4)}. Workspace isolated.`,
-            );
-          } else {
-            setAddress("");
-            setToast("Wallet switched in extension — click Connect wallet to authorize this account.");
+      const kind = getSavedKind();
+      if (!kind) return;
+      const providers = resolveAllProvidersForKind(kind);
+      if (providerRef.current && !providers.includes(providerRef.current)) {
+        providers.unshift(providerRef.current);
+      }
+      if (providers.length === 0) return;
+
+      // Fast non-async check first: did any underlying provider's publicKey already mutate?
+      for (const cand of providers) {
+        const liveKey = cand.publicKey?.toString?.()?.trim() ?? "";
+        if (liveKey && liveKey !== addressRef.current) {
+          applyWalletSwitch(liveKey, cand);
+          return;
+        }
+      }
+
+      if (!forceTrustedConnect) return;
+
+      syncInFlightRef.current = true;
+      try {
+        for (const cand of providers) {
+          try {
+            const res = await cand.connect({ onlyIfTrusted: true });
+            const trustedKey =
+              (res && typeof res === "object" && "publicKey" in res
+                ? res.publicKey?.toString?.()
+                : null) ??
+              cand.publicKey?.toString?.() ??
+              "";
+            const clean = trustedKey.trim();
+            if (clean) {
+              applyWalletSwitch(clean, cand);
+              return;
+            }
+          } catch {
+            // Try next candidate provider; if all reject, newly selected wallet account isn't trusted yet
           }
-        })
-        .catch(() => {
+        }
+        // If we previously had an active address and trusted reconnect now rejects on all providers,
+        // the user switched in Phantom to an account that has not yet authorized this site.
+        if (addressRef.current) {
+          addressRef.current = "";
           setAddress("");
-          setToast("Wallet switched in extension — click Connect wallet to authorize this account.");
-        });
+          setNeedsSwitchAuthKind(kind);
+          setToast(
+            `Wallet switched in ${kind} — click "Authorize ${kind}" in the header to link this account.`,
+          );
+        }
+      } finally {
+        syncInFlightRef.current = false;
+      }
     };
+
+    const kind = getSavedKind() ?? "Phantom";
+    const providers = resolveAllProvidersForKind(kind);
+    if (providerRef.current && !providers.includes(providerRef.current)) {
+      providers.unshift(providerRef.current);
+    }
+
+    const handleAccountChanged = (arg?: unknown) => {
+      const parsed = extractSwitchedAccountAddress(arg, providerRef.current?.publicKey);
+      if (parsed.kind === "switched") {
+        applyWalletSwitch(parsed.address);
+        return;
+      }
+      void syncActiveWallet(true);
+    };
+
     const handleDisconnect = () => {
+      if (signingInFlightRef.current || connectingRef.current) return;
+      addressRef.current = "";
       setAddress("");
+      setNeedsSwitchAuthKind(null);
+      walletKindRef.current = null;
       clearSavedWalletSession();
     };
-    p.on?.("accountChanged", handleAccountChanged);
-    p.on?.("disconnect", handleDisconnect);
-    return () => {
-      p.removeListener?.("accountChanged", handleAccountChanged);
-      p.removeListener?.("disconnect", handleDisconnect);
-      p.off?.("accountChanged", handleAccountChanged);
-      p.off?.("disconnect", handleDisconnect);
+
+    for (const p of providers) {
+      p.on?.("accountChanged", handleAccountChanged);
+      p.on?.("disconnect", handleDisconnect);
+    }
+
+    const onWindowFocus = () => {
+      void syncActiveWallet(true);
     };
-  }, [address]);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void syncActiveWallet(true);
+      }
+    };
+    window.addEventListener("focus", onWindowFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncActiveWallet(false);
+      }
+    }, 1200);
+
+    return () => {
+      for (const p of providers) {
+        p.removeListener?.("accountChanged", handleAccountChanged);
+        p.removeListener?.("disconnect", handleDisconnect);
+        p.off?.("accountChanged", handleAccountChanged);
+        p.off?.("disconnect", handleDisconnect);
+      }
+      window.removeEventListener("focus", onWindowFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.clearInterval(pollId);
+    };
+  }, [address, applyWalletSwitch]);
 
   const openWalletModal = useCallback(() => {
     setWalletOptions(discoverWalletOptions());
@@ -365,9 +470,13 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
   const connect = useCallback(async (kind: WalletKind) => {
     setWalletError("");
     setConnecting(true);
+    connectingRef.current = true;
     try {
       const { provider: p, address: connectedAddr } = await connectSolanaWallet(kind, false);
       providerRef.current = p;
+      walletKindRef.current = kind;
+      addressRef.current = connectedAddr;
+      setNeedsSwitchAuthKind(null);
       setAddress(connectedAddr);
       setWalletModal(false);
       setToast(
@@ -380,6 +489,7 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
           : "Connection was declined or interrupted. Please try again.",
       );
     } finally {
+      connectingRef.current = false;
       setConnecting(false);
     }
   }, []);
@@ -388,7 +498,12 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     if (!providerRef.current?.signTransaction) {
       throw new Error("Connect a Solana wallet that supports transaction signing first.");
     }
-    return providerRef.current.signTransaction(tx);
+    signingInFlightRef.current = true;
+    try {
+      return await providerRef.current.signTransaction(tx);
+    } finally {
+      signingInFlightRef.current = false;
+    }
   }, []);
 
   const loadCult20IntoTray = useCallback(
@@ -403,13 +518,19 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
             mint: String(c.mint),
             symbol: String(c.symbol),
             name: String(c.name),
-            imageUrl: null,
+            imageUrl: typeof c.imageUrl === "string" ? c.imageUrl : null,
             standard: (c.standard as TokenStandard) ?? "spl",
             decimals: typeof c.decimals === "number" ? c.decimals : 6,
             priceUsd: Number(c.livePriceUsd ?? c.referencePrice ?? 0),
+            priceChange24hPct:
+              c.priceChange24hPct != null && Number.isFinite(Number(c.priceChange24hPct))
+                ? Number(c.priceChange24hPct)
+                : null,
             marketCapUsd: Number(c.marketCapUsd ?? 1),
             liquidityUsd: Number(c.liquidityUsd ?? 25_000),
             volume24hUsd: Number(c.volume24hUsd ?? 0),
+            primaryPoolAddress:
+              typeof c.primaryPoolAddress === "string" ? c.primaryPoolAddress : undefined,
             gtScore: c.gtScore != null ? Number(c.gtScore) : null,
             lpAdjustedTop10Pct:
               c.lpAdjustedTop10Pct != null ? Number(c.lpAdjustedTop10Pct) : null,
@@ -456,13 +577,19 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
           mint: String(c.mint),
           symbol: String(c.symbol),
           name: String(c.name),
-          imageUrl: null,
+          imageUrl: typeof c.imageUrl === "string" ? c.imageUrl : null,
           standard: (c.standard as TokenStandard) ?? "spl",
           decimals: typeof c.decimals === "number" ? c.decimals : 6,
           priceUsd: Number(c.livePriceUsd ?? c.referencePrice ?? 0),
+          priceChange24hPct:
+            c.priceChange24hPct != null && Number.isFinite(Number(c.priceChange24hPct))
+              ? Number(c.priceChange24hPct)
+              : null,
           marketCapUsd: Number(c.marketCapUsd ?? 1),
           liquidityUsd: Number(c.liquidityUsd ?? 25_000),
           volume24hUsd: Number(c.volume24hUsd ?? 0),
+          primaryPoolAddress:
+            typeof c.primaryPoolAddress === "string" ? c.primaryPoolAddress : undefined,
           gtScore: c.gtScore != null ? Number(c.gtScore) : null,
           lpAdjustedTop10Pct:
             c.lpAdjustedTop10Pct != null ? Number(c.lpAdjustedTop10Pct) : null,
@@ -660,8 +787,20 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
 
           <button
             type="button"
-            className={address ? "wallet-button connected" : "wallet-button"}
-            onClick={openWalletModal}
+            className={
+              address
+                ? "wallet-button connected"
+                : needsSwitchAuthKind
+                  ? "wallet-button switch-auth"
+                  : "wallet-button"
+            }
+            onClick={() => {
+              if (!address && needsSwitchAuthKind) {
+                void connect(needsSwitchAuthKind);
+              } else {
+                openWalletModal();
+              }
+            }}
           >
             <Wallet size={14} />
             {address ? (
@@ -675,6 +814,8 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
                   </span>
                 )}
               </>
+            ) : needsSwitchAuthKind ? (
+              <span>Authorize {needsSwitchAuthKind}</span>
             ) : (
               <span>Connect wallet</span>
             )}

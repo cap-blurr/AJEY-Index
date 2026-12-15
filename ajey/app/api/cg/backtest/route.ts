@@ -4,15 +4,23 @@ import { boundedJson, requestGuard } from "@/lib/server/http";
 import { isCoinGeckoConfigured, type ApiTrace } from "@/lib/coingecko/client";
 import {
   fetchCoinMarketChartById,
+  fetchOnchainTokenPrices,
   fetchOnchainTokensMulti,
   fetchPoolOhlcv,
 } from "@/lib/coingecko/endpoints";
-import { simulateBasketBacktest } from "@/lib/coingecko/discovery";
+import {
+  simulateBasketBacktest,
+  type BacktestBarInput,
+  type BacktestConstituentMeta,
+} from "@/lib/coingecko/discovery";
 import { computeWeights } from "@/lib/coingecko/risk-engine";
 
 export const maxDuration = 30;
 
-const RWA_MINTS: Record<"GLDx" | "SGOVx" | "SPYx" | "SOL", { mint: string; fallbackCoinId?: string }> = {
+const RWA_MINTS: Record<
+  "GLDx" | "SGOVx" | "SPYx" | "SOL",
+  { mint: string; fallbackCoinId?: string }
+> = {
   GLDx: { mint: "Xsv9hRk1z5ystj9MhnA7Lq4vjSsLwzL2nxrwmwtD3re", fallbackCoinId: "pax-gold" },
   SGOVx: { mint: "XsYD72ntjj7ZwoFDZCDmN2gamTcLpnywqvG7PQN5vCN" },
   SPYx: { mint: "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W" },
@@ -42,7 +50,15 @@ const requestSchema = z.object({
       pct: z.number().min(0).max(40),
     })
     .optional(),
-  days: z.union([z.literal(30), z.literal(90), z.literal(180)]).default(90),
+  days: z
+    .union([
+      z.literal(7),
+      z.literal(30),
+      z.literal(90),
+      z.literal(180),
+      z.literal(365),
+    ])
+    .default(90),
   annualStreamingFeeBps: z.number().min(0).max(500).default(200),
   zapEachWayFeeBps: z.number().min(0).max(200).default(60),
 });
@@ -89,43 +105,85 @@ export async function POST(req: NextRequest) {
   }
 
   const traces: ApiTrace[] = [];
+  const isShortWindow = body.days === 7;
+  const bucketSeconds = isShortWindow ? 14_400 : 86_400;
 
   try {
-    // Resolve primary pools for any constituents missing primaryPoolAddress.
-    const missingPoolMints = body.constituents
-      .filter((c) => !c.primaryPoolAddress)
-      .map((c) => c.mint);
+    const allMints = body.constituents.map((c) => c.mint);
     const sleeveCfg = body.sleeve && body.sleeve.pct > 0 ? RWA_MINTS[body.sleeve.asset] : null;
     if (sleeveCfg && body.sleeve?.asset !== "SOL") {
-      missingPoolMints.push(sleeveCfg.mint);
+      allMints.push(sleeveCfg.mint);
     }
 
     const poolByMint = new Map<string, string>();
+    const metaByMint: Record<string, BacktestConstituentMeta> = {};
+
     for (const c of body.constituents) {
       if (c.primaryPoolAddress) poolByMint.set(c.mint, c.primaryPoolAddress);
+      metaByMint[c.mint] = {
+        symbol: c.symbol,
+        name: c.symbol,
+        marketCapUsd: c.mcap > 0 ? c.mcap : null,
+      };
     }
 
-    if (missingPoolMints.length) {
-      const multiRes = await fetchOnchainTokensMulti(missingPoolMints);
+    // Fetch live CoinGecko Pro tokens/multi + simple token_price in parallel so we maximize
+    // pool reserves, 24h DEX volume, 24h % change, market cap, token logos, and top pools.
+    const [multiRes, simpleRes] = await Promise.all([
+      fetchOnchainTokensMulti(allMints).catch(() => null),
+      fetchOnchainTokenPrices(body.constituents.map((c) => c.mint)).catch(() => null),
+    ]);
+
+    if (multiRes) {
       traces.push(...multiRes.traces);
       for (const [mint, row] of Object.entries(multiRes.tokens)) {
-        if (row.topPoolAddresses[0]) {
+        if (!poolByMint.has(mint) && row.topPoolAddresses[0]) {
           poolByMint.set(mint, row.topPoolAddresses[0]);
         }
+        const prev = metaByMint[mint] ?? {};
+        metaByMint[mint] = {
+          ...prev,
+          symbol: row.symbol ?? prev.symbol,
+          name: row.name ?? row.symbol ?? prev.name,
+          imageUrl: row.imageUrl ?? null,
+          priceUsd: row.priceUsd ?? prev.priceUsd ?? null,
+          marketCapUsd: row.marketCapUsd ?? row.fdvUsd ?? prev.marketCapUsd ?? null,
+          liquidityUsd: row.totalReserveUsd ?? null,
+          volume24hUsd: row.volume24hUsd ?? null,
+        };
       }
     }
 
-    const seriesByMint: Record<string, Array<{ timestamp: number; close: number }>> = {};
+    if (simpleRes) {
+      traces.push(...simpleRes.traces);
+      for (const [mint, px] of Object.entries(simpleRes.prices)) {
+        const prev = metaByMint[mint] ?? {};
+        metaByMint[mint] = {
+          ...prev,
+          priceUsd: prev.priceUsd ?? px.priceUsd,
+          priceChange24hPct: px.priceChange24hPct,
+          volume24hUsd: prev.volume24hUsd ?? px.volume24hUsd,
+          marketCapUsd: prev.marketCapUsd ?? px.marketCapUsd,
+        };
+      }
+    }
+
+    const seriesByMint: Record<string, BacktestBarInput[]> = {};
     await mapWithConcurrency(body.constituents, 4, async (c) => {
       const pool = poolByMint.get(c.mint);
       if (!pool) return;
       try {
-        const ohlcv = await fetchPoolOhlcv(pool, "day", { limit: body.days });
+        const ohlcv = isShortWindow
+          ? await fetchPoolOhlcv(pool, "hour", { aggregate: 4, limit: 42 })
+          : await fetchPoolOhlcv(pool, "day", { limit: body.days });
         traces.push(ohlcv.trace);
         if (ohlcv.bars.length >= 2) {
           seriesByMint[c.mint] = ohlcv.bars.map((b) => ({
             timestamp: b.timestamp,
             close: b.close,
+            high: b.high,
+            low: b.low,
+            volumeUsd: b.volumeUsd,
           }));
         }
       } catch {
@@ -133,7 +191,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    // Benchmark SOL daily chart
+    // Benchmark SOL chart (CoinGecko auto-returns hourly points for days <= 90 and daily for > 90)
     let benchmarkSeries: Array<{ timestamp: number; close: number }> | undefined;
     try {
       const solChart = await fetchCoinMarketChartById("solana", body.days);
@@ -143,9 +201,15 @@ export async function POST(req: NextRequest) {
       benchmarkSeries = undefined;
     }
 
-    // Compute meme weights & optional defensive RWA/SOL sleeve weight
+    // Compute meme weights using live CoinGecko marketCapUsd when available
     const rawMemeWeights = computeWeights(
-      body.constituents.map((c) => ({ mint: c.mint, mcap: c.mcap || 1 })),
+      body.constituents.map((c) => {
+        const liveMc = metaByMint[c.mint]?.marketCapUsd;
+        return {
+          mint: c.mint,
+          mcap: liveMc && liveMc > 0 ? liveMc : c.mcap || 1,
+        };
+      }),
       body.rule,
       body.maxCap,
     );
@@ -158,7 +222,7 @@ export async function POST(req: NextRequest) {
 
     if (sleeveCfg && sleeveFraction > 0 && body.sleeve) {
       const sleeveKey = `SLEEVE_${body.sleeve.asset}`;
-      let sleeveSeries: Array<{ timestamp: number; close: number }> | null = null;
+      let sleeveSeries: BacktestBarInput[] | null = null;
 
       if (body.sleeve.asset === "SOL" && benchmarkSeries?.length) {
         sleeveSeries = benchmarkSeries;
@@ -166,10 +230,18 @@ export async function POST(req: NextRequest) {
         const rwaPool = poolByMint.get(sleeveCfg.mint);
         if (rwaPool) {
           try {
-            const ohlcv = await fetchPoolOhlcv(rwaPool, "day", { limit: body.days });
+            const ohlcv = isShortWindow
+              ? await fetchPoolOhlcv(rwaPool, "hour", { aggregate: 4, limit: 42 })
+              : await fetchPoolOhlcv(rwaPool, "day", { limit: body.days });
             traces.push(ohlcv.trace);
             if (ohlcv.bars.length >= 5) {
-              sleeveSeries = ohlcv.bars.map((b) => ({ timestamp: b.timestamp, close: b.close }));
+              sleeveSeries = ohlcv.bars.map((b) => ({
+                timestamp: b.timestamp,
+                close: b.close,
+                high: b.high,
+                low: b.low,
+                volumeUsd: b.volumeUsd,
+              }));
             }
           } catch {
             sleeveSeries = null;
@@ -184,7 +256,6 @@ export async function POST(req: NextRequest) {
             sleeveSeries = null;
           }
         }
-        // For short-duration T-bill SGOVx if on-chain pool history is sparse, synthesize 4.5% annualized accrual over observed SOL timestamps.
         if (!sleeveSeries && body.sleeve.asset === "SGOVx" && benchmarkSeries?.length) {
           const t0 = benchmarkSeries[0].timestamp;
           sleeveSeries = benchmarkSeries.map((pt) => ({
@@ -197,15 +268,21 @@ export async function POST(req: NextRequest) {
       if (sleeveSeries && sleeveSeries.length >= 2) {
         seriesByMint[sleeveKey] = sleeveSeries;
         weightsByMint[sleeveKey] = sleeveFraction;
+        metaByMint[sleeveKey] = {
+          symbol: body.sleeve.asset,
+          name: `${body.sleeve.asset} Sleeve`,
+        };
       }
     }
 
     const summary = simulateBasketBacktest({
       seriesByMint,
       weightsByMint,
+      metaByMint,
       benchmarkSeries,
       annualStreamingFeeRate: body.annualStreamingFeeBps / 10_000,
       zapEachWayFeeRate: body.zapEachWayFeeBps / 10_000,
+      bucketSeconds,
     });
 
     if (!summary) {

@@ -11,6 +11,7 @@ import {
   withSigningTimeout,
 } from "../lib/solana/tx-executor.ts";
 import { formatSolanaTxError } from "../lib/solana/wallet-connector.ts";
+import * as walletConn from "../lib/solana/wallet-connector.ts";
 import * as starterLib from "../lib/starter-indexes.ts";
 import * as basketState from "../components/lab/basket-state.ts";
 import { DEFAULT_BASKET_DRAFT } from "../components/lab/basket-state.ts";
@@ -161,6 +162,8 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
     );
 
     for (const file of [
+      "components/lab/compose-studio.tsx",
+      "components/lab/discover-metas.tsx",
       "components/lab/vault-desk.tsx",
       "components/lab/security-admin.tsx",
       "components/lab/leaderboards.tsx",
@@ -469,6 +472,11 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
       "tray-status-line",
       "vault-stage-card",
       "open-claims-box",
+      "meme-wheel-panel",
+      "roi-chart-card",
+      "arcade-launch-cta",
+      "viral-og-preview-img",
+      "vault-pro-drawer",
     ]) {
       assert.equal(
         new RegExp(`\\.${cls}\\b`).test(css),
@@ -511,5 +519,186 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
       true,
       "/api/health must report ajey_vault_v2 deployment status from config/devnet-v2.json",
     );
+  });
+
+  it("extractSwitchedAccountAddress never falls back to stale provider.publicKey on null accountChanged payload", () => {
+    const fn = (walletConn as Record<string, unknown>).extractSwitchedAccountAddress as
+      | ((
+          arg: unknown,
+          providerPublicKey?: { toString(): string } | null,
+        ) => { kind: "switched"; address: string } | { kind: "needs_reconnect" })
+      | undefined;
+    assert.equal(typeof fn, "function", "extractSwitchedAccountAddress must be exported");
+
+    const stalePk = new PublicKey("7AfyMgbj7VjQdt9TkKQdb5GsN3gkAgkFW1ActfcBnnw8");
+    const guardianPk = new PublicKey("5NftD3FEUCb7DvTGEnfg8evYthrmdtjDCBR7nh6q1qyV");
+
+    // Critical bug case: Phantom emits accountChanged(null) while provider.publicKey still holds stalePk
+    assert.deepEqual(fn!(null, stalePk), { kind: "needs_reconnect" });
+    assert.deepEqual(fn!(undefined, stalePk), { kind: "needs_reconnect" });
+
+    // Direct PublicKey payload from Phantom
+    assert.deepEqual(fn!(guardianPk, stalePk), {
+      kind: "switched",
+      address: guardianPk.toBase58(),
+    });
+
+    // Direct base58 string payload from proxy/wrapper providers
+    assert.deepEqual(fn!(guardianPk.toBase58(), stalePk), {
+      kind: "switched",
+      address: guardianPk.toBase58(),
+    });
+
+    // Wrapped { publicKey } object payload
+    assert.deepEqual(fn!({ publicKey: guardianPk }, stalePk), {
+      kind: "switched",
+      address: guardianPk.toBase58(),
+    });
+
+    // Plain object without valid base58 toString must trigger reconnect instead of "[object Object]"
+    assert.deepEqual(fn!({}, stalePk), { kind: "needs_reconnect" });
+  });
+
+  it("configures dynamic OG social preview images across app layout, vault permalinks, and Solana Blinks", async () => {
+    const appLayoutSrc = readFileSync("app/(app)/layout.tsx", "utf8");
+    assert.match(appLayoutSrc, /metadataBase/, "app/(app)/layout.tsx must set metadataBase");
+    assert.match(appLayoutSrc, /summary_large_image/, "app/(app)/layout.tsx must enable summary_large_image");
+
+    const vaultPageSrc = readFileSync("app/(app)/app/vaults/[id]/page.tsx", "utf8");
+    assert.equal(
+      /^"use client"/m.test(vaultPageSrc),
+      false,
+      "app/(app)/app/vaults/[id]/page.tsx must be a Server Component so generateMetadata runs SSR",
+    );
+    assert.match(
+      vaultPageSrc,
+      /export\s+async\s+function\s+generateMetadata/,
+      "vault detail page must export generateMetadata",
+    );
+    assert.match(
+      vaultPageSrc,
+      /\/api\/og\/vault\//,
+      "vault detail generateMetadata must point to /api/og/vault/[id]",
+    );
+
+    const blinkSrc = readFileSync("app/api/actions/basket/[id]/route.ts", "utf8");
+    assert.match(
+      blinkSrc,
+      /\/api\/og\/vault\//,
+      "Solana Blink icon must use dynamic /api/og/vault/[id] preview image",
+    );
+
+    const ogMod = (await import("../lib/og/vault-preview.ts")) as {
+      buildStaticVaultPreview?: (idParam: string) => {
+        name: string;
+        symbol: string;
+        constituentSymbols: string[];
+        creatorFeeSplitLabel: string;
+      };
+    };
+    assert.equal(typeof ogMod.buildStaticVaultPreview, "function");
+    const catPreview = ogMod.buildStaticVaultPreview!("catcbl");
+    assert.equal(catPreview.symbol, "CATCBL");
+    assert.ok(catPreview.constituentSymbols.includes("POPCAT"));
+  });
+
+  it("recomputeBacktestView accurately updates weighted index ROI and median return when best or worst coin is excluded", async () => {
+    const disc = (await import("../lib/coingecko/discovery.ts")) as {
+      simulateBasketBacktest: typeof import("../lib/coingecko/discovery.ts").simulateBasketBacktest;
+      recomputeBacktestView?: (
+        summary: NonNullable<ReturnType<typeof import("../lib/coingecko/discovery.ts").simulateBasketBacktest>>,
+        opts: { includeBestCoin: boolean; includeWorstCoin: boolean },
+      ) => {
+        includedCount: number;
+        weightedIndexReturnPct: number;
+        singleCoinMedianReturnPct: number;
+        bestCoin: { mint: string; symbol: string; returnPct: number } | null;
+        worstCoin: { mint: string; symbol: string; returnPct: number } | null;
+        points: Array<{
+          date: string;
+          indexRoiPct: number;
+          medianRoiPct: number;
+          bestCoinRoiPct: number | null;
+          worstCoinRoiPct: number | null;
+          benchmarkRoiPct: number | null;
+        }>;
+      };
+    };
+    assert.equal(typeof disc.recomputeBacktestView, "function", "recomputeBacktestView must be exported");
+
+    const t0 = 1_700_000_000;
+    const d = 86_400;
+    // 4 equal-weight coins over 3 days (0% streaming fee so math is exact):
+    // MOON: +200% (100 -> 300)
+    // STEADY_A: +20% (100 -> 120)
+    // STEADY_B: -10% (100 -> 90)
+    // RUG: -90% (100 -> 10)
+    const summary = disc.simulateBasketBacktest({
+      seriesByMint: {
+        MOON: [
+          { timestamp: t0, close: 1, volumeUsd: 100_000 },
+          { timestamp: t0 + d, close: 2, volumeUsd: 150_000 },
+          { timestamp: t0 + 2 * d, close: 3, volumeUsd: 250_000 },
+        ],
+        STEADY_A: [
+          { timestamp: t0, close: 10, volumeUsd: 50_000 },
+          { timestamp: t0 + d, close: 11, volumeUsd: 50_000 },
+          { timestamp: t0 + 2 * d, close: 12, volumeUsd: 50_000 },
+        ],
+        STEADY_B: [
+          { timestamp: t0, close: 10, volumeUsd: 40_000 },
+          { timestamp: t0 + d, close: 9.5, volumeUsd: 40_000 },
+          { timestamp: t0 + 2 * d, close: 9, volumeUsd: 40_000 },
+        ],
+        RUG: [
+          { timestamp: t0, close: 1, volumeUsd: 30_000 },
+          { timestamp: t0 + d, close: 0.3, volumeUsd: 20_000 },
+          { timestamp: t0 + 2 * d, close: 0.1, volumeUsd: 10_000 },
+        ],
+      },
+      weightsByMint: { MOON: 0.25, STEADY_A: 0.25, STEADY_B: 0.25, RUG: 0.25 },
+      annualStreamingFeeRate: 0,
+    });
+    assert.ok(summary, "summary must be generated");
+
+    // All 4 included: weighted index = 0.25*(+200 + 20 - 10 - 90) = +30%; median of [200, 20, -10, -90] = +5%
+    const allView = disc.recomputeBacktestView!(summary!, {
+      includeBestCoin: true,
+      includeWorstCoin: true,
+    });
+    assert.equal(allView.includedCount, 4);
+    assert.equal(allView.bestCoin?.mint, "MOON");
+    assert.equal(allView.worstCoin?.mint, "RUG");
+    assert.equal(allView.weightedIndexReturnPct, 30);
+    assert.equal(allView.singleCoinMedianReturnPct, 5);
+    assert.equal(allView.points[allView.points.length - 1].indexRoiPct, 30);
+    assert.equal(allView.points[allView.points.length - 1].medianRoiPct, 5);
+
+    // Exclude best coin (MOON): remaining [20, -10, -90] at 1/3 each -> (-80 / 3) = -26.67%; median = -10%
+    const noBest = disc.recomputeBacktestView!(summary!, {
+      includeBestCoin: false,
+      includeWorstCoin: true,
+    });
+    assert.equal(noBest.includedCount, 3);
+    assert.equal(noBest.weightedIndexReturnPct, -26.67);
+    assert.equal(noBest.singleCoinMedianReturnPct, -10);
+
+    // Exclude worst coin (RUG): remaining [200, 20, -10] at 1/3 each -> (+210 / 3) = +70%; median = +20%
+    const noWorst = disc.recomputeBacktestView!(summary!, {
+      includeBestCoin: true,
+      includeWorstCoin: false,
+    });
+    assert.equal(noWorst.includedCount, 3);
+    assert.equal(noWorst.weightedIndexReturnPct, 70);
+    assert.equal(noWorst.singleCoinMedianReturnPct, 20);
+
+    // Exclude both outliers: remaining [20, -10] at 1/2 each -> +5%; median = +5%
+    const middleOnly = disc.recomputeBacktestView!(summary!, {
+      includeBestCoin: false,
+      includeWorstCoin: false,
+    });
+    assert.equal(middleOnly.includedCount, 2);
+    assert.equal(middleOnly.weightedIndexReturnPct, 5);
+    assert.equal(middleOnly.singleCoinMedianReturnPct, 5);
   });
 });

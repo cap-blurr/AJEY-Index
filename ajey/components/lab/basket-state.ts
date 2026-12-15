@@ -19,6 +19,7 @@ export type BasketDraftItem = {
   standard: TokenStandard;
   decimals: number;
   priceUsd: number;
+  priceChange24hPct?: number | null;
   marketCapUsd: number;
   liquidityUsd: number;
   volume24hUsd: number;

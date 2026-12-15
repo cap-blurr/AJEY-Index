@@ -6699,3 +6699,759 @@ td small {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Minimalist Arcade Flow: Meme Roulette Spin Wheel, Y-Axis CoinGecko % ROI
+ * Chart, Live OG Social Card Preview & Clean 2-Door Trade Ticket
+ * --------------------------------------------------------------------------- */
+
+.wallet-button.switch-auth {
+  border-color: var(--sunset);
+  background: rgba(255, 138, 61, 0.2);
+  color: #fff4fb;
+}
+
+.wallet-button.switch-auth:hover {
+  border-color: #fff4fb;
+  background: rgba(255, 138, 61, 0.32);
+}
+
+.create-arcade-flow {
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+.create-arcade-head {
+  padding-bottom: 6px;
+}
+
+.arcade-zone {
+  padding: 24px 26px;
+  border-radius: 14px;
+  background: rgba(19, 7, 44, 0.88);
+  border: 1px solid rgba(185, 140, 255, 0.22);
+  box-shadow: 0 16px 40px rgba(6, 2, 16, 0.42);
+}
+
+.arcade-zone + .arcade-zone {
+  margin-top: 22px;
+}
+
+.arcade-zone-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.arcade-zone-head h2 {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.arcade-count-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.arcade-count-badge span {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.arcade-count-badge span.ready {
+  background: rgba(25, 210, 124, 0.16);
+  border: 1px solid rgba(25, 210, 124, 0.45);
+  color: var(--bull);
+}
+
+.arcade-count-badge span.need {
+  background: rgba(255, 138, 61, 0.16);
+  border: 1px solid rgba(255, 138, 61, 0.45);
+  color: #ffd3b3;
+}
+
+.arcade-count-badge small {
+  font-size: 11.5px;
+  color: var(--ink-dim);
+}
+
+.preset-chip.clear-chip {
+  color: #ffb8c5;
+  border-color: rgba(255, 59, 92, 0.36);
+}
+
+.preset-chip.clear-chip:hover {
+  border-color: var(--bear);
+  background: rgba(255, 59, 92, 0.16);
+}
+
+/* Meme Roulette Wheel + Visual Deck Grid */
+.arcade-picker-grid {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.meme-wheel-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 46, 136, 0.16), rgba(11, 3, 28, 0.92) 72%);
+  border: 1px solid rgba(255, 46, 136, 0.32);
+}
+
+.meme-wheel-stage {
+  position: relative;
+  width: 296px;
+  height: 296px;
+  display: grid;
+  place-items: center;
+}
+
+.meme-wheel-pointer {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 20px solid var(--pink);
+  z-index: 4;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.65));
+}
+
+.meme-wheel-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.meme-wheel-slice {
+  cursor: pointer;
+}
+
+.meme-wheel-slice:hover path {
+  stroke: #fff4fb;
+}
+
+.meme-wheel-hub {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: linear-gradient(180deg, #ff3e95, #c91467);
+  border: 2px solid #fff4fb;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 0 8px 22px rgba(7, 2, 18, 0.72);
+  z-index: 3;
+}
+
+.meme-wheel-hub:hover:not(:disabled) {
+  transform: scale(1.04);
+}
+
+.meme-wheel-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.meme-deck-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.meme-deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 9px;
+}
+
+.meme-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgba(11, 4, 28, 0.78);
+  border: 1px solid rgba(185, 140, 255, 0.18);
+  text-align: left;
+  color: var(--ink);
+  transition: border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out;
+}
+
+.meme-tile:hover {
+  border-color: rgba(0, 229, 255, 0.55);
+  background: rgba(24, 9, 54, 0.9);
+  transform: translateY(-1px);
+}
+
+.meme-tile.selected {
+  background: rgba(0, 229, 255, 0.13);
+  border-color: var(--aqua);
+}
+
+.meme-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.meme-tile-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.meme-tile-fallback {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 46, 136, 0.24);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.meme-tile-sym {
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meme-tile-weight {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.2);
+  color: var(--aqua);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.meme-tile-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+}
+
+.meme-tile-check {
+  color: var(--aqua);
+  font-weight: 700;
+}
+
+.meme-deck-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  font-size: 12.5px;
+}
+
+/* Y-Axis CoinGecko % ROI Chart + Outlier Inclusion Controls */
+.roi-period-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.arcade-chart-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 40px 20px;
+  border-radius: 12px;
+  background: rgba(11, 4, 26, 0.72);
+  border: 1px dashed rgba(185, 140, 255, 0.28);
+  text-align: center;
+  color: var(--ink-dim);
+}
+
+.roi-toggles-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.outlier-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: rgba(11, 4, 28, 0.84);
+  color: var(--ink-dim);
+}
+
+.outlier-toggle.active.best {
+  border-color: rgba(25, 210, 124, 0.55);
+  background: rgba(25, 210, 124, 0.14);
+  color: var(--ink);
+}
+
+.outlier-toggle.active.worst {
+  border-color: rgba(255, 59, 92, 0.55);
+  background: rgba(255, 59, 92, 0.14);
+  color: var(--ink);
+}
+
+.outlier-toggle.muted {
+  opacity: 0.72;
+  text-decoration: line-through;
+}
+
+.roi-overlay-toggles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.roi-headline-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.roi-stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 16px;
+  border-radius: 11px;
+  background: rgba(11, 4, 28, 0.82);
+  border: 1px solid rgba(185, 140, 255, 0.2);
+}
+
+.roi-stat-box.primary-stat {
+  border-color: rgba(0, 229, 255, 0.45);
+  background: rgba(0, 229, 255, 0.08);
+}
+
+.roi-stat-box span {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.roi-stat-box strong {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.roi-stat-box small {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.roi-chart-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(9, 3, 23, 0.9);
+  border: 1px solid rgba(185, 140, 255, 0.2);
+}
+
+.roi-hover-readout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(185, 140, 255, 0.14);
+  font-size: 12.5px;
+}
+
+.roi-readout-date {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(185, 140, 255, 0.14);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.roi-readout-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-dim);
+}
+
+.roi-readout-item i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.roi-readout-item.idx i {
+  background: #00e5ff;
+}
+
+.roi-readout-item.med i {
+  background: #ff8a3d;
+}
+
+.roi-readout-item.sol i {
+  background: #b98cff;
+}
+
+.roi-readout-item.best i {
+  background: #19d27c;
+}
+
+.roi-readout-item.worst i {
+  background: #ff3b5c;
+}
+
+.roi-readout-item strong {
+  color: var(--ink);
+}
+
+.roi-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  cursor: crosshair;
+}
+
+/* CoinGecko Constituent Breakdown Strip */
+.cg-constituent-breakdown {
+  margin-top: 14px;
+}
+
+.cg-breakdown-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+
+.cg-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 8px;
+}
+
+.cg-coin-stat {
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(11, 4, 28, 0.78);
+  border: 1px solid rgba(185, 140, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cg-coin-stat.best {
+  border-color: rgba(25, 210, 124, 0.42);
+}
+
+.cg-coin-stat.worst {
+  border-color: rgba(255, 59, 92, 0.42);
+}
+
+.cg-coin-stat.excluded {
+  opacity: 0.48;
+}
+
+.cg-coin-stat-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.cg-rank-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.cg-rank-tag.best {
+  background: rgba(25, 210, 124, 0.18);
+  color: var(--bull);
+}
+
+.cg-rank-tag.worst {
+  background: rgba(255, 59, 92, 0.2);
+  color: var(--bear);
+}
+
+.cg-coin-roi {
+  margin-left: auto;
+  font-weight: 800;
+}
+
+.cg-coin-stat-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+/* Zone 3: 1-Line Name & Launch Bar */
+.launch-zone {
+  border-color: rgba(255, 46, 136, 0.42);
+}
+
+.arcade-launch-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.arcade-identity-inputs {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex: 1 1 480px;
+  flex-wrap: wrap;
+}
+
+.arcade-identity-inputs .grow {
+  flex: 1 1 220px;
+}
+
+.arcade-identity-inputs .ticker-field {
+  width: 120px;
+  flex: 0 0 120px;
+}
+
+.spin-name-btn {
+  height: 42px;
+  white-space: nowrap;
+}
+
+.arcade-launch-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 11px;
+  background: var(--pink);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 800;
+  box-shadow: 0 10px 26px rgba(255, 46, 136, 0.42);
+  white-space: nowrap;
+  flex: 1 1 310px;
+}
+
+.arcade-launch-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px rgba(255, 46, 136, 0.62);
+}
+
+.arcade-defaults-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(185, 140, 255, 0.16);
+  font-size: 12.5px;
+}
+
+.arcade-defaults-bar b {
+  color: var(--ink);
+}
+
+.arcade-customize-drawer {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 11px;
+  background: rgba(10, 3, 25, 0.85);
+  border: 1px solid rgba(185, 140, 255, 0.2);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.arcade-customize-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid rgba(185, 140, 255, 0.14);
+  font-size: 12px;
+}
+
+/* Viral Launch Card with Live OG Image Preview */
+.viral-launch-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 20px;
+  align-items: center;
+}
+
+.viral-launch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.blink-explainer-line {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.blink-explainer-line strong {
+  color: var(--aqua);
+}
+
+.viral-og-preview-wrap {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 229, 255, 0.38);
+  background: #0d0420;
+  box-shadow: 0 14px 34px rgba(5, 2, 14, 0.65);
+}
+
+.viral-og-preview-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+}
+
+/* Clean 3-Stat Strips & Simplified 2-Tab Trade Ticket */
+.vault-kpi-strip.clean-three,
+.lb-summary-strip.clean-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.lane-tabs.two-doors {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vault-primary-cta {
+  height: 46px;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.ticket-helper-note {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+  margin: 8px 0 12px;
+}
+
+.vault-pro-toggle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(185, 140, 255, 0.16);
+}
+
+.vault-pro-drawer {
+  border-color: rgba(185, 140, 255, 0.28);
+}
+
+.vault-pro-mint-box {
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(185, 140, 255, 0.16);
+}
+
+@media (max-width: 1024px) {
+  .arcade-picker-grid,
+  .viral-launch-grid,
+  .arcade-customize-drawer,
+  .roi-headline-strip,
+  .vault-kpi-strip.clean-three,
+  .lb-summary-strip.clean-three {
+    grid-template-columns: 1fr;
+  }
+
+  .roi-overlay-toggles {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .arcade-zone {
+    padding: 18px 16px;
+  }
+
+  .meme-wheel-stage {
+    width: 252px;
+    height: 252px;
+  }
+
+  .meme-deck-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

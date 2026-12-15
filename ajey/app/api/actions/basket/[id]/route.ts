@@ -132,10 +132,11 @@ export async function GET(
   }
 
   const baseHref = `/api/actions/basket/${encodeURIComponent(id)}`;
+  const iconUrl = `${origin}/api/og/vault/${encodeURIComponent(id)}`;
   return NextResponse.json(
     {
       type: "action",
-      icon: `${origin}/opengraph-image`,
+      icon: iconUrl,
       title,
       description,
       label: `Zap SOL into ${liveSymbol}`,

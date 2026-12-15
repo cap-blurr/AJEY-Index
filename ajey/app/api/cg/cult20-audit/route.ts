@@ -4,8 +4,10 @@ import { requestGuard } from "@/lib/server/http";
 import { isCoinGeckoConfigured, type ApiTrace } from "@/lib/coingecko/client";
 import {
   fetchOnchainTokenInfo,
+  fetchOnchainTokenPrices,
   fetchOnchainTokensMulti,
   fetchTokenTopHolders,
+  type OnchainSimplePrice,
   type OnchainTokenInfo,
   type OnchainTokenMultiItem,
   type TokenHolderEntry,
@@ -60,20 +62,32 @@ export async function GET(req: NextRequest) {
     const rpcByMint = new Map(rpcInspections.map((r) => [r.mint, r]));
 
     let multiByMint: Record<string, OnchainTokenMultiItem> = {};
+    let simplePricesByMint: Record<string, OnchainSimplePrice> = {};
     const infoByMint = new Map<string, OnchainTokenInfo>();
     const holdersByMint = new Map<string, TokenHolderEntry[]>();
     const enrichmentWarnings: string[] = [];
 
     if (coingeckoConfigured) {
-      try {
-        const multiRes = await fetchOnchainTokensMulti(mints);
-        multiByMint = multiRes.tokens;
-        traces.push(...multiRes.traces);
-      } catch (err) {
-        enrichmentWarnings.push(
-          `tokens/multi enrichment failed: ${err instanceof Error ? err.message : "unknown error"}`,
-        );
-      }
+      await Promise.all([
+        fetchOnchainTokensMulti(mints)
+          .then((multiRes) => {
+            multiByMint = multiRes.tokens;
+            traces.push(...multiRes.traces);
+          })
+          .catch((err) => {
+            enrichmentWarnings.push(
+              `tokens/multi enrichment failed: ${err instanceof Error ? err.message : "unknown error"}`,
+            );
+          }),
+        fetchOnchainTokenPrices(mints)
+          .then((pxRes) => {
+            simplePricesByMint = pxRes.prices;
+            traces.push(...pxRes.traces);
+          })
+          .catch(() => {
+            // optional 24h change enrichment
+          }),
+      ]);
 
       await mapWithConcurrency(mints, 4, async (mint) => {
         try {
@@ -135,16 +149,19 @@ export async function GET(req: NextRequest) {
         mint: h.mint,
         symbol: h.symbol,
         name: h.name,
+        imageUrl: multi?.imageUrl ?? info?.imageUrl ?? null,
+        primaryPoolAddress: multi?.topPoolAddresses?.[0] ?? null,
         referencePrice: h.referencePrice,
         standard: rpc?.standard ?? "unknown",
         hasExtensions: rpc?.hasExtensions ?? false,
         decimals: rpc?.decimals ?? multi?.decimals ?? null,
         mintAuthorityActive,
         freezeAuthorityActive,
-        livePriceUsd: multi?.priceUsd ?? null,
-        marketCapUsd: mcapUsd || null,
+        livePriceUsd: multi?.priceUsd ?? simplePricesByMint[h.mint]?.priceUsd ?? null,
+        priceChange24hPct: simplePricesByMint[h.mint]?.priceChange24hPct ?? null,
+        marketCapUsd: mcapUsd || simplePricesByMint[h.mint]?.marketCapUsd || null,
         liquidityUsd: multi?.totalReserveUsd ?? null,
-        volume24hUsd: multi?.volume24hUsd ?? null,
+        volume24hUsd: multi?.volume24hUsd ?? simplePricesByMint[h.mint]?.volume24hUsd ?? null,
         gtScore: info?.gtScore ?? null,
         holderCount: info?.holderCount ?? null,
         rawTop10Pct: concentration?.rawTop10Pct ?? info?.top10HolderPct ?? null,

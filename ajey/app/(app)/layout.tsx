@@ -2,13 +2,41 @@ import type { Metadata, Viewport } from "next";
 import "../globals.css";
 import { fontVariables } from "@/components/landing/fonts";
 import { AppShellProvider } from "@/components/app/app-shell";
+import { siteUrl } from "@/lib/site";
+
+const DEFAULT_TITLE = "AjeyMarkets — Solana Meme Index Markets";
+const DEFAULT_DESC =
+  "Spin a diversified Solana meme index, backtest live CoinGecko ROI, launch on-chain in 1 signature, and earn 60% creator fees.";
+
 export const metadata: Metadata = {
-  title: "AjeyMarkets — Solana Meme Index Terminal",
-  description:
-    "Discover surging Solana narratives, launch capped on-chain meme indexes with 60/40 creator fees, and trade non-custodial vaults.",
+  metadataBase: new URL(siteUrl),
+  title: DEFAULT_TITLE,
+  description: DEFAULT_DESC,
   icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
+  openGraph: {
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESC,
+    type: "website",
+    siteName: "AjeyMarkets",
+    images: [
+      {
+        url: "/api/og/vault/app",
+        width: 1200,
+        height: 630,
+        alt: "AjeyMarkets — Solana Meme Index Markets",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESC,
+    images: ["/api/og/vault/app"],
+  },
 };
+
 export const viewport: Viewport = { themeColor: "#0d0420", colorScheme: "dark" };
+
 export default function RootLayout({
   children,
 }: {

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight,
   Award,
   Check,
   ExternalLink,
@@ -11,10 +10,8 @@ import {
   RefreshCw,
   Share2,
   Sparkles,
-  TrendingUp,
   Zap,
 } from "lucide-react";
-import { HostBubble } from "@/components/app/hosts";
 import { Chrome, Neon } from "@/components/landing/ui";
 import {
   ApiXrayInspector,
@@ -102,7 +99,7 @@ export default function Leaderboards({
   const [traces, setTraces] = useState<XrayTraceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [perfFilter, setPerfFilter] = useState<"creator" | "all">("creator");
+  const [boardTab, setBoardTab] = useState<"performance" | "volume">("performance");
   const [perfWindow, setPerfWindow] = useState<"24h" | "inception">("24h");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -137,22 +134,18 @@ export default function Leaderboards({
     () => baskets.filter((b) => b.vaultReady !== false),
     [baskets],
   );
-  const incompleteCount = baskets.length - readyBaskets.length;
 
-  const bestPerformingCreatorIndexes = useMemo(() => {
-    const pool =
-      perfFilter === "creator"
-        ? readyBaskets.filter((b) => b.tier === 1)
-        : readyBaskets;
-    const list = pool.length > 0 ? pool : readyBaskets;
-    return [...list].sort((a, b) => {
-      const metricA = perfWindow === "24h" ? a.return24hPct : a.inceptionReturnPct;
-      const metricB = perfWindow === "24h" ? b.return24hPct : b.inceptionReturnPct;
-      return metricB - metricA || b.cumulativeVaultVolumeUsd - a.cumulativeVaultVolumeUsd;
-    });
-  }, [readyBaskets, perfFilter, perfWindow]);
+  const rankedByPerformance = useMemo(
+    () =>
+      [...readyBaskets].sort((a, b) => {
+        const metricA = perfWindow === "24h" ? a.return24hPct : a.inceptionReturnPct;
+        const metricB = perfWindow === "24h" ? b.return24hPct : b.inceptionReturnPct;
+        return metricB - metricA || b.cumulativeVaultVolumeUsd - a.cumulativeVaultVolumeUsd;
+      }),
+    [readyBaskets, perfWindow],
+  );
 
-  const highestVolumeIndexes = useMemo(
+  const rankedByVolume = useMemo(
     () =>
       [...readyBaskets].sort(
         (a, b) =>
@@ -162,13 +155,14 @@ export default function Leaderboards({
     [readyBaskets],
   );
 
+  const activeList = boardTab === "performance" ? rankedByPerformance : rankedByVolume;
+
   const stats = useMemo(() => {
     const totalVol = readyBaskets.reduce((s, b) => s + b.cumulativeVaultVolumeUsd, 0);
     const totalTvl = readyBaskets.reduce((s, b) => s + b.tvlUsd, 0);
     const totalCreatorFees = readyBaskets.reduce((s, b) => s + b.creatorTotalEarnedUsd, 0);
-    const topPerf = bestPerformingCreatorIndexes[0] ?? null;
-    return { totalVol, totalTvl, totalCreatorFees, topPerf };
-  }, [readyBaskets, bestPerformingCreatorIndexes]);
+    return { totalVol, totalTvl, totalCreatorFees };
+  }, [readyBaskets]);
 
   function copyShareLink(b: LeaderboardBasket) {
     const link = buildVaultSharePermalink(window.location.origin, b.id);
@@ -189,66 +183,41 @@ export default function Leaderboards({
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  const maxVolume = Math.max(
-    1,
-    ...highestVolumeIndexes.map((b) => b.cumulativeVaultVolumeUsd),
-  );
-
   return (
     <div className="lab-workspace">
-      <div className="lab-hero-row">
+      <div className="lab-header-row">
         <div>
           <h1>
-            <Chrome>Meme index</Chrome> <Neon className="h1-punch">leaderboards</Neon>
+            <Chrome>Top</Chrome> <Neon className="h1-punch">meme indexes</Neon>
           </h1>
           <p className="lab-lead">
-            Live rankings of community creator baskets and flagship vaults — scored by CoinGecko
-            24h basket return, on-chain volume, and real 60% creator fee revenue.
+            Live Solana meme vaults ranked by CoinGecko ROI, trading volume, and 60% creator fee
+            earnings.
           </p>
         </div>
-        {stats.topPerf && (
-          <HostBubble
-            line={
-              stats.topPerf.return24hPct >= 0
-                ? {
-                    who: "django",
-                    text: `$${stats.topPerf.symbol} leads the board at ${stats.topPerf.return24hPct >= 0 ? "+" : ""}${stats.topPerf.return24hPct.toFixed(2)}% (24h) while its creator stacks 60% of every mint fee.`,
-                  }
-                : {
-                    who: "porky",
-                    text: `Red day in the trenches, yet $${stats.topPerf.symbol} held up at ${stats.topPerf.return24hPct.toFixed(2)}% across ${stats.topPerf.constituents.length} memes instead of a -90% solo rug.`,
-                  }
-            }
-          />
-        )}
+        <button type="button" className="meta-btn-primary" onClick={onOpenCreate}>
+          <Sparkles size={15} /> Create &amp; Earn 60%
+        </button>
       </div>
 
-      <div className="lb-summary-strip tabular-nums">
+      <div className="lb-summary-strip clean-three tabular-nums">
         <div className="safety-kpi">
-          <span>Active On-Chain Indexes</span>
+          <span>Live Meme Vaults</span>
           <strong>{readyBaskets.length}</strong>
           <small>
-            {readyBaskets.filter((b) => b.tier === 1).length} Creator (60/40) ·{" "}
+            {readyBaskets.filter((b) => b.tier === 1).length} Creator ·{" "}
             {readyBaskets.filter((b) => b.tier === 0).length} Flagship
-            {incompleteCount > 0 ? ` · ${incompleteCount} pending setup hidden` : ""}
           </small>
         </div>
         <div className="safety-kpi">
-          <span>Cumulative Vault Volume</span>
+          <span>Total Vault Volume</span>
           <strong>{formatCompactUsd(stats.totalVol)}</strong>
-          <small>Live TVL: {formatCompactUsd(stats.totalTvl)} on Devnet</small>
+          <small>TVL: {formatCompactUsd(stats.totalTvl)}</small>
         </div>
         <div className="safety-kpi">
-          <span>Creator Fees Accrued (60%)</span>
+          <span>Creator Fees Earned (60%)</span>
           <strong className="lab-pos">${stats.totalCreatorFees.toFixed(2)}</strong>
           <small>Paid in redeemable vault shares</small>
-        </div>
-        <div className="safety-kpi lb-launch-kpi">
-          <span>Want Your Ticker Here?</span>
-          <button type="button" className="meta-btn-primary" onClick={onOpenCreate}>
-            <Sparkles size={14} /> Create &amp; Earn 60%
-          </button>
-          <small>Deploys in 1 wallet signature</small>
         </div>
       </div>
 
@@ -267,62 +236,59 @@ export default function Leaderboards({
         </div>
       )}
 
-      {/* LEADERBOARD 1: BEST PERFORMING CREATOR INDEXES */}
       <section
         className={xray ? "lab-section xray-outline" : "lab-section"}
-        aria-label="Best performing creator indexes"
+        aria-label="Meme index rankings"
       >
         <div className="lab-section-bar">
-          <div>
-            <h2>
-              <Award size={18} className="inline-head-icon" /> Best Performing Creator Indexes
-            </h2>
-            <p className="lab-sub">
-              Exact fixed-unit basket return computed live from CoinGecko constituent prices and
-              on-chain recipe weights.
-            </p>
+          <div className="lab-segmented" role="tablist" aria-label="Leaderboard ranking mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={boardTab === "performance"}
+              className={boardTab === "performance" ? "active" : ""}
+              onClick={() => setBoardTab("performance")}
+            >
+              <Award size={14} /> Best Performing
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={boardTab === "volume"}
+              className={boardTab === "volume" ? "active" : ""}
+              onClick={() => setBoardTab("volume")}
+            >
+              <Flame size={14} /> Highest Volume &amp; Fees
+            </button>
           </div>
+
           <div className="lb-controls-row">
-            <div className="lab-segmented" role="group" aria-label="Index tier filter">
-              <button
-                type="button"
-                className={perfFilter === "creator" ? "active" : ""}
-                onClick={() => setPerfFilter("creator")}
-              >
-                Creator Indexes (60/40)
-              </button>
-              <button
-                type="button"
-                className={perfFilter === "all" ? "active" : ""}
-                onClick={() => setPerfFilter("all")}
-              >
-                All Vaults
-              </button>
-            </div>
-            <div className="lab-segmented" role="group" aria-label="Performance window">
-              <button
-                type="button"
-                className={perfWindow === "24h" ? "active" : ""}
-                onClick={() => setPerfWindow("24h")}
-              >
-                24h Return
-              </button>
-              <button
-                type="button"
-                className={perfWindow === "inception" ? "active" : ""}
-                onClick={() => setPerfWindow("inception")}
-              >
-                Since Launch
-              </button>
-              <button
-                type="button"
-                className="lab-icon-action"
-                onClick={() => void loadBoards()}
-                aria-label="Refresh leaderboards"
-              >
-                <RefreshCw size={14} className={loading ? "spin" : ""} />
-              </button>
-            </div>
+            {boardTab === "performance" && (
+              <div className="lab-segmented" role="group" aria-label="Performance window">
+                <button
+                  type="button"
+                  className={perfWindow === "24h" ? "active" : ""}
+                  onClick={() => setPerfWindow("24h")}
+                >
+                  24h Return
+                </button>
+                <button
+                  type="button"
+                  className={perfWindow === "inception" ? "active" : ""}
+                  onClick={() => setPerfWindow("inception")}
+                >
+                  Since Launch
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              className="lab-icon-action"
+              onClick={() => void loadBoards()}
+              aria-label="Refresh leaderboards"
+            >
+              <RefreshCw size={14} className={loading ? "spin" : ""} />
+            </button>
           </div>
         </div>
 
@@ -336,25 +302,19 @@ export default function Leaderboards({
           <>
             {/* Top 3 Podium Cards */}
             <div className="lb-podium-grid">
-              {bestPerformingCreatorIndexes.slice(0, 3).map((b, idx) => {
+              {activeList.slice(0, 3).map((b, idx) => {
                 const metric =
                   perfWindow === "24h" ? b.return24hPct : b.inceptionReturnPct;
                 return (
-                  <article
-                    key={b.address}
-                    className={`lb-podium-card rank-${idx + 1}`}
-                  >
+                  <article key={b.address} className={`lb-podium-card rank-${idx + 1}`}>
                     <div className="lb-podium-top">
-                      <span className={`lb-rank-medal medal-${idx + 1}`}>
-                        #{idx + 1}
-                      </span>
-                      <span className="lb-vibe-tag">{b.vibeBadge}</span>
+                      <span className={`lb-rank-medal medal-${idx + 1}`}>#{idx + 1}</span>
+                      <span className="lb-vibe-tag">{b.constituents.length} Memes</span>
                       <ReturnBadge pct={metric} />
                     </div>
                     <h3>
                       {b.name} <span className="meta-symbol-pill">${b.symbol}</span>
                     </h3>
-                    <p className="meta-desc">{b.tagline}</p>
 
                     <div className="starter-token-strip">
                       {b.constituents.slice(0, 5).map((c) => (
@@ -371,18 +331,16 @@ export default function Leaderboards({
 
                     <div className="meta-stats tabular-nums">
                       <div>
-                        <span>Share NAV</span>
+                        <span>Share Price</span>
                         <strong>${b.navPerShareUsd.toFixed(4)}</strong>
                       </div>
                       <div>
-                        <span>Creator</span>
-                        <strong>{shortAddr(b.creator)}</strong>
+                        <span>Volume</span>
+                        <strong>{formatCompactUsd(b.cumulativeVaultVolumeUsd)}</strong>
                       </div>
                       <div>
-                        <span>Creator Earned</span>
-                        <strong className="lab-pos">
-                          ${b.creatorTotalEarnedUsd.toFixed(2)}
-                        </strong>
+                        <span>Creator (60%)</span>
+                        <strong className="lab-pos">${b.creatorTotalEarnedUsd.toFixed(2)}</strong>
                       </div>
                     </div>
 
@@ -392,7 +350,7 @@ export default function Leaderboards({
                         className="meta-btn-primary"
                         onClick={() => onTradeVault(b.id)}
                       >
-                        <Zap size={14} /> Zap / Trade
+                        <Zap size={14} /> Trade
                       </button>
                       <button
                         type="button"
@@ -416,53 +374,41 @@ export default function Leaderboards({
               })}
             </div>
 
-            {/* Full Performance Table */}
+            {/* Single Clean Leaderboard Table */}
             <div className="lab-table-wrap">
               <table className="lab-table tabular-nums">
                 <thead>
                   <tr>
-                    <th>Rank</th>
-                    <th>Index &amp; Meme Mix</th>
-                    <th>Creator</th>
-                    <th className="num">Share NAV</th>
+                    <th>#</th>
+                    <th>Index</th>
+                    <th className="num">Share Price</th>
                     <th className="num">24h Return</th>
                     <th className="num">Since Launch</th>
-                    <th className="num">Creator Fee (60%)</th>
-                    <th className="num">Actions</th>
+                    <th className="num">Vault Volume</th>
+                    <th className="num">Creator Earned</th>
+                    <th className="num">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {bestPerformingCreatorIndexes.map((b, idx) => (
+                  {activeList.map((b, idx) => (
                     <tr key={b.address}>
                       <td>
                         <span className="lb-table-rank">#{idx + 1}</span>
                       </td>
                       <td>
-                        <div className="tok-cell">
-                          <div>
-                            <strong>{b.name}</strong>{" "}
-                            <span className="meta-symbol-pill">${b.symbol}</span>
-                            <div className="tok-sub">
-                              {b.constituents
-                                .slice(0, 5)
-                                .map((c) => c.symbol)
-                                .join(" · ")}
-                              {b.constituents.length > 5
-                                ? ` +${b.constituents.length - 5} more`
-                                : ""}
-                            </div>
-                          </div>
+                        <strong>{b.name}</strong>{" "}
+                        <span className="meta-symbol-pill">${b.symbol}</span>
+                        <div className="tok-sub">
+                          {b.constituents.length} memes · by{" "}
+                          <a
+                            href={`https://explorer.solana.com/address/${b.creator}?cluster=devnet`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-explorer-link"
+                          >
+                            {shortAddr(b.creator)} <ExternalLink size={10} />
+                          </a>
                         </div>
-                      </td>
-                      <td>
-                        <a
-                          href={`https://explorer.solana.com/address/${b.creator}?cluster=devnet`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-explorer-link"
-                        >
-                          {shortAddr(b.creator)} <ExternalLink size={11} />
-                        </a>
                       </td>
                       <td className="num">${b.navPerShareUsd.toFixed(4)}</td>
                       <td className="num">
@@ -471,13 +417,9 @@ export default function Leaderboards({
                       <td className="num">
                         <ReturnBadge pct={b.inceptionReturnPct} />
                       </td>
+                      <td className="num">{formatCompactUsd(b.cumulativeVaultVolumeUsd)}</td>
                       <td className="num">
-                        <strong className="lab-pos">
-                          ${b.creatorTotalEarnedUsd.toFixed(2)}
-                        </strong>
-                        <div className="tok-sub">
-                          {(b.mintFeeBps / 100).toFixed(2)}% fee · 60% split
-                        </div>
+                        <strong className="lab-pos">${b.creatorTotalEarnedUsd.toFixed(2)}</strong>
                       </td>
                       <td className="num">
                         <div className="lb-row-btns">
@@ -490,10 +432,12 @@ export default function Leaderboards({
                           </button>
                           <button
                             type="button"
-                            className="row-add-btn added"
+                            className="lab-icon-action"
                             onClick={() => shareOnX(b)}
+                            title={`Post ${b.symbol} on X`}
+                            aria-label={`Post ${b.symbol} on X`}
                           >
-                            Post X
+                            <Share2 size={13} />
                           </button>
                         </div>
                       </td>
@@ -504,101 +448,6 @@ export default function Leaderboards({
             </div>
           </>
         )}
-      </section>
-
-      {/* LEADERBOARD 2: HIGHEST VOLUME INDEXES */}
-      <section
-        className={xray ? "lab-section xray-outline" : "lab-section"}
-        aria-label="Highest volume indexes"
-      >
-        <div className="lab-section-bar">
-          <div>
-            <h2>
-              <Flame size={18} className="inline-head-icon" /> Highest Volume &amp; Fee-Earning
-              Indexes
-            </h2>
-            <p className="lab-sub">
-              Ranked by verifiable on-chain share mint, SOL Zap &amp; redemption turnover plus live
-              CoinGecko constituent DEX liquidity pulse.
-            </p>
-          </div>
-          <span className="verdict-pill admit">
-            <TrendingUp size={12} /> ON-CHAIN FEE ODOMETER
-          </span>
-        </div>
-
-        <div className="lab-table-wrap">
-          <table className="lab-table tabular-nums">
-            <thead>
-              <tr>
-                <th>Rank</th>
-                <th>Index</th>
-                <th>Tier &amp; Split</th>
-                <th>Vault Volume</th>
-                <th className="num">Live TVL</th>
-                <th className="num">Underlying 24h DEX Vol</th>
-                <th className="num">Total Fees Generated</th>
-                <th className="num">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {highestVolumeIndexes.map((b, idx) => {
-                const barPct = Math.max(
-                  8,
-                  Math.round((b.cumulativeVaultVolumeUsd / maxVolume) * 100),
-                );
-                const totalFees = b.creatorTotalEarnedUsd + b.protocolTotalEarnedUsd;
-                return (
-                  <tr key={b.address}>
-                    <td>
-                      <span className="lb-table-rank">#{idx + 1}</span>
-                    </td>
-                    <td>
-                      <strong>{b.name}</strong>{" "}
-                      <span className="meta-symbol-pill">${b.symbol}</span>
-                      <div className="tok-sub">{b.constituents.length} coins on Solana</div>
-                    </td>
-                    <td>
-                      <span className={b.tier === 1 ? "std-pill t22" : "std-pill spl"}>
-                        {b.tier === 1 ? "60% Creator / 40% Proto" : "100% Protocol"}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="vol-bar-cell">
-                        <strong>{formatCompactUsd(b.cumulativeVaultVolumeUsd)}</strong>
-                        <div className="vol-bar-track">
-                          <div
-                            className="vol-bar-fill"
-                            style={{ width: `${barPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-                    <td className="num">{formatCompactUsd(b.tvlUsd)}</td>
-                    <td className="num">{formatCompactUsd(b.weightedDexVolume24hUsd)}</td>
-                    <td className="num">
-                      <strong>${totalFees.toFixed(2)}</strong>
-                      <div className="tok-sub">
-                        {b.tier === 1
-                          ? `$${b.creatorTotalEarnedUsd.toFixed(2)} creator`
-                          : "Treasury"}
-                      </div>
-                    </td>
-                    <td className="num">
-                      <button
-                        type="button"
-                        className="row-add-btn"
-                        onClick={() => onTradeVault(b.id)}
-                      >
-                        Trade <ArrowRight size={12} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
 
         <CoinGeckoAttribution mode="both" />
       </section>

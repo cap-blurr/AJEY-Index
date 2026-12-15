@@ -1,4 +1,5 @@
 "use client";
+
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,7 +11,6 @@ import {
 } from "lucide-react";
 import {
   computeDraftTelemetry,
-  formatCompactUsd,
   MAX_BASKET_CONSTITUENTS,
   MIN_BASKET_CONSTITUENTS,
   type BasketDraft,
@@ -35,24 +35,16 @@ export default function BasketTray({
 }: Props) {
   const telemetry = computeDraftTelemetry(draft);
   const count = draft.items.length;
-  const acctPct = Math.min(100, (telemetry.atomicNormal.totalAccounts / 64) * 100);
-  const effPct = Math.min(100, (telemetry.effectiveCount / 20) * 100);
+  const needMore = Math.max(0, MIN_BASKET_CONSTITUENTS - count);
 
   return (
     <aside className="basket-tray" aria-label="Active basket builder tray">
       <div className="tray-header">
         <div>
           <h2 className="tray-title">
-            <Layers size={16} /> {draft.name}
+            <Layers size={16} /> Your Basket ({count}/{MAX_BASKET_CONSTITUENTS})
           </h2>
-          <p className="tray-sub">
-            {count} / {MAX_BASKET_CONSTITUENTS} constituents ·{" "}
-            {draft.rule === "sqrt_mcap_capped"
-              ? `Capped √MCap (${draft.maxCapPct}%)`
-              : draft.rule === "equal"
-                ? "Equal weight"
-                : "Market cap"}
-          </p>
+          <p className="tray-sub">{draft.name}</p>
         </div>
         {count > 0 && (
           <button
@@ -70,95 +62,34 @@ export default function BasketTray({
       {count === 0 ? (
         <div className="tray-empty">
           <p>
-            Pick a surging meta card to auto-bunch a Solana index in one click, or add
-            individual breakout runners from the table.
+            Tap <b>1-Click Bunch</b> on any surging narrative, add coins from the list, or spin
+            the Meme Roulette Wheel in Create.
           </p>
+          <button
+            type="button"
+            className="tray-cta"
+            onClick={onOpenComposer}
+          >
+            <Sparkles size={15} /> Open Meme Spin Wheel <ArrowRight size={15} />
+          </button>
           <button
             type="button"
             className="tray-preset-btn"
             onClick={onLoadCult20}
             disabled={loadingCult20}
           >
-            <Sparkles size={15} />
-            {loadingCult20 ? "Loading CULT20…" : "Load CULT20 Flagship (20 coins)"}
+            {loadingCult20 ? "Loading CULT20…" : "Or Load All 20 ($CULT20)"}
           </button>
         </div>
       ) : (
         <>
-          <div className="tray-meters">
-            <div className="tray-meter">
-              <div className="tray-meter-row">
-                <span>Solana 64-Acct Tx Budget</span>
-                <strong className={telemetry.atomicNormal.fitsAtomicTx ? "ok" : "warn"}>
-                  {telemetry.atomicNormal.totalAccounts} / 64
-                </strong>
-              </div>
-              <div className="tray-bar">
-                <span
-                  style={{ width: `${acctPct}%` }}
-                  className={
-                    !telemetry.atomicNormal.fitsAtomicTx
-                      ? "danger"
-                      : telemetry.atomicNormal.totalAccounts > 58
-                        ? "caution"
-                        : "good"
-                  }
-                />
-              </div>
-              <small>
-                {telemetry.splCount} SPL · {telemetry.token2022Count} Token-2022 ·{" "}
-                {telemetry.atomicNormal.fitsAtomicTx
-                  ? "1-tx atomic mint"
-                  : "Exceeds single-tx limit"}
-              </small>
-            </div>
-
-            <div className="tray-meter">
-              <div className="tray-meter-row">
-                <span>Effective N Diversification</span>
-                <strong className={telemetry.meetsMinEffectiveN ? "ok" : "warn"}>
-                  {telemetry.effectiveCount.toFixed(1)}
-                </strong>
-              </div>
-              <div className="tray-bar">
-                <span
-                  style={{ width: `${effPct}%` }}
-                  className={telemetry.meetsMinEffectiveN ? "good" : "caution"}
-                />
-              </div>
-              <small>
-                {telemetry.meetsMinimumCount && telemetry.meetsMinEffectiveN
-                  ? "Meets Compose floor (≥5 names, Eff N ≥ 4)"
-                  : `Need ≥${MIN_BASKET_CONSTITUENTS} coins & Eff N ≥ 4.0`}
-              </small>
-            </div>
-
-            <div className="tray-capacity-box">
-              <div>
-                <span>2% Pool-Depth Max TVL</span>
-                <strong>{formatCompactUsd(telemetry.capacityCapUsd)}</strong>
-              </div>
-              {telemetry.bottleneck && (
-                <small>
-                  Bottleneck: <b>{telemetry.bottleneck.symbol}</b> (
-                  {formatCompactUsd(telemetry.bottleneck.impliedCapUsd)})
-                </small>
-              )}
-            </div>
-          </div>
-
           <div className="tray-chips" role="list" aria-label="Selected basket tokens">
             {draft.items.map((item) => {
               const w = (telemetry.weightsByMint[item.mint] ?? 0) * 100;
               return (
                 <div className="tray-chip" role="listitem" key={item.mint}>
                   <span className="tray-chip-sym">{item.symbol}</span>
-                  <span className="tray-chip-wt">{w.toFixed(1)}%</span>
-                  {item.standard === "token-2022" && (
-                    <span className="tray-chip-std" title="Token-2022">
-                      T22
-                    </span>
-                  )}
+                  <span className="tray-chip-wt tabular-nums">{w.toFixed(0)}%</span>
                   <button
                     type="button"
                     onClick={() => onRemoveMint(item.mint)}
@@ -174,18 +105,21 @@ export default function BasketTray({
           <div className="tray-status-line">
             {telemetry.rejectedCount > 0 ? (
               <span className="tray-flag danger">
-                <AlertTriangle size={14} /> {telemetry.rejectedCount} token(s) failed authority
-                check
+                <AlertTriangle size={14} /> Remove {telemetry.rejectedCount} flagged token(s)
+              </span>
+            ) : needMore > 0 ? (
+              <span className="tray-flag">
+                Add {needMore} more meme{needMore > 1 ? "s" : ""} (min 5 to launch)
               </span>
             ) : (
               <span className="tray-flag good">
-                <ShieldCheck size={14} /> Zero active mint/freeze authorities
+                <ShieldCheck size={14} /> Ready to backtest &amp; launch
               </span>
             )}
           </div>
 
           <button type="button" className="tray-cta" onClick={onOpenComposer}>
-            Configure &amp; Backtest ({count}) <ArrowRight size={16} />
+            Backtest &amp; Launch ({count}) <ArrowRight size={16} />
           </button>
         </>
       )}

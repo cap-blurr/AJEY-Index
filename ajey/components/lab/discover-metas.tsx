@@ -103,6 +103,7 @@ function toDraftItem(row: DiscoverTokenRow): BasketDraftItem {
     standard: row.standard ?? "spl",
     decimals: row.decimals ?? 6,
     priceUsd: row.priceUsd || 0,
+    priceChange24hPct: row.priceChange24hPct ?? null,
     marketCapUsd: row.marketCapUsd ?? row.fdvUsd ?? Math.max(1, row.liquidityUsd * 4),
     liquidityUsd: row.liquidityUsd || 0,
     volume24hUsd: row.volume24hUsd || 0,
@@ -318,11 +319,11 @@ export default function DiscoverMetas({
       <div className="lab-hero-row">
         <div>
           <h1>
-            <Chrome>Discover</Chrome> <Neon className="h1-punch">&amp; bunch metas</Neon>
+            <Chrome>Discover</Chrome> <Neon className="h1-punch">meme indexes</Neon>
           </h1>
           <p className="lab-lead">
-            Spot surging on-chain narratives and breakout Solana runners via CoinGecko Analyst,
-            screen out active mint/freeze traps, and bunch them into a capped basket in one click.
+            Buy a live Solana meme basket in 1 click, or bunch surging narratives into your own
+            ticker to earn 60% of trade fees.
           </p>
         </div>
         {topSurgeMeta && (
@@ -331,25 +332,25 @@ export default function DiscoverMetas({
               topSurgeMeta.liquidityGrade === "THIN"
                 ? {
                     who: "porky",
-                    text: `${topSurgeMeta.name} volume jumped ${topSurgeMeta.h6VolChangePct.toFixed(0)}% in 6h, but pool depth is ${formatCompactUsd(topSurgeMeta.reserveUsd)}. Respect the 2% cap.`,
+                    text: `${topSurgeMeta.name} volume jumped ${topSurgeMeta.h6VolChangePct.toFixed(0)}% in 6h on ${formatCompactUsd(topSurgeMeta.reserveUsd)} depth. Cap the weights.`,
                   }
                 : {
                     who: "django",
-                    text: `${topSurgeMeta.name} is moving — ${formatCompactUsd(topSurgeMeta.h24VolumeUsd)} 24h volume across pools. Bunch the whole wave.`,
+                    text: `${topSurgeMeta.name} is moving — ${formatCompactUsd(topSurgeMeta.h24VolumeUsd)} 24h volume. Bunch the whole wave.`,
                   }
             }
           />
         )}
       </div>
 
-      {/* SECTION 0: FUN STARTER MEME PACKS (LIVE ON-CHAIN + 1-CLICK REMIX) */}
-      <section className="lab-section" aria-label="Starter meme indexes">
+      {/* SECTION 1: READY-TO-TRADE STARTER MEME PACKS */}
+      <section className="lab-section" aria-label="Ready-to-trade meme indexes">
         <div className="lab-section-bar">
           <div>
-            <h2>Starter Meme Packs — Trade Live or Remix Yours</h2>
+            <h2>Ready-to-Trade Meme Indexes</h2>
             <p className="lab-sub">
-              Six live Solana meme baskets priced in real time by CoinGecko. Zap SOL in one click,
-              or remix any pack into your own ticker and earn 60% creator fees.
+              Six live Solana meme vaults priced by CoinGecko. Buy with SOL now, or customize any
+              pack into your own index.
             </p>
           </div>
         </div>
@@ -394,18 +395,13 @@ export default function DiscoverMetas({
                 )}
               </div>
 
-              <p className="starter-host-quip">
-                <b>{pack.hostQuote.who === "django" ? "Django:" : "Porky:"}</b> &ldquo;
-                {pack.hostQuote.text}&rdquo;
-              </p>
-
               <div className="meta-actions">
                 <button
                   type="button"
                   className="meta-btn-primary"
                   onClick={() => onTradeStarterSymbol(pack.symbol)}
                 >
-                  <Zap size={14} /> Zap / Trade
+                  <Zap size={14} /> Buy / Trade
                 </button>
                 <button
                   type="button"
@@ -416,7 +412,7 @@ export default function DiscoverMetas({
                       : void onLoadStarterPack(pack, true)
                   }
                 >
-                  <Layers size={14} /> Remix ({pack.symbols.length})
+                  <Layers size={14} /> Customize ({pack.symbols.length})
                 </button>
               </div>
             </article>
@@ -424,19 +420,19 @@ export default function DiscoverMetas({
         </div>
       </section>
 
-      {/* SECTION 1: LIVE META RADAR */}
+      {/* SECTION 2: LIVE META RADAR (DEDUPLICATED) */}
       <section className={xray ? "lab-section xray-outline" : "lab-section"} aria-label="On-chain Meta Radar">
         <div className="lab-section-bar">
           <div>
-            <h2>Live On-Chain Meta Radar</h2>
+            <h2>Trending Solana Narratives</h2>
             <p className="lab-sub">
-              Narrative clusters ranked by volume acceleration, pool depth, and 24h trades.
+              Live CoinGecko narrative clusters — bunch all liquid runners from a trend in 1 click.
             </p>
           </div>
           <div className="lab-segmented" role="group" aria-label="Sort narratives">
             {(
               [
-                ["heat", "Heat Score"],
+                ["heat", "Hottest"],
                 ["surge", "6h Surge"],
                 ["volume", "24h Volume"],
               ] as const
@@ -479,73 +475,20 @@ export default function DiscoverMetas({
           </div>
         ) : (
           <div className="meta-grid">
-            {/* Flagship CULT20 Anchor Card */}
-            <article className="meta-card flagship">
-              <div className="meta-card-top">
-                <span className="meta-badge flagship-badge">
-                  <Sparkles size={12} /> FLAGSHIP 20
-                </span>
-                <span className="meta-grade deep">53/64 ACCTS</span>
-              </div>
-              <h3>The Culture 20 (CULT20)</h3>
-              <p className="meta-desc">
-                Solana&apos;s 20 liquid meme heavyweights. 19 SPL + 1 Token-2022, capped √MCap
-                (Eff N 16.18), single-tx atomic mint.
-              </p>
-              <div className="meta-stats">
-                <div>
-                  <span>Eff N</span>
-                  <strong>16.18</strong>
-                </div>
-                <div>
-                  <span>2% Depth Cap</span>
-                  <strong>$118.7k</strong>
-                </div>
-                <div>
-                  <span>Mint Auth</span>
-                  <strong>0 Active</strong>
-                </div>
-              </div>
-              <div className="meta-actions">
-                <button
-                  type="button"
-                  className="meta-btn-secondary"
-                  onClick={() => {
-                    setLane("cult20");
-                    setActiveCategory(null);
-                  }}
-                >
-                  Inspect 20
-                </button>
-                <button
-                  type="button"
-                  className="meta-btn-primary"
-                  onClick={() => void onLoadCult20(true)}
-                >
-                  <Layers size={14} /> Bunch CULT20
-                </button>
-              </div>
-            </article>
-
-            {metas.slice(0, 8).map((m) => (
+            {metas.slice(0, 6).map((m) => (
               <article className="meta-card" key={m.id}>
                 <div className="meta-card-top">
                   <span className={`meta-badge ${m.momentumLabel.toLowerCase()}`}>
-                    <Flame size={12} /> HEAT {m.heatScore} · {m.momentumLabel}
+                    <Flame size={12} /> {m.momentumLabel} · {m.heatScore}
                   </span>
                   <span className={`meta-grade ${m.liquidityGrade.toLowerCase()}`}>
-                    {m.liquidityGrade} LIQ
+                    {m.liquidityGrade}
                   </span>
                 </div>
                 <h3>{m.name}</h3>
-                <p className="meta-desc">
-                  {m.description
-                    ? m.description.slice(0, 115) + (m.description.length > 115 ? "…" : "")
-                    : `On-chain ${m.name} token cluster tracked across DEX pools.`}
-                </p>
-                <div className="meta-stats">
+                <div className="meta-stats tabular-nums">
                   <div>
-                    <span>6h Vol Δ</span>
+                    <span>6h Surge</span>
                     <strong>
                       <PctCell value={m.h6VolChangePct} />
                     </strong>
@@ -555,21 +498,11 @@ export default function DiscoverMetas({
                     <strong>{formatCompactUsd(m.h24VolumeUsd)}</strong>
                   </div>
                   <div>
-                    <span>Pool Depth</span>
+                    <span>Liquidity</span>
                     <strong>{formatCompactUsd(m.reserveUsd)}</strong>
                   </div>
                 </div>
                 <div className="meta-actions">
-                  <button
-                    type="button"
-                    className="meta-btn-secondary"
-                    onClick={() => {
-                      setActiveCategory({ id: m.id, name: m.name });
-                      setLane("category");
-                    }}
-                  >
-                    Inspect Coins
-                  </button>
                   <button
                     type="button"
                     className="meta-btn-primary"
@@ -579,6 +512,16 @@ export default function DiscoverMetas({
                     <Layers size={14} />
                     {bunchingId === m.id ? "Screening…" : "1-Click Bunch"}
                   </button>
+                  <button
+                    type="button"
+                    className="meta-btn-secondary"
+                    onClick={() => {
+                      setActiveCategory({ id: m.id, name: m.name });
+                      setLane("category");
+                    }}
+                  >
+                    View Coins
+                  </button>
                 </div>
               </article>
             ))}
@@ -586,16 +529,16 @@ export default function DiscoverMetas({
         )}
       </section>
 
-      {/* SECTION 2: BREAKOUT SCREENER & THEME BUNCHER */}
+      {/* SECTION 3: CLEAN TOKEN PICKER */}
       <section className={xray ? "lab-section xray-outline" : "lab-section"} aria-label="Solana Token Discovery Screener">
         <div className="lab-section-bar wrap">
           <div className="lab-segmented" role="tablist" aria-label="Discovery feeds">
             {(
               [
-                ["megafilter", "Breakout Runners (6h)"],
-                ["trending", "Trending Pools"],
-                ["new", "Fresh Launches"],
-                ["cult20", "CULT20 Audit"],
+                ["megafilter", "Breakout Runners"],
+                ["trending", "Trending"],
+                ["new", "New Launches"],
+                ["cult20", "CULT20 Coins"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -614,7 +557,7 @@ export default function DiscoverMetas({
             ))}
             {lane === "category" && activeCategory && (
               <button type="button" className="active" role="tab" aria-selected={true}>
-                Meta: {activeCategory.name}
+                {activeCategory.name}
               </button>
             )}
           </div>
@@ -626,12 +569,12 @@ export default function DiscoverMetas({
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Type any theme or ticker (e.g. cat, ai, dog, trump)…"
+                placeholder="Search theme or ticker (cat, ai, dog)…"
                 aria-label="Search Solana theme or token"
               />
             </div>
             <button type="submit" className="meta-btn-secondary">
-              Search Theme
+              Search
             </button>
             <button
               type="button"
@@ -639,7 +582,7 @@ export default function DiscoverMetas({
               onClick={handleBunchVisible}
               disabled={tokensLoading || tokens.length === 0}
             >
-              <Layers size={14} /> Bunch Eligible
+              <Layers size={14} /> Bunch Top Coins
             </button>
           </form>
         </div>
@@ -662,40 +605,35 @@ export default function DiscoverMetas({
           </div>
         ) : tokensLoading ? (
           <div className="lab-table-skeleton" aria-busy="true">
-            {Array.from({ length: 8 }).map((_, i) => (
+            {Array.from({ length: 6 }).map((_, i) => (
               <div className="skeleton-row" key={i} />
             ))}
           </div>
         ) : tokens.length === 0 ? (
           <div className="lab-empty">
             <p>
-              No Solana pools with active liquidity matched that filter. Try another theme keyword
-              or switch back to Breakout Runners.
+              No liquid Solana pools matched that filter. Try another theme keyword or switch back
+              to Breakout Runners.
             </p>
           </div>
         ) : (
           <div className="lab-table-wrap">
-            <table className="lab-table">
+            <table className="lab-table tabular-nums">
               <thead>
                 <tr>
                   <th>Token</th>
-                  <th>Std</th>
                   <th className="num">Price</th>
-                  <th className="num">1h / 6h / 24h</th>
-                  <th className="num">MCap / FDV</th>
-                  <th className="num">Pool Depth</th>
-                  <th className="num">2% Cap</th>
-                  <th>1h Flow</th>
-                  <th>Ajey Gate</th>
-                  <th className="num">Action</th>
+                  <th className="num">24h</th>
+                  <th className="num">24h Vol</th>
+                  <th className="num">Liquidity</th>
+                  <th>Safety</th>
+                  <th className="num">Add</th>
                 </tr>
               </thead>
               <tbody>
                 {tokens.map((t) => {
                   const inTray = selectedMints.has(t.mint);
                   const trayFull = !inTray && draft.items.length >= MAX_BASKET_CONSTITUENTS;
-                  const totalTx1h = (t.buys1h ?? 0) + (t.sells1h ?? 0);
-                  const buyRatio = totalTx1h > 0 ? ((t.buys1h ?? 0) / totalTx1h) * 100 : 50;
 
                   return (
                     <tr key={t.mint} className={inTray ? "row-selected" : ""}>
@@ -732,51 +670,19 @@ export default function DiscoverMetas({
                           </div>
                         </div>
                       </td>
-                      <td>
-                        <span
-                          className={
-                            t.standard === "token-2022" ? "std-pill t22" : "std-pill spl"
-                          }
-                        >
-                          {t.standard === "token-2022" ? "T22" : "SPL"}
-                        </span>
-                      </td>
                       <td className="num">{formatTokenPrice(t.priceUsd)}</td>
                       <td className="num">
-                        <div className="chg-stack">
-                          <PctCell value={t.priceChange1hPct} />
-                          <span className="chg-sep">/</span>
-                          <PctCell value={t.priceChange6hPct} />
-                          <span className="chg-sep">/</span>
-                          <PctCell value={t.priceChange24hPct} />
-                        </div>
+                        <PctCell value={t.priceChange24hPct ?? t.priceChange6hPct} />
                       </td>
-                      <td className="num">
-                        {formatCompactUsd(t.marketCapUsd ?? t.fdvUsd)}
-                      </td>
+                      <td className="num">{formatCompactUsd(t.volume24hUsd)}</td>
                       <td className="num">{formatCompactUsd(t.liquidityUsd)}</td>
-                      <td className="num">{formatCompactUsd(t.depthBudgetUsd)}</td>
-                      <td>
-                        {totalTx1h > 0 ? (
-                          <div className="flow-cell" title={`${t.buys1h} buys / ${t.sells1h} sells`}>
-                            <div className="flow-bar">
-                              <span style={{ width: `${buyRatio}%` }} />
-                            </div>
-                            <small>
-                              {t.buys1h}B / {t.sells1h}S
-                            </small>
-                          </div>
-                        ) : (
-                          <span className="lab-muted">—</span>
-                        )}
-                      </td>
                       <td>
                         <span
                           className={`verdict-pill ${t.risk.verdict.toLowerCase()}`}
                           title={
                             t.risk.flags.length
                               ? t.risk.flags.join(" · ")
-                              : "Passed authority & liquidity checks"
+                              : "Passed revoked mint & freeze authority checks"
                           }
                         >
                           {t.risk.verdict === "ADMIT" ? (
@@ -784,7 +690,7 @@ export default function DiscoverMetas({
                           ) : (
                             <ShieldAlert size={12} />
                           )}
-                          {t.risk.verdict}
+                          {t.risk.verdict === "ADMIT" ? "SAFE" : t.risk.verdict}
                         </span>
                       </td>
                       <td className="num">
@@ -796,11 +702,11 @@ export default function DiscoverMetas({
                         >
                           {inTray ? (
                             <>
-                              <Check size={13} /> In Tray
+                              <Check size={13} /> Added
                             </>
                           ) : (
                             <>
-                              <Plus size={13} /> Bunch
+                              <Plus size={13} /> Add
                             </>
                           )}
                         </button>

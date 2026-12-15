@@ -39,6 +39,72 @@ type GlobalWalletWindow = Window & {
   solana?: InjectedSolanaProvider;
 };
 
+const BASE58_PUBKEY_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+export function extractSwitchedAccountAddress(
+  arg: unknown,
+  _providerPublicKey?: { toString(): string } | null,
+): { kind: "switched"; address: string } | { kind: "needs_reconnect" } {
+  void _providerPublicKey;
+  if (arg === null || arg === undefined) {
+    // Phantom passes null when switching to a different account before updating publicKey;
+    // falling back to providerPublicKey here reads the stale previous wallet!
+    return { kind: "needs_reconnect" };
+  }
+  if (typeof arg === "string") {
+    const trimmed = arg.trim();
+    return BASE58_PUBKEY_RE.test(trimmed)
+      ? { kind: "switched", address: trimmed }
+      : { kind: "needs_reconnect" };
+  }
+  if (typeof arg === "object") {
+    const maybeWrapped = (arg as { publicKey?: { toString?: () => string } | string }).publicKey;
+    if (typeof maybeWrapped === "string" && BASE58_PUBKEY_RE.test(maybeWrapped.trim())) {
+      return { kind: "switched", address: maybeWrapped.trim() };
+    }
+    if (
+      maybeWrapped &&
+      typeof maybeWrapped === "object" &&
+      typeof maybeWrapped.toString === "function"
+    ) {
+      const str = maybeWrapped.toString().trim();
+      if (BASE58_PUBKEY_RE.test(str)) {
+        return { kind: "switched", address: str };
+      }
+    }
+    if ("toString" in arg && typeof (arg as { toString?: () => string }).toString === "function") {
+      const str = (arg as { toString(): string }).toString().trim();
+      if (BASE58_PUBKEY_RE.test(str)) {
+        return { kind: "switched", address: str };
+      }
+    }
+  }
+  return { kind: "needs_reconnect" };
+}
+
+export function resolveAllProvidersForKind(kind: WalletKind): InjectedSolanaProvider[] {
+  if (typeof window === "undefined") return [];
+  const w = window as GlobalWalletWindow;
+  const out: InjectedSolanaProvider[] = [];
+  const pushUnique = (p?: InjectedSolanaProvider | null) => {
+    if (p && !out.includes(p)) out.push(p);
+  };
+  pushUnique(resolveProvider(kind));
+  if (kind === "Phantom" || kind === "Injected") {
+    pushUnique(w.phantom?.solana);
+    if (w.solana?.isPhantom || kind === "Injected") pushUnique(w.solana);
+  } else if (kind === "Solflare") {
+    pushUnique(w.solflare);
+    if (w.solana?.isSolflare) pushUnique(w.solana);
+  } else if (kind === "Backpack") {
+    pushUnique(w.backpack?.solana);
+    if (w.solana?.isBackpack) pushUnique(w.solana);
+  } else if (kind === "OKX") {
+    pushUnique(w.okxwallet?.solana);
+  }
+  return out;
+}
+
 export function resolveProvider(kind: WalletKind): InjectedSolanaProvider | null {
   if (typeof window === "undefined") return null;
   const w = window as GlobalWalletWindow;
