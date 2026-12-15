@@ -38,91 +38,88 @@ export default function BasketTray({
   const needMore = Math.max(0, MIN_BASKET_CONSTITUENTS - count);
 
   return (
-    <aside className="basket-tray" aria-label="Active basket builder tray">
-      <div className="tray-header">
-        <div>
-          <h2 className="tray-title">
-            <Layers size={16} /> Your Basket ({count}/{MAX_BASKET_CONSTITUENTS})
-          </h2>
-          <p className="tray-sub">{draft.name}</p>
-        </div>
-        {count > 0 && (
-          <button
-            type="button"
-            className="tray-icon-btn"
-            onClick={onClear}
-            title="Clear basket"
-            aria-label="Clear basket"
-          >
-            <Trash2 size={15} />
-          </button>
-        )}
-      </div>
-
-      {count === 0 ? (
-        <div className="tray-empty">
-          <p>
-            Tap <b>1-Click Bunch</b> on any surging narrative, add coins from the list, or spin
-            the Meme Roulette Wheel in Create.
-          </p>
-          <button
-            type="button"
-            className="tray-cta"
-            onClick={onOpenComposer}
-          >
-            <Sparkles size={15} /> Open Meme Spin Wheel <ArrowRight size={15} />
-          </button>
-          <button
-            type="button"
-            className="tray-preset-btn"
-            onClick={onLoadCult20}
-            disabled={loadingCult20}
-          >
-            {loadingCult20 ? "Loading CULT20…" : "Or Load All 20 ($CULT20)"}
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="tray-chips" role="list" aria-label="Selected basket tokens">
-            {draft.items.map((item) => {
-              const w = (telemetry.weightsByMint[item.mint] ?? 0) * 100;
-              return (
-                <div className="tray-chip" role="listitem" key={item.mint}>
-                  <span className="tray-chip-sym">{item.symbol}</span>
-                  <span className="tray-chip-wt tabular-nums">{w.toFixed(0)}%</span>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveMint(item.mint)}
-                    aria-label={`Remove ${item.symbol}`}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="tray-status-line">
-            {telemetry.rejectedCount > 0 ? (
-              <span className="tray-flag danger">
-                <AlertTriangle size={14} /> Remove {telemetry.rejectedCount} flagged token(s)
-              </span>
-            ) : needMore > 0 ? (
-              <span className="tray-flag">
-                Add {needMore} more meme{needMore > 1 ? "s" : ""} (min 5 to launch)
+    <aside className="basket-dock" aria-label="Active basket builder dock">
+      <div className="basket-dock-inner">
+        <div className="basket-dock-left">
+          <div className="basket-dock-title-row">
+            <h2 className="tray-title">
+              <Layers size={16} /> Your Basket ({count}/{MAX_BASKET_CONSTITUENTS})
+            </h2>
+            {count > 0 ? (
+              <span className="tray-status-line">
+                {telemetry.rejectedCount > 0 ? (
+                  <span className="tray-flag danger">
+                    <AlertTriangle size={13} /> Remove {telemetry.rejectedCount} flagged
+                  </span>
+                ) : needMore > 0 ? (
+                  <span className="tray-flag">Add {needMore} more (min 5)</span>
+                ) : (
+                  <span className="tray-flag good">
+                    <ShieldCheck size={13} /> Ready to launch
+                  </span>
+                )}
               </span>
             ) : (
-              <span className="tray-flag good">
-                <ShieldCheck size={14} /> Ready to backtest &amp; launch
+              <span className="basket-dock-hint">
+                Bunch a narrative, add coins below, or spin the Meme Wheel.
               </span>
             )}
           </div>
 
-          <button type="button" className="tray-cta" onClick={onOpenComposer}>
-            Backtest &amp; Launch ({count}) <ArrowRight size={16} />
-          </button>
-        </>
-      )}
+          {count > 0 && (
+            <div className="basket-dock-chips" role="list" aria-label="Selected basket tokens">
+              {draft.items.map((item) => {
+                const w = (telemetry.weightsByMint[item.mint] ?? 0) * 100;
+                return (
+                  <div className="tray-chip" role="listitem" key={item.mint}>
+                    <span className="tray-chip-sym">{item.symbol}</span>
+                    <span className="tray-chip-wt tabular-nums">{w.toFixed(0)}%</span>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveMint(item.mint)}
+                      aria-label={`Remove ${item.symbol}`}
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="basket-dock-actions">
+          {count === 0 ? (
+            <>
+              <button type="button" className="tray-cta dock-btn" onClick={onOpenComposer}>
+                <Sparkles size={15} /> Open Meme Spin Wheel <ArrowRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="tray-preset-btn dock-btn"
+                onClick={onLoadCult20}
+                disabled={loadingCult20}
+              >
+                {loadingCult20 ? "Loading CULT20…" : "Load All 20 ($CULT20)"}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="preset-chip clear-chip"
+                onClick={onClear}
+                title="Clear basket"
+              >
+                <Trash2 size={13} /> Clear
+              </button>
+              <button type="button" className="tray-cta dock-btn" onClick={onOpenComposer}>
+                Backtest &amp; Launch ({count}) <ArrowRight size={15} />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
     </aside>
   );
 }

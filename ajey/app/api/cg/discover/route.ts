@@ -4,11 +4,15 @@ import { isCoinGeckoConfigured, type ApiTrace } from "@/lib/coingecko/client";
 import {
   fetchCategoryPools,
   fetchOnchainTokenInfo,
+  fetchPoolLiquidityEvents,
   fetchSolanaMegafilter,
   fetchSolanaNewPools,
   fetchSolanaTrendingPools,
+  fetchTokenHoldersChart,
   searchSolanaPools,
   type OnchainTokenInfo,
+  type PoolLiquidityFlowSummary,
+  type TokenHolderConviction,
 } from "@/lib/coingecko/endpoints";
 import { extractDiscoveryTokensFromPoolPayload } from "@/lib/coingecko/discovery";
 import {
@@ -132,8 +136,45 @@ export async function GET(req: NextRequest) {
     }
 
     const infoMap = new Map<string, OnchainTokenInfo>();
-    if (enrichInfo && candidates.length) {
-      await mapWithConcurrency(candidates.slice(0, 15), 4, async (c) => {
+    const holderConvMap = new Map<string, TokenHolderConviction>();
+    const lpFlowMap = new Map<string, PoolLiquidityFlowSummary>();
+
+    // Enrich top 8 liquid candidates in parallel with Holder Conviction (7d) & LP Rug-Pull Detector
+    await mapWithConcurrency(candidates.slice(0, 8), 4, async (c) => {
+      const tasks: Promise<void>[] = [];
+      if (enrichInfo) {
+        tasks.push(
+          fetchOnchainTokenInfo(c.mint)
+            .then((r) => {
+              infoMap.set(c.mint, r.info);
+              traces.push(r.trace);
+            })
+            .catch(() => {}),
+        );
+      }
+      tasks.push(
+        fetchTokenHoldersChart(c.mint, "7")
+          .then((r) => {
+            holderConvMap.set(c.mint, r.conviction);
+            traces.push(r.trace);
+          })
+          .catch(() => {}),
+      );
+      if (c.primaryPoolAddress) {
+        tasks.push(
+          fetchPoolLiquidityEvents(c.primaryPoolAddress, 15)
+            .then((r) => {
+              lpFlowMap.set(c.mint, r.summary);
+              traces.push(r.trace);
+            })
+            .catch(() => {}),
+        );
+      }
+      await Promise.all(tasks);
+    });
+
+    if (enrichInfo && candidates.length > 8) {
+      await mapWithConcurrency(candidates.slice(8, 15), 4, async (c) => {
         try {
           const r = await fetchOnchainTokenInfo(c.mint);
           infoMap.set(c.mint, r.info);
@@ -147,6 +188,8 @@ export async function GET(req: NextRequest) {
     const tokens = candidates.map((c) => {
       const rpc = rpcMap.get(c.mint);
       const info = infoMap.get(c.mint);
+      const holderConv = holderConvMap.get(c.mint);
+      const lpFlow = lpFlowMap.get(c.mint);
       const mintAuthorityActive =
         rpc?.mintAuthorityActive ?? (info ? Boolean(info.mintAuthority) : null);
       const freezeAuthorityActive =
@@ -172,7 +215,11 @@ export async function GET(req: NextRequest) {
         mintAuthorityActive,
         freezeAuthorityActive,
         gtScore: info?.gtScore ?? null,
-        holderCount: info?.holderCount ?? null,
+        holderCount: info?.holderCount ?? holderConv?.latestHolders ?? null,
+        holderChange7dPct: holderConv?.changePct ?? null,
+        holderConviction: holderConv?.conviction ?? null,
+        lpNetFlowUsd: lpFlow?.netFlowUsd ?? null,
+        lpRugAlert: lpFlow?.rugAlert ?? false,
         lpAdjustedTop10Pct: top10Pct,
         depthBudgetUsd: Number(computeDepthCapacityUsd(c.liquidityUsd, 0.02).toFixed(2)),
         risk,

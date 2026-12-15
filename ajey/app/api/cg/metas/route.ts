@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requestGuard } from "@/lib/server/http";
 import { isCoinGeckoConfigured, type ApiTrace } from "@/lib/coingecko/client";
-import { fetchOnchainCategories } from "@/lib/coingecko/endpoints";
-import { computeMetaHeatScore } from "@/lib/coingecko/discovery";
+import { fetchCategoryPools, fetchOnchainCategories } from "@/lib/coingecko/endpoints";
+import {
+  computeMetaHeatScore,
+  extractDiscoveryTokensFromPoolPayload,
+} from "@/lib/coingecko/discovery";
 
 export const maxDuration = 25;
 
@@ -58,6 +61,68 @@ export async function GET(req: NextRequest) {
       scored.sort((a, b) => b.heatScore - a.heatScore || b.h24VolumeUsd - a.h24VolumeUsd);
     }
 
+    const topList = scored.slice(0, 12);
+
+    // Enrich top 8 narratives with their composing Solana memes + live 24h value change
+    // so full-width Discover carousels display real tokens & 24h performance immediately.
+    const enrichedMap = new Map<
+      string,
+      {
+        avgPriceChange24hPct: number | null;
+        topTokens: Array<{
+          mint: string;
+          symbol: string;
+          imageUrl: string | null;
+          priceChange24hPct: number | null;
+        }>;
+      }
+    >();
+
+    await Promise.all(
+      topList.slice(0, 8).map(async (meta) => {
+        try {
+          const catPools = await fetchCategoryPools(meta.id, {
+            page: 1,
+            sort: "h24_volume_usd_desc",
+          });
+          traces.push(catPools.trace);
+          const extracted = extractDiscoveryTokensFromPoolPayload(catPools.data)
+            .filter((t) => t.liquidityUsd >= 5_000)
+            .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
+            .slice(0, 8);
+
+          const changes = extracted
+            .map((t) => t.priceChange24hPct)
+            .filter((v): v is number => v !== null && Number.isFinite(v));
+          const avgChg =
+            changes.length > 0
+              ? Number((changes.reduce((s, v) => s + v, 0) / changes.length).toFixed(2))
+              : null;
+
+          enrichedMap.set(meta.id, {
+            avgPriceChange24hPct: avgChg,
+            topTokens: extracted.map((t) => ({
+              mint: t.mint,
+              symbol: t.symbol,
+              imageUrl: t.imageUrl,
+              priceChange24hPct: t.priceChange24hPct,
+            })),
+          });
+        } catch {
+          // Non-fatal: card still renders narrative metrics cleanly.
+        }
+      }),
+    );
+
+    const metasWithTokens = topList.map((m) => {
+      const extra = enrichedMap.get(m.id);
+      return {
+        ...m,
+        avgPriceChange24hPct: extra?.avgPriceChange24hPct ?? null,
+        topTokens: extra?.topTokens ?? [],
+      };
+    });
+
     return NextResponse.json(
       {
         configured: true,
@@ -72,7 +137,7 @@ export async function GET(req: NextRequest) {
             url: "https://www.geckoterminal.com?utm_source=ajeymarkets&utm_medium=referral",
           },
         },
-        metas: scored.slice(0, 24),
+        metas: metasWithTokens,
         _xray: traces,
       },
       { headers: { "Cache-Control": "public, max-age=30, s-maxage=60" } },

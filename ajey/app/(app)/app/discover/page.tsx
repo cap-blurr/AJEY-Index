@@ -24,7 +24,7 @@ export default function DiscoverPage() {
   } = useAppShell();
 
   return (
-    <div className="discover-layout">
+    <div className="discover-fullwidth">
       <DiscoverMetas
         draft={basketDraft}
         xray={xray}

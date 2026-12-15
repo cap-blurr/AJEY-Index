@@ -7,6 +7,7 @@ import {
   fetchOnchainTokenPrices,
   fetchOnchainTokensMulti,
   fetchPoolOhlcv,
+  fetchTokenOhlcv,
 } from "@/lib/coingecko/endpoints";
 import {
   simulateBasketBacktest,
@@ -170,6 +171,27 @@ export async function POST(req: NextRequest) {
 
     const seriesByMint: Record<string, BacktestBarInput[]> = {};
     await mapWithConcurrency(body.constituents, 4, async (c) => {
+      // 1. Prefer token-level aggregated OHLCV across ALL Solana pools (survives pool migrations).
+      try {
+        const tokOhlcv = isShortWindow
+          ? await fetchTokenOhlcv(c.mint, "hour", { aggregate: 4, limit: 42 })
+          : await fetchTokenOhlcv(c.mint, "day", { limit: body.days });
+        traces.push(tokOhlcv.trace);
+        if (tokOhlcv.bars.length >= 2) {
+          seriesByMint[c.mint] = tokOhlcv.bars.map((b) => ({
+            timestamp: b.timestamp,
+            close: b.close,
+            high: b.high,
+            low: b.low,
+            volumeUsd: b.volumeUsd,
+          }));
+          return;
+        }
+      } catch {
+        // Fallback cleanly to primary pool OHLCV below.
+      }
+
+      // 2. Fallback to primary pool OHLCV when token-level OHLCV is sparse.
       const pool = poolByMint.get(c.mint);
       if (!pool) return;
       try {
@@ -187,7 +209,7 @@ export async function POST(req: NextRequest) {
           }));
         }
       } catch {
-        // Skip constituent only if CoinGecko has no pool OHLCV.
+        // Skip constituent only if CoinGecko has no OHLCV.
       }
     });
 

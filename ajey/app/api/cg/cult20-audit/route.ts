@@ -6,10 +6,14 @@ import {
   fetchOnchainTokenInfo,
   fetchOnchainTokenPrices,
   fetchOnchainTokensMulti,
+  fetchPoolLiquidityEvents,
+  fetchTokenHoldersChart,
   fetchTokenTopHolders,
   type OnchainSimplePrice,
   type OnchainTokenInfo,
   type OnchainTokenMultiItem,
+  type PoolLiquidityFlowSummary,
+  type TokenHolderConviction,
   type TokenHolderEntry,
 } from "@/lib/coingecko/endpoints";
 import {
@@ -65,6 +69,8 @@ export async function GET(req: NextRequest) {
     let simplePricesByMint: Record<string, OnchainSimplePrice> = {};
     const infoByMint = new Map<string, OnchainTokenInfo>();
     const holdersByMint = new Map<string, TokenHolderEntry[]>();
+    const holderConvByMint = new Map<string, TokenHolderConviction>();
+    const lpFlowByMint = new Map<string, PoolLiquidityFlowSummary>();
     const enrichmentWarnings: string[] = [];
 
     if (coingeckoConfigured) {
@@ -89,21 +95,36 @@ export async function GET(req: NextRequest) {
           }),
       ]);
 
-      await mapWithConcurrency(mints, 4, async (mint) => {
-        try {
-          const infoRes = await fetchOnchainTokenInfo(mint);
-          infoByMint.set(mint, infoRes.info);
-          traces.push(infoRes.trace);
-        } catch {
-          // Optional per-token enrichment; RPC values still populate authority flags.
-        }
-        try {
-          const holdersRes = await fetchTokenTopHolders(mint, 20);
-          holdersByMint.set(mint, holdersRes.holders);
-          traces.push(holdersRes.trace);
-        } catch {
-          // Top holders may be unavailable for specific mints or rate-limited.
-        }
+      await mapWithConcurrency(mints, 5, async (mint) => {
+        const primaryPool = multiByMint[mint]?.topPoolAddresses?.[0];
+        await Promise.all([
+          fetchOnchainTokenInfo(mint)
+            .then((infoRes) => {
+              infoByMint.set(mint, infoRes.info);
+              traces.push(infoRes.trace);
+            })
+            .catch(() => {}),
+          fetchTokenTopHolders(mint, 20)
+            .then((holdersRes) => {
+              holdersByMint.set(mint, holdersRes.holders);
+              traces.push(holdersRes.trace);
+            })
+            .catch(() => {}),
+          fetchTokenHoldersChart(mint, "7")
+            .then((convRes) => {
+              holderConvByMint.set(mint, convRes.conviction);
+              traces.push(convRes.trace);
+            })
+            .catch(() => {}),
+          primaryPool
+            ? fetchPoolLiquidityEvents(primaryPool, 10)
+                .then((lpRes) => {
+                  lpFlowByMint.set(mint, lpRes.summary);
+                  traces.push(lpRes.trace);
+                })
+                .catch(() => {})
+            : Promise.resolve(),
+        ]);
       });
     }
 
@@ -112,6 +133,8 @@ export async function GET(req: NextRequest) {
       const multi = multiByMint[h.mint];
       const info = infoByMint.get(h.mint);
       const holders = holdersByMint.get(h.mint);
+      const holderConv = holderConvByMint.get(h.mint);
+      const lpFlow = lpFlowByMint.get(h.mint);
 
       const knownPools = new Set(multi?.topPoolAddresses ?? []);
       const concentration = holders?.length
@@ -163,7 +186,11 @@ export async function GET(req: NextRequest) {
         liquidityUsd: multi?.totalReserveUsd ?? null,
         volume24hUsd: multi?.volume24hUsd ?? simplePricesByMint[h.mint]?.volume24hUsd ?? null,
         gtScore: info?.gtScore ?? null,
-        holderCount: info?.holderCount ?? null,
+        holderCount: info?.holderCount ?? holderConv?.latestHolders ?? null,
+        holderChange7dPct: holderConv?.changePct ?? null,
+        holderConviction: holderConv?.conviction ?? null,
+        lpNetFlowUsd: lpFlow?.netFlowUsd ?? null,
+        lpRugAlert: lpFlow?.rugAlert ?? false,
         rawTop10Pct: concentration?.rawTop10Pct ?? info?.top10HolderPct ?? null,
         lpAdjustedTop10Pct,
         excludedPoolHolders: concentration?.excludedPoolHolders ?? 0,

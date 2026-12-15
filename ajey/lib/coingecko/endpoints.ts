@@ -998,3 +998,362 @@ export async function fetchCoinMarketChartById(
     trace,
   };
 }
+
+/**
+ * Token-level aggregated OHLCV across ALL Solana pools (survives PumpSwap -> Raydium/Meteora migrations).
+ */
+export async function fetchTokenOhlcv(
+  tokenAddress: string,
+  timeframe: "day" | "hour" = "day",
+  opts: { aggregate?: number; limit?: number; beforeTimestamp?: number } = {},
+): Promise<{ bars: OhlcvBar[]; trace: ApiTrace }> {
+  const safeMint = assertSolanaAddress(tokenAddress, "token address");
+  const aggregate = opts.aggregate ?? 1;
+  const limit = Math.min(1000, Math.max(10, opts.limit ?? 180));
+
+  const sdkParams: Coingecko.Onchain.Networks.Tokens.OhlcvGetTimeframeParams = {
+    network: "solana",
+    token_address: safeMint,
+    aggregate: String(aggregate),
+    limit,
+    currency: "usd",
+    include_empty_intervals: false,
+    include_inactive_source: true,
+    before_timestamp: opts.beforeTimestamp,
+  };
+
+  const { data, trace } =
+    await cgSdkCall<Coingecko.Onchain.Networks.Tokens.OhlcvGetTimeframeResponse>(
+      `/onchain/networks/solana/tokens/${safeMint}/ohlcv/${timeframe}`,
+      (sdk, reqOpts) =>
+        sdk.onchain.networks.tokens.ohlcv.getTimeframe(timeframe, sdkParams, reqOpts),
+      {
+        params: {
+          aggregate,
+          limit,
+          currency: "usd",
+          include_inactive_source: true,
+        },
+        ttlMs: 300_000,
+        source: "geckoterminal",
+        plan: "Analyst+",
+      },
+    );
+
+  const rawList = data.data?.attributes?.ohlcv_list ?? [];
+  const bars: OhlcvBar[] = rawList
+    .filter((row) => Array.isArray(row) && row.length >= 6)
+    .map(([timestamp, open, high, low, close, volumeUsd]) => ({
+      timestamp: Number(timestamp),
+      open: Number(open),
+      high: Number(high),
+      low: Number(low),
+      close: Number(close),
+      volumeUsd: Number(volumeUsd),
+    }))
+    .filter((b) => Number.isFinite(b.timestamp) && Number.isFinite(b.close) && b.close > 0)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  return { bars, trace };
+}
+
+export type PoolLiquidityFlowSummary = {
+  poolAddress: string;
+  addedUsd: number;
+  removedUsd: number;
+  netFlowUsd: number;
+  addCount: number;
+  removeCount: number;
+  rugAlert: boolean;
+  latestEventAt: string | null;
+};
+
+/**
+ * LP Rug-Pull Detector: tracks recent add/remove liquidity events on a Solana pool.
+ */
+export async function fetchPoolLiquidityEvents(
+  poolAddress: string,
+  perPage = 15,
+): Promise<{ summary: PoolLiquidityFlowSummary; trace: ApiTrace }> {
+  const safePool = assertSolanaAddress(poolAddress, "pool address");
+  const safePerPage = Math.min(50, Math.max(5, Math.trunc(perPage)));
+  const sdkParams: Coingecko.Onchain.Networks.Pools.LiquidityEventGetParams = {
+    network: "solana",
+    per_page: safePerPage,
+  };
+
+  const { data, trace } =
+    await cgSdkCall<Coingecko.Onchain.Networks.Pools.LiquidityEventGetResponse>(
+      `/onchain/networks/solana/pools/${safePool}/liquidity_events`,
+      (sdk, reqOpts) =>
+        sdk.onchain.networks.pools.liquidityEvents.get(safePool, sdkParams, reqOpts),
+      {
+        params: { per_page: safePerPage },
+        ttlMs: 90_000,
+        source: "geckoterminal",
+        plan: "Analyst+",
+      },
+    );
+
+  let addedUsd = 0;
+  let removedUsd = 0;
+  let addCount = 0;
+  let removeCount = 0;
+  let latestEventAt: string | null = null;
+
+  for (const ev of data.data ?? []) {
+    const attrs = ev.attributes;
+    if (!attrs) continue;
+    if (!latestEventAt && attrs.block_timestamp) {
+      latestEventAt = attrs.block_timestamp;
+    }
+    const vol = Number(attrs.volume_in_usd ?? 0);
+    const cleanVol = Number.isFinite(vol) ? vol : 0;
+    if (attrs.kind === "add") {
+      addCount++;
+      addedUsd += cleanVol;
+    } else if (attrs.kind === "remove") {
+      removeCount++;
+      removedUsd += cleanVol;
+    }
+  }
+
+  const netFlowUsd = Number((addedUsd - removedUsd).toFixed(2));
+  const rugAlert =
+    (removedUsd >= 50_000 && removedUsd > addedUsd * 2.5) ||
+    (removeCount >= 4 && addCount === 0 && removedUsd >= 15_000);
+
+  return {
+    summary: {
+      poolAddress: safePool,
+      addedUsd: Number(addedUsd.toFixed(2)),
+      removedUsd: Number(removedUsd.toFixed(2)),
+      netFlowUsd,
+      addCount,
+      removeCount,
+      rugAlert,
+      latestEventAt,
+    },
+    trace,
+  };
+}
+
+export type TokenHolderConviction = {
+  mint: string;
+  latestHolders: number | null;
+  earliestHolders: number | null;
+  changePct: number | null;
+  conviction: "GROWING" | "STEADY" | "BLEEDING" | "UNKNOWN";
+};
+
+/**
+ * Holder Conviction Curve: detects organic holder growth vs insider distribution over 7d/30d.
+ */
+export async function fetchTokenHoldersChart(
+  tokenAddress: string,
+  days: "7" | "30" | "max" = "7",
+): Promise<{ conviction: TokenHolderConviction; trace: ApiTrace }> {
+  const safeMint = assertSolanaAddress(tokenAddress, "token address");
+  const sdkParams: Coingecko.Onchain.Networks.Tokens.HoldersChartGetParams = {
+    network: "solana",
+    days,
+  };
+
+  const { data, trace } =
+    await cgSdkCall<Coingecko.Onchain.Networks.Tokens.HoldersChartGetResponse>(
+      `/onchain/networks/solana/tokens/${safeMint}/holders_chart`,
+      (sdk, reqOpts) =>
+        sdk.onchain.networks.tokens.holdersChart.get(safeMint, sdkParams, reqOpts),
+      {
+        params: { days },
+        ttlMs: 300_000,
+        source: "geckoterminal",
+        plan: "Analyst+",
+      },
+    );
+
+  const pts = (data.data?.attributes?.token_holders_list ?? [])
+    .map((row) => ({
+      ts: Number(row[0]),
+      holders: Number(row[1]),
+    }))
+    .filter((p) => Number.isFinite(p.ts) && Number.isFinite(p.holders) && p.holders > 0)
+    .sort((a, b) => a.ts - b.ts);
+
+  if (pts.length < 2) {
+    return {
+      conviction: {
+        mint: safeMint,
+        latestHolders: pts[0]?.holders ?? null,
+        earliestHolders: pts[0]?.holders ?? null,
+        changePct: null,
+        conviction: "UNKNOWN",
+      },
+      trace,
+    };
+  }
+
+  const earliest = pts[0].holders;
+  const latest = pts[pts.length - 1].holders;
+  const changePct = Number((((latest - earliest) / earliest) * 100).toFixed(2));
+  const conviction: TokenHolderConviction["conviction"] =
+    changePct >= 2 ? "GROWING" : changePct <= -2 ? "BLEEDING" : "STEADY";
+
+  return {
+    conviction: {
+      mint: safeMint,
+      latestHolders: latest,
+      earliestHolders: earliest,
+      changePct,
+      conviction,
+    },
+    trace,
+  };
+}
+
+export type GlobalMarketSummary = {
+  marketCapChange24hPct: number;
+  solDominancePct: number;
+  btcDominancePct: number;
+  fearAndGreedValue: number | null;
+  fearAndGreedSentiment: string | null;
+  totalMarketCapUsd: number;
+};
+
+export async function fetchGlobalMarketData(): Promise<{
+  global: GlobalMarketSummary;
+  trace: ApiTrace;
+}> {
+  const { data, trace } = await cgSdkCall<Coingecko.Global.GlobalGetResponse>(
+    "/global",
+    (sdk, reqOpts) => sdk.global.get(reqOpts),
+    {
+      ttlMs: 90_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
+
+  const d = data.data;
+  return {
+    global: {
+      marketCapChange24hPct: Number(d?.market_cap_change_percentage_24h_usd ?? 0),
+      solDominancePct: Number(d?.market_cap_percentage?.sol ?? 0),
+      btcDominancePct: Number(d?.market_cap_percentage?.btc ?? 0),
+      fearAndGreedValue: d?.fear_and_greed_index?.value ?? null,
+      fearAndGreedSentiment: d?.fear_and_greed_index?.sentiment ?? null,
+      totalMarketCapUsd: Number(d?.total_market_cap?.usd ?? 0),
+    },
+    trace,
+  };
+}
+
+export type FearAndGreedPoint = {
+  timestamp: number;
+  value: number;
+  sentiment: string;
+};
+
+export async function fetchFearAndGreedChart(
+  days: "1" | "7" | "14" | "30" = "7",
+): Promise<{ points: FearAndGreedPoint[]; trace: ApiTrace }> {
+  const sdkParams: Coingecko.Global.GlobalGetFearAndGreedChartParams = { days };
+  const { data, trace } = await cgSdkCall<Coingecko.Global.GlobalGetFearAndGreedChartResponse>(
+    "/global/fear_and_greed_chart",
+    (sdk, reqOpts) => sdk.global.getFearAndGreedChart(sdkParams, reqOpts),
+    {
+      params: { days },
+      ttlMs: 180_000,
+      source: "coingecko",
+      plan: "Analyst+",
+    },
+  );
+
+  const points: FearAndGreedPoint[] = (data.fear_and_greed ?? [])
+    .map((row) => ({
+      timestamp: Number(row[0]),
+      value: Number(row[1]),
+      sentiment: String(row[2] ?? "neutral"),
+    }))
+    .filter((p) => Number.isFinite(p.timestamp) && Number.isFinite(p.value))
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  return { points, trace };
+}
+
+export type TrendingSearchCoin = {
+  id: string;
+  symbol: string;
+  name: string;
+  thumb: string;
+  priceChange24hPct: number | null;
+};
+
+export async function fetchSearchTrending(): Promise<{
+  coins: TrendingSearchCoin[];
+  trace: ApiTrace;
+}> {
+  const sdkParams: Coingecko.Search.TrendingGetParams = { show_max: "coins" };
+  const { data, trace } = await cgSdkCall<Coingecko.Search.TrendingGetResponse>(
+    "/search/trending",
+    (sdk, reqOpts) => sdk.search.trending.get(sdkParams, reqOpts),
+    {
+      params: { show_max: "coins" },
+      ttlMs: 120_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
+
+  const coins: TrendingSearchCoin[] = (data.coins ?? []).slice(0, 8).map((c) => ({
+    id: c.item.id,
+    symbol: c.item.symbol,
+    name: c.item.name,
+    thumb: c.item.thumb,
+    priceChange24hPct:
+      typeof c.item.data?.price_change_percentage_24h?.usd === "number"
+        ? Number(c.item.data.price_change_percentage_24h.usd.toFixed(2))
+        : null,
+  }));
+
+  return { coins, trace };
+}
+
+export type CryptoNewsHeadline = {
+  title: string;
+  url: string;
+  source: string;
+  postedAt: string;
+};
+
+export async function fetchCryptoNews(
+  perPage = 4,
+): Promise<{ headlines: CryptoNewsHeadline[]; trace: ApiTrace }> {
+  const safePerPage = Math.min(20, Math.max(1, Math.trunc(perPage)));
+  const sdkParams: Coingecko.NewsGetParams = {
+    language: "en",
+    type: "news",
+    per_page: safePerPage,
+  };
+  const { data, trace } = await cgSdkCall<Coingecko.NewsGetResponse>(
+    "/news",
+    (sdk, reqOpts) => sdk.news.get(sdkParams, reqOpts),
+    {
+      params: { language: "en", type: "news", per_page: safePerPage },
+      ttlMs: 180_000,
+      source: "coingecko",
+      plan: "Analyst+",
+    },
+  );
+
+  const headlines: CryptoNewsHeadline[] = (Array.isArray(data) ? data : [])
+    .slice(0, safePerPage)
+    .map((item) => ({
+      title: item.title,
+      url: item.url,
+      source: item.source_name,
+      postedAt: item.posted_at,
+    }));
+
+  return { headlines, trace };
+}

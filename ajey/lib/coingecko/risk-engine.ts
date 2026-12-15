@@ -42,18 +42,17 @@ export function computeWeights(
     return items.map((item) => ({ mint: item.mint, weight: w }));
   }
 
-  if (rule === "mcap") {
-    return items.map((item, idx) => ({
-      mint: item.mint,
-      weight: positiveScores[idx] / totalScore,
-    }));
-  }
-
-  // Iterative water-filling cap: when n * maxCap < 1 (e.g. 5-9 coins with a 10% default cap),
-  // setting effectiveCap = 1/n would collapse every weight to flat equal weight (1/n).
-  // Granting 1.4/n headroom (bounded at 35%) preserves genuine sqrt(MCap) dispersion while still capping whales.
+  // Both `sqrt_mcap_capped` and `mcap` run through iterative water-filling caps.
+  // For `mcap`, capping any single coin at 24% when n >= 5 preserves large-cap tilt
+  // while mathematically guaranteeing Effective N >= 4.31 for any 5+ coin basket.
   const effectiveCap =
-    n * maxCap >= 1 ? maxCap : Math.min(0.35, Math.max(maxCap, 1.4 / n));
+    rule === "mcap"
+      ? n >= 5
+        ? 0.24
+        : 1
+      : n * maxCap >= 1
+        ? maxCap
+        : Math.min(0.35, Math.max(maxCap, 1.4 / n));
   const weights = positiveScores.map((s) => s / totalScore);
   const locked = new Array<boolean>(n).fill(false);
 

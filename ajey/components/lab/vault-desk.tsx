@@ -276,6 +276,8 @@ export default function VaultDesk({
   const [busyPhase, setBusyPhase] = useState("");
   const [error, setError] = useState("");
   const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const [liveTickPrices, setLiveTickPrices] = useState<Record<string, number>>({});
+  const [streamMode, setStreamMode] = useState<"ws" | "sdk" | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [txLog, setTxLog] = useState<TxJournalItem[]>([]);
   const submittingRef = useRef(false);
@@ -373,6 +375,71 @@ export default function VaultDesk({
       null,
     [state, selectedAddress, readyBaskets],
   );
+
+  // Live CoinGecko WebSocket (G1) ticker via /api/cg/stream on Direct Zap view
+  const streamMintsKey = useMemo(() => {
+    if (!focusVaultQuery?.trim() || !selectedBasket) return "";
+    return selectedBasket.constituents
+      .map((c) => c.mainnetMint)
+      .filter((m): m is string => Boolean(m))
+      .slice(0, 20)
+      .join(",");
+  }, [focusVaultQuery, selectedBasket]);
+
+  useEffect(() => {
+    if (!streamMintsKey || typeof window === "undefined" || typeof EventSource === "undefined") {
+      return;
+    }
+    const es = new EventSource(`/api/cg/stream?mints=${encodeURIComponent(streamMintsKey)}`);
+    const onStatus = (e: MessageEvent) => {
+      try {
+        const parsed = JSON.parse(String(e.data)) as { mode?: "ws" | "sdk" };
+        if (parsed.mode) setStreamMode(parsed.mode);
+      } catch {
+        // ignore
+      }
+    };
+    const onTick = (e: MessageEvent) => {
+      try {
+        const parsed = JSON.parse(String(e.data)) as {
+          mint?: string;
+          priceUsd?: number;
+          source?: "ws" | "sdk";
+        };
+        if (parsed.source) setStreamMode(parsed.source);
+        if (parsed.mint && typeof parsed.priceUsd === "number" && parsed.priceUsd > 0) {
+          setLiveTickPrices((prev) => ({ ...prev, [parsed.mint!]: parsed.priceUsd! }));
+        }
+      } catch {
+        // ignore
+      }
+    };
+    es.addEventListener("status", onStatus as EventListener);
+    es.addEventListener("tick", onTick as EventListener);
+    return () => {
+      es.removeEventListener("status", onStatus as EventListener);
+      es.removeEventListener("tick", onTick as EventListener);
+      es.close();
+    };
+  }, [streamMintsKey]);
+
+  const liveNavPerShareUsd = useMemo(() => {
+    if (!selectedBasket) return 0;
+    let total = 0;
+    let usedTick = false;
+    for (const c of selectedBasket.constituents) {
+      const ticked = c.mainnetMint ? liveTickPrices[c.mainnetMint] : undefined;
+      if (ticked && ticked > 0) {
+        usedTick = true;
+        const effUnits =
+          (Number(c.baseUnits) / 10 ** c.decimals) * selectedBasket.kMultiplier;
+        total += effUnits * ticked;
+      } else {
+        total += c.sliceUsd;
+      }
+    }
+    return usedTick && total > 0 ? total : selectedBasket.navPerShareUsd;
+  }, [selectedBasket, liveTickPrices]);
 
   function selectVault(b: ApiBasket) {
     setSelectedAddress(b.address);
@@ -1240,7 +1307,7 @@ export default function VaultDesk({
     const estShares = selectedBasket
       ? (
           ((Number(zapSol) || 0) * liveSolUsd * 0.995) /
-          Math.max(selectedBasket.navPerShareUsd, 0.01)
+          Math.max(liveNavPerShareUsd, 0.01)
         ).toFixed(2)
       : "0.00";
     const totalFeePct = selectedBasket
@@ -1350,8 +1417,20 @@ export default function VaultDesk({
                   </div>
                   <div className="direct-zap-price-line tabular-nums">
                     <strong className="direct-zap-nav">
-                      ${selectedBasket.navPerShareUsd.toFixed(4)}
+                      ${liveNavPerShareUsd.toFixed(4)}
                     </strong>
+                    {streamMode && (
+                      <span
+                        className="ws-live-pill"
+                        title={
+                          streamMode === "ws"
+                            ? "Streaming real-time ticks from CoinGecko WebSocket G1"
+                            : "Live CoinGecko Pro SDK feed"
+                        }
+                      >
+                        <i /> {streamMode === "ws" ? "LIVE WS" : "LIVE"}
+                      </span>
+                    )}
                     <span className={ret24 > 0 ? "lab-pos" : ret24 < 0 ? "lab-neg" : "lab-muted"}>
                       {ret24 > 0 ? "+" : ""}
                       {ret24.toFixed(2)}% 24h

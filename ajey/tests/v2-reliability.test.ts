@@ -772,6 +772,14 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
       "direct-zap-card",
       "zap-presets-4",
       "vault-browse-grid",
+      "full-carousel-frame",
+      "carousel-index-card",
+      "carousel-meme-list",
+      "basket-dock",
+      "customize-toggle-btn",
+      "customize-explainer-box",
+      "regime-strip",
+      "ws-live-pill",
     ]) {
       assert.equal(
         new RegExp(`\\.${cls}\\b`).test(css),
@@ -779,5 +787,93 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
         `Missing .${cls} style definition in app/globals.css`,
       );
     }
+  });
+
+  it("computeSingleSpinRotation lands any winner wedge dead-center under 12 o'clock pointer", () => {
+    const fn = (basketState as Record<string, unknown>).computeSingleSpinRotation as
+      | ((prev: number, idx: number, count: number, spins?: number) => number)
+      | undefined;
+    assert.equal(typeof fn, "function", "computeSingleSpinRotation must be exported");
+
+    const sliceCount = 20;
+    const step = 360 / sliceCount;
+    let currentRot = 0;
+    for (const targetIdx of [0, 3, 7, 14, 19]) {
+      const nextRot = fn!(currentRot, targetIdx, sliceCount, 4);
+      assert.ok(nextRot >= currentRot + 1440, "Wheel must spin at least 4 full revolutions");
+      const sliceCenter = targetIdx * step + step / 2;
+      const landedAngle = (((sliceCenter + nextRot) % 360) + 360) % 360;
+      const distToTop = Math.min(landedAngle, 360 - landedAngle);
+      assert.ok(
+        distToTop < 1e-6,
+        `Slice ${targetIdx} landed at ${landedAngle}deg instead of 0deg top pointer`,
+      );
+      currentRot = nextRot;
+    }
+  });
+
+  it("Market Cap weighting enforces 24% diversification cap so 5+ memes always pass Effective N >= 4.0", () => {
+    const skewed5 = [
+      { mint: "Whale1", mcap: 2_500_000_000 },
+      { mint: "Whale2", mcap: 1_800_000_000 },
+      { mint: "Small3", mcap: 15_000_000 },
+      { mint: "Small4", mcap: 10_000_000 },
+      { mint: "Small5", mcap: 5_000_000 },
+    ];
+    const items = skewed5.map((x) => ({
+      mint: x.mint,
+      symbol: x.mint,
+      name: x.mint,
+      imageUrl: null,
+      standard: "spl" as const,
+      decimals: 6,
+      priceUsd: 1,
+      marketCapUsd: x.mcap,
+      liquidityUsd: 250_000,
+      volume24hUsd: 50_000,
+      gtScore: 85,
+      lpAdjustedTop10Pct: 18,
+      verdict: "ADMIT" as const,
+    }));
+    const tel = basketState.computeDraftTelemetry({
+      ...DEFAULT_BASKET_DRAFT,
+      rule: "mcap",
+      items,
+    });
+    assert.equal(
+      tel.meetsMinEffectiveN,
+      true,
+      `Expected Effective N >= 4.0 for 5-coin Market Cap basket, got ${tel.effectiveCount}`,
+    );
+  });
+
+  it("integrates all 5 new CoinGecko Pro SDK feeds (token OHLCV, LP events, holders chart, regime, WS G1)", () => {
+    const endpointsSrc = readFileSync("lib/coingecko/endpoints.ts", "utf8");
+    for (const sdkCall of [
+      "onchain.networks.tokens.ohlcv.getTimeframe",
+      "onchain.networks.pools.liquidityEvents.get",
+      "onchain.networks.tokens.holdersChart.get",
+      "sdk.global.get",
+      "sdk.global.getFearAndGreedChart",
+      "sdk.search.trending.get",
+      "sdk.news.get",
+    ]) {
+      assert.equal(
+        endpointsSrc.includes(sdkCall),
+        true,
+        `endpoints.ts must call verified CoinGecko SDK method: ${sdkCall}`,
+      );
+    }
+
+    const streamSrc = readFileSync("app/api/cg/stream/route.ts", "utf8");
+    assert.match(streamSrc, /wss:\/\/stream\.coingecko\.com\/v1/, "stream route must connect to CoinGecko WS");
+    assert.match(streamSrc, /OnchainSimpleTokenPrice/, "stream route must subscribe to G1 channel");
+
+    const composeSrc = readFileSync("components/lab/compose-studio.tsx", "utf8");
+    assert.equal(
+      composeSrc.includes("Spin Lucky 8 Basket"),
+      false,
+      "Spin wheel must land on 1 random meme, not autoselect 8 coins",
+    );
   });
 });

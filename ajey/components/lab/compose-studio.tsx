@@ -40,9 +40,11 @@ import {
 import {
   cleanDraftSymbol,
   computeDraftTelemetry,
+  computeSingleSpinRotation,
   formatCompactUsd,
   MAX_BASKET_CONSTITUENTS,
   MIN_BASKET_CONSTITUENTS,
+  RECOMMENDED_DEFAULTS,
   type BasketDraft,
   type BasketDraftItem,
 } from "./basket-state";
@@ -137,8 +139,8 @@ function MemeRouletteWheel({
   rotationDeg,
   spinning,
   highlightedMint,
-  onSpinBasket,
-  onSpinOneMore,
+  lastLandedSymbol,
+  onSpinOne,
   onToggleToken,
 }: {
   pool: BasketDraftItem[];
@@ -146,8 +148,8 @@ function MemeRouletteWheel({
   rotationDeg: number;
   spinning: boolean;
   highlightedMint: string | null;
-  onSpinBasket: () => void;
-  onSpinOneMore: () => void;
+  lastLandedSymbol: string | null;
+  onSpinOne: () => void;
   onToggleToken: (item: BasketDraftItem) => void;
 }) {
   const wheelCoins = pool.slice(0, 20);
@@ -157,6 +159,14 @@ function MemeRouletteWheel({
   const cy = 170;
   const rOuter = 154;
   const rInner = 54;
+  const remainingUnselected = wheelCoins.filter(
+    (c) => !selectedMints.has(c.mint) && c.verdict !== "REJECT",
+  ).length;
+  const spinDisabled =
+    spinning ||
+    wheelCoins.length === 0 ||
+    remainingUnselected === 0 ||
+    selectedMints.size >= MAX_BASKET_CONSTITUENTS;
 
   return (
     <div className="meme-wheel-panel">
@@ -181,8 +191,8 @@ function MemeRouletteWheel({
               transformOrigin: `${cx}px ${cy}px`,
               transform: `rotate(${rotationDeg}deg)`,
               transition: spinning
-                ? "transform 1.15s cubic-bezier(0.16, 1, 0.3, 1)"
-                : "transform 0.25s ease-out",
+                ? "transform 1.45s cubic-bezier(0.12, 0.92, 0.2, 1)"
+                : "transform 0.2s ease-out",
             }}
           >
             {wheelCoins.map((coin, idx) => {
@@ -193,7 +203,7 @@ function MemeRouletteWheel({
               const isHighlight = highlightedMint === coin.mint;
               const labelPos = polarToCartesian(cx, cy, 110, mid);
               const fill = isHighlight
-                ? "rgba(0, 229, 255, 0.42)"
+                ? "rgba(0, 229, 255, 0.52)"
                 : isSelected
                   ? idx % 2 === 0
                     ? "rgba(255, 46, 136, 0.36)"
@@ -201,9 +211,11 @@ function MemeRouletteWheel({
                   : idx % 2 === 0
                     ? "#1c093d"
                     : "#15062f";
-              const stroke = isSelected
-                ? "rgba(0, 229, 255, 0.72)"
-                : "rgba(185, 140, 255, 0.2)";
+              const stroke = isHighlight
+                ? "#00e5ff"
+                : isSelected
+                  ? "rgba(0, 229, 255, 0.72)"
+                  : "rgba(185, 140, 255, 0.2)";
 
               return (
                 <g
@@ -215,14 +227,14 @@ function MemeRouletteWheel({
                     d={buildSlicePath(cx, cy, rOuter, rInner, start, end)}
                     fill={fill}
                     stroke={stroke}
-                    strokeWidth={isSelected ? "1.6" : "1"}
+                    strokeWidth={isHighlight ? "2.4" : isSelected ? "1.6" : "1"}
                   />
                   <text
                     x={labelPos.x}
                     y={labelPos.y}
-                    fill={isSelected ? "#ffffff" : "rgba(255, 244, 251, 0.74)"}
+                    fill={isHighlight || isSelected ? "#ffffff" : "rgba(255, 244, 251, 0.74)"}
                     fontSize={count > 14 ? "9.5" : "11"}
-                    fontWeight={isSelected ? "800" : "600"}
+                    fontWeight={isHighlight || isSelected ? "800" : "600"}
                     textAnchor="middle"
                     dominantBaseline="middle"
                     transform={`rotate(${mid - 90}, ${labelPos.x.toFixed(1)}, ${labelPos.y.toFixed(1)})`}
@@ -238,12 +250,12 @@ function MemeRouletteWheel({
         <button
           type="button"
           className={spinning ? "meme-wheel-hub spinning" : "meme-wheel-hub"}
-          onClick={onSpinBasket}
-          disabled={spinning || wheelCoins.length === 0}
-          aria-label="Spin meme wheel to deal a random basket"
+          onClick={onSpinOne}
+          disabled={spinDisabled}
+          aria-label="Spin wheel to randomly land on 1 meme"
         >
           <RotateCw size={18} className={spinning ? "spin" : ""} />
-          <span>{spinning ? "DEALING" : "SPIN"}</span>
+          <span>{spinning ? "SPINNING" : "SPIN"}</span>
         </button>
       </div>
 
@@ -251,23 +263,21 @@ function MemeRouletteWheel({
         <button
           type="button"
           className="meta-btn-primary"
-          onClick={onSpinBasket}
-          disabled={spinning || wheelCoins.length === 0}
+          onClick={onSpinOne}
+          disabled={spinDisabled}
         >
-          <Dices size={15} /> Spin Lucky 8 Basket
+          <Sparkles size={15} />{" "}
+          {spinning
+            ? "Spinning Wheel…"
+            : remainingUnselected === 0
+              ? "All 20 Memes Added"
+              : "Spin Wheel (+1 Meme)"}
         </button>
-        <button
-          type="button"
-          className="meta-btn-secondary"
-          onClick={onSpinOneMore}
-          disabled={
-            spinning ||
-            wheelCoins.length === 0 ||
-            selectedMints.size >= MAX_BASKET_CONSTITUENTS
-          }
-        >
-          <Sparkles size={14} /> +1 Random Meme
-        </button>
+        {lastLandedSymbol && !spinning && (
+          <div className="wheel-landed-pill" role="status">
+            <Check size={13} /> Landed on <strong>${lastLandedSymbol.replace(/^\$/, "")}</strong>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -562,6 +572,7 @@ export default function ComposeStudio({
   const [wheelRotation, setWheelRotation] = useState(0);
   const [wheelSpinning, setWheelSpinning] = useState(false);
   const [highlightedMint, setHighlightedMint] = useState<string | null>(null);
+  const [lastLandedSymbol, setLastLandedSymbol] = useState<string | null>(null);
 
   const [days, setDays] = useState<HorizonDays>(90);
   const [includeBestCoin, setIncludeBestCoin] = useState(true);
@@ -616,6 +627,11 @@ export default function ComposeStudio({
             gtScore: c.gtScore != null ? Number(c.gtScore) : null,
             lpAdjustedTop10Pct:
               c.lpAdjustedTop10Pct != null ? Number(c.lpAdjustedTop10Pct) : null,
+            holderChange7dPct:
+              c.holderChange7dPct != null ? Number(c.holderChange7dPct) : null,
+            holderConviction:
+              (c.holderConviction as BasketDraftItem["holderConviction"]) ?? null,
+            lpRugAlert: Boolean(c.lpRugAlert),
             verdict:
               ((c.risk as { verdict?: RiskVerdict } | undefined)?.verdict ?? "ADMIT"),
           }),
@@ -767,72 +783,32 @@ export default function ComposeStudio({
     });
   }
 
-  function handleSpinLuckyBasket() {
-    const eligible = mergedPool.filter((c) => c.verdict !== "REJECT");
-    if (eligible.length === 0 || wheelSpinning) return;
-
-    setWheelSpinning(true);
-    const extraSpins = 720 + Math.floor(Math.random() * 540);
-    setWheelRotation((r) => r + extraSpins);
-
-    const shuffled = [...eligible].sort(() => Math.random() - 0.5);
-    const handSize = Math.min(8, shuffled.length);
-    const picked = shuffled.slice(0, handSize);
-    const nextNameIdx = (spinIdx + 1) % MEME_NAME_SPINNER_POOL.length;
-    setSpinIdx(nextNameIdx);
-    const nextIdentity = MEME_NAME_SPINNER_POOL[nextNameIdx];
-
-    setTimeout(() => {
-      setHighlightedMint(picked[0]?.mint ?? null);
-      setIncludeBestCoin(true);
-      setIncludeWorstCoin(true);
-      onChangeDraft((prev) => ({
-        ...prev,
-        name:
-          prev.name === "Solana Meta Index" || prev.items.length === 0
-            ? nextIdentity.name
-            : prev.name,
-        ticker:
-          prev.ticker === "META" || prev.items.length === 0
-            ? nextIdentity.ticker
-            : prev.ticker,
-        metaTag: nextIdentity.metaTag,
-        sleevePct: 0,
-        items: picked,
-      }));
-      setWheelSpinning(false);
-      onNotify(
-        `Dealt ${picked.length} memes: ${picked
-          .slice(0, 4)
-          .map((p) => p.symbol)
-          .join(", ")} +${Math.max(0, picked.length - 4)} more!`,
-      );
-    }, 1150);
-  }
-
-  function handleSpinOneMore() {
+  function handleSpinSingleMeme() {
     const wheelCoins = mergedPool.slice(0, 20);
     const unselected = wheelCoins.filter(
       (c) => !selectedMints.has(c.mint) && c.verdict !== "REJECT",
     );
-    if (unselected.length === 0 || wheelSpinning) return;
+    if (
+      unselected.length === 0 ||
+      wheelSpinning ||
+      cleanDraft.items.length >= MAX_BASKET_CONSTITUENTS
+    ) {
+      return;
+    }
 
     const winner = unselected[Math.floor(Math.random() * unselected.length)];
     const winnerIdx = Math.max(
       0,
       wheelCoins.findIndex((c) => c.mint === winner.mint),
     );
-    const step = 360 / Math.max(1, wheelCoins.length);
-    const targetSliceCenter = winnerIdx * step + step / 2;
-    const currentMod = ((wheelRotation % 360) + 360) % 360;
-    const desiredMod = (360 - targetSliceCenter) % 360;
-    const delta = ((desiredMod - currentMod + 360) % 360) + 720;
+    const nextRot = computeSingleSpinRotation(wheelRotation, winnerIdx, wheelCoins.length, 4);
 
     setWheelSpinning(true);
-    setWheelRotation((r) => r + delta);
+    setWheelRotation(nextRot);
 
     setTimeout(() => {
       setHighlightedMint(winner.mint);
+      setLastLandedSymbol(winner.symbol);
       onChangeDraft((prev) => {
         if (
           prev.items.some((x) => x.mint === winner.mint) ||
@@ -843,8 +819,8 @@ export default function ComposeStudio({
         return { ...prev, sleevePct: 0, items: [...prev.items, winner] };
       });
       setWheelSpinning(false);
-      onNotify(`Wheel landed on ${winner.symbol} — added to your basket!`);
-    }, 1150);
+      onNotify(`Wheel landed on ${winner.symbol} — added to your index!`);
+    }, 1460);
   }
 
   async function handleLaunchCustomVaultOnChain() {
@@ -1247,8 +1223,8 @@ export default function ComposeStudio({
           <div>
             <h2>Pick or Spin Your Memes</h2>
             <p className="lab-sub">
-              Spin the wheel to deal a random meme hand, load a starter pack, or tap coins directly
-              (5 to 20 memes).
+              Spin the wheel to randomly land on 1 meme at a time, load a quick pack, or tap coins
+              directly (5 to 20 memes).
             </p>
           </div>
           <div className="arcade-count-badge tabular-nums">
@@ -1300,8 +1276,8 @@ export default function ComposeStudio({
             rotationDeg={wheelRotation}
             spinning={wheelSpinning}
             highlightedMint={highlightedMint}
-            onSpinBasket={handleSpinLuckyBasket}
-            onSpinOneMore={handleSpinOneMore}
+            lastLandedSymbol={lastLandedSymbol}
+            onSpinOne={handleSpinSingleMeme}
             onToggleToken={handleToggleCoin}
           />
 
@@ -1426,7 +1402,7 @@ export default function ComposeStudio({
         <ApiXrayInspector
           active={xray}
           traces={btTraces}
-          label="CoinGecko Pool OHLCV & Token Multi (/pools/{pool}/ohlcv)"
+          label="CoinGecko Token-Level OHLCV & Token Multi (/tokens/{mint}/ohlcv)"
         />
 
         {cleanDraft.items.length < 2 ? (
@@ -1435,9 +1411,10 @@ export default function ComposeStudio({
             <button
               type="button"
               className="meta-btn-primary"
-              onClick={handleSpinLuckyBasket}
+              onClick={handleSpinSingleMeme}
+              disabled={wheelSpinning || mergedPool.length === 0}
             >
-              <Dices size={15} /> Spin Lucky 8 Basket Now
+              <Sparkles size={15} /> Spin Wheel (+1 Meme)
             </button>
           </div>
         ) : btError ? (
@@ -1728,47 +1705,65 @@ export default function ComposeStudio({
             <AlertTriangle size={15} />
             <span>
               Diversification check: Effective N is {telemetry.effectiveCount.toFixed(1)} (min 4.0).
-              Add 1–2 more coins or switch weighting to Equal Weight below.
             </span>
+            <button
+              type="button"
+              className="meta-btn-secondary compact-fix-btn"
+              onClick={() =>
+                onChangeDraft((d) => ({
+                  ...d,
+                  sleevePct: 0,
+                  rule: RECOMMENDED_DEFAULTS.rule,
+                  maxCapPct: RECOMMENDED_DEFAULTS.maxCapPct,
+                }))
+              }
+            >
+              Auto-Fix Weights
+            </button>
           </div>
         )}
 
-        {/* Progressive Disclosure: Smart Defaults Summary + Optional Advanced Controls */}
+        {/* Progressive Disclosure: Smart Defaults Summary + Clean Customize Pill Button */}
         <div className="arcade-defaults-bar">
           <span className="lab-muted tabular-nums">
-            Defaults:{" "}
+            Active:{" "}
             <b>
               {cleanDraft.rule === "sqrt_mcap_capped"
                 ? `Capped √MCap (${cleanDraft.maxCapPct}%)`
                 : cleanDraft.rule === "equal"
                   ? "Equal Weight"
-                  : "Market Cap"}
+                  : "Market Cap (24% Cap)"}
             </b>{" "}
-            · <b>{(cleanDraft.mintFeeBps / 100).toFixed(2)}%</b> trade fee (You earn 60%) ·{" "}
+            · <b>{(cleanDraft.mintFeeBps / 100).toFixed(2)}%</b> trade fee (You keep 60%) ·{" "}
             <b>{(cleanDraft.streamingFeeBps / 100).toFixed(2)}%/yr</b> stream ·{" "}
-            <b>{formatCompactUsd(telemetry.capacityCapUsd)}</b> 2% pool-depth cap
+            <b>{formatCompactUsd(telemetry.capacityCapUsd)}</b> 2% depth cap
           </span>
           <button
             type="button"
-            className="text-link-btn"
+            className={showCustomize ? "customize-toggle-btn active" : "customize-toggle-btn"}
             aria-expanded={showCustomize}
             onClick={() => setShowCustomize((v) => !v)}
           >
-            <SlidersHorizontal size={13} /> Customize Fees &amp; Weights{" "}
+            <SlidersHorizontal size={14} />
+            <span>Customize Fees &amp; Weights</span>
             {showCustomize ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
         </div>
 
         {showCustomize && (
-          <div className="arcade-customize-drawer">
-            <div className="lab-control-block">
-              <span className="lab-label">Weighting Method</span>
+          <div className="arcade-customize-drawer enhanced">
+            {/* WEIGHTING METHOD + CLEAR EXPLAINER */}
+            <div className="customize-panel-card">
+              <div className="customize-panel-head">
+                <span className="lab-label">1. Weighting Method</span>
+                <span className="rec-badge">Recommended: Capped √MCap</span>
+              </div>
               <div className="lab-segmented full" role="group" aria-label="Weighting rule">
                 {(
                   [
-                    ["sqrt_mcap_capped", `Capped √MCap (${cleanDraft.maxCapPct}%)`],
+                    ["sqrt_mcap_capped", "Capped √MCap (Rec)"],
                     ["equal", "Equal Weight"],
-                    ["mcap", "Market Cap"],
+                    ["mcap", "Market Cap (24% Cap)"],
                   ] as [WeightingRule, string][]
                 ).map(([key, label]) => (
                   <button
@@ -1783,12 +1778,39 @@ export default function ComposeStudio({
                   </button>
                 ))}
               </div>
+              <div className="customize-explainer-box">
+                {cleanDraft.rule === "sqrt_mcap_capped" ? (
+                  <p>
+                    <strong>Capped √MCap (Recommended Default):</strong> Weights each meme by the
+                    square root of its Market Cap with a single-coin cap. Bigger, deeper coins get
+                    modestly higher weight without letting 1 mega-cap hijack your whole basket —
+                    best balance of upside and crash protection.
+                  </p>
+                ) : cleanDraft.rule === "equal" ? (
+                  <p>
+                    <strong>Equal Weight:</strong> Splits the index evenly (1 / N per coin). Gives
+                    maximum diversification and bigger upside when smaller memes pump, with higher
+                    volatility from smaller-cap constituents.
+                  </p>
+                ) : (
+                  <p>
+                    <strong>Market Cap (24% Diversification Cap):</strong> Tilts toward the largest
+                    established memes while capping any single coin at 24% so diversification
+                    always stays safe (Effective N &ge; 4.0). Lower small-cap tail risk, tracks
+                    large-cap meme leaders closely.
+                  </p>
+                )}
+              </div>
             </div>
 
-            <div className="lab-control-block">
-              <div className="lab-slider-head tabular-nums">
-                <span className="lab-label">Creator Trade Fee (60% You / 40% Protocol)</span>
-                <strong>{(cleanDraft.mintFeeBps / 100).toFixed(2)}%</strong>
+            {/* CREATOR TRADE FEE + EARNINGS EXPLAINER */}
+            <div className="customize-panel-card">
+              <div className="customize-panel-head tabular-nums">
+                <span className="lab-label">2. Creator Trade Fee (60% You / 40% Protocol)</span>
+                <div className="customize-val-group">
+                  <span className="rec-badge">Rec: 0.25%</span>
+                  <strong>{(cleanDraft.mintFeeBps / 100).toFixed(2)}%</strong>
+                </div>
               </div>
               <input
                 type="range"
@@ -1806,12 +1828,32 @@ export default function ComposeStudio({
                 className="lab-range"
                 aria-label="Creator trade fee bps"
               />
+              <div className="customize-explainer-box tabular-nums">
+                <p>
+                  Charged once whenever someone <strong>Zaps in (buys)</strong> or{" "}
+                  <strong>Redeems (sells)</strong> your index. <strong>60% goes to you</strong>{" "}
+                  ({(telemetry.creatorMintTakeBps / 100).toFixed(2)}% per trade). Lower fees
+                  (0.10%–0.25%) attract more traders &amp; volume; higher fees (0.35%–0.50%) earn
+                  more per trade but can reduce inflows.
+                </p>
+                <small className="earn-est-line">
+                  At $100k daily volume &rarr;{" "}
+                  <strong>
+                    ~${((100_000 * telemetry.creatorMintTakeBps) / 10_000).toFixed(0)}/day
+                  </strong>{" "}
+                  to your wallet
+                </small>
+              </div>
             </div>
 
-            <div className="lab-control-block">
-              <div className="lab-slider-head tabular-nums">
-                <span className="lab-label">Annual Streaming Fee</span>
-                <strong>{(cleanDraft.streamingFeeBps / 100).toFixed(2)}%/yr</strong>
+            {/* ANNUAL STREAMING FEE + EARNINGS EXPLAINER */}
+            <div className="customize-panel-card">
+              <div className="customize-panel-head tabular-nums">
+                <span className="lab-label">3. Annual Streaming Fee</span>
+                <div className="customize-val-group">
+                  <span className="rec-badge">Rec: 1.50%/yr</span>
+                  <strong>{(cleanDraft.streamingFeeBps / 100).toFixed(2)}%/yr</strong>
+                </div>
               </div>
               <input
                 type="range"
@@ -1829,16 +1871,54 @@ export default function ComposeStudio({
                 className="lab-range"
                 aria-label="Annual streaming fee bps"
               />
+              <div className="customize-explainer-box tabular-nums">
+                <p>
+                  Ongoing management fee (like an ETF expense ratio) accrued continuously via
+                  on-chain multiplier <em>k</em>. <strong>60% accrues to you</strong> (
+                  {((cleanDraft.streamingFeeBps * 0.6) / 100).toFixed(2)}%/yr) while holders stay
+                  in your vault. Lower (1.00%–1.50%/yr) keeps long-term holders happy; higher
+                  (2.50%–5.00%/yr) yields more on sticky TVL but creates visible daily NAV drag.
+                </p>
+                <small className="earn-est-line">
+                  At $250k TVL &rarr;{" "}
+                  <strong>
+                    ~${((250_000 * cleanDraft.streamingFeeBps * 0.6) / 10_000).toLocaleString("en-US", {
+                      maximumFractionDigits: 0,
+                    })}
+                    /yr
+                  </strong>{" "}
+                  passive creator fees
+                </small>
+              </div>
             </div>
 
             <div className="arcade-customize-foot tabular-nums">
               <span className="lab-muted">
                 Solana v0 Budget: {telemetry.atomicNormal.totalAccounts}/64 accts · Effective N:{" "}
-                {telemetry.effectiveCount.toFixed(2)}
+                <strong>{telemetry.effectiveCount.toFixed(2)}</strong> (min 4.0)
               </span>
-              <button type="button" className="lab-btn-ghost compact" onClick={exportRecipeJson}>
-                <Download size={13} /> Export Recipe JSON
-              </button>
+              <div className="lab-header-actions">
+                <button
+                  type="button"
+                  className="lab-btn-ghost compact"
+                  onClick={() => {
+                    onChangeDraft((d) => ({
+                      ...d,
+                      sleevePct: 0,
+                      rule: RECOMMENDED_DEFAULTS.rule,
+                      maxCapPct: RECOMMENDED_DEFAULTS.maxCapPct,
+                      mintFeeBps: RECOMMENDED_DEFAULTS.mintFeeBps,
+                      streamingFeeBps: RECOMMENDED_DEFAULTS.streamingFeeBps,
+                    }));
+                    onNotify("Reset weighting & fees to recommended defaults (Capped √MCap · 0.25% · 1.50%/yr).");
+                  }}
+                >
+                  Reset to Recommended
+                </button>
+                <button type="button" className="lab-btn-ghost compact" onClick={exportRecipeJson}>
+                  <Download size={13} /> Export Recipe JSON
+                </button>
+              </div>
             </div>
           </div>
         )}

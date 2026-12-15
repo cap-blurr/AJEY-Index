@@ -26,6 +26,9 @@ export type BasketDraftItem = {
   primaryPoolAddress?: string;
   gtScore: number | null;
   lpAdjustedTop10Pct: number | null;
+  holderChange7dPct?: number | null;
+  holderConviction?: "GROWING" | "STEADY" | "BLEEDING" | "UNKNOWN" | null;
+  lpRugAlert?: boolean;
   verdict: RiskVerdict;
 };
 
@@ -46,16 +49,23 @@ export const MAX_BASKET_CONSTITUENTS = 20;
 export const MIN_BASKET_CONSTITUENTS = 5;
 export const BASKET_STORAGE_KEY = "ajey-basket-tray-v2";
 
+export const RECOMMENDED_DEFAULTS = {
+  rule: "sqrt_mcap_capped" as WeightingRule,
+  maxCapPct: 10,
+  mintFeeBps: 25, // 0.25% Creator Trade Fee (you keep 60% = 0.15%)
+  streamingFeeBps: 150, // 1.50%/yr Annual Streaming Fee (you keep 60% = 0.90%/yr)
+};
+
 export const DEFAULT_BASKET_DRAFT: BasketDraft = {
   name: "Solana Meta Index",
   ticker: "META",
   metaTag: "custom",
-  rule: "sqrt_mcap_capped",
-  maxCapPct: 10,
+  rule: RECOMMENDED_DEFAULTS.rule,
+  maxCapPct: RECOMMENDED_DEFAULTS.maxCapPct,
   sleeveAsset: "GLDx",
   sleevePct: 0,
-  mintFeeBps: 30,
-  streamingFeeBps: 200,
+  mintFeeBps: RECOMMENDED_DEFAULTS.mintFeeBps,
+  streamingFeeBps: RECOMMENDED_DEFAULTS.streamingFeeBps,
   items: [],
 };
 
@@ -244,4 +254,24 @@ export function findBasketByFocusQuery<
     baskets.find((b) => b.address.toLowerCase() === q || b.id.toLowerCase() === q) ??
     baskets.find((b) => b.symbol.toLowerCase() === q)
   );
+}
+
+/**
+ * Computes the exact cumulative clockwise rotation (degrees) so `winnerIndex`'s wedge
+ * lands dead-center under the 12 o'clock top pointer after `fullSpins` full revolutions.
+ */
+export function computeSingleSpinRotation(
+  prevRotationDeg: number,
+  winnerIndex: number,
+  sliceCount: number,
+  fullSpins = 4,
+): number {
+  const safeCount = Math.max(1, Math.trunc(sliceCount));
+  const safeIdx = ((Math.trunc(winnerIndex) % safeCount) + safeCount) % safeCount;
+  const step = 360 / safeCount;
+  const sliceCenterDeg = safeIdx * step + step / 2;
+  const desiredMod = (360 - (sliceCenterDeg % 360)) % 360;
+  const currentMod = ((prevRotationDeg % 360) + 360) % 360;
+  const deltaToTarget = (desiredMod - currentMod + 360) % 360;
+  return prevRotationDeg + fullSpins * 360 + deltaToTarget;
 }
