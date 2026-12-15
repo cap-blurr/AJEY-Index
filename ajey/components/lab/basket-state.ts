@@ -275,3 +275,23 @@ export function computeSingleSpinRotation(
   const deltaToTarget = (desiredMod - currentMod + 360) % 360;
   return prevRotationDeg + fullSpins * 360 + deltaToTarget;
 }
+
+/**
+ * Computes the shortest signed circular offset of `index` relative to `activeIndex`
+ * on a ring of length `count` (e.g., -2, -1, 0, +1, +2 for coverflow slots).
+ */
+export function computeCoverflowOffset(
+  index: number,
+  activeIndex: number,
+  count: number,
+): number {
+  if (count <= 1) return 0;
+  const safeCount = Math.trunc(count);
+  const safeActive = ((Math.trunc(activeIndex) % safeCount) + safeCount) % safeCount;
+  const safeIndex = ((Math.trunc(index) % safeCount) + safeCount) % safeCount;
+  let diff = safeIndex - safeActive;
+  if (diff > safeCount / 2) diff -= safeCount;
+  if (diff < -safeCount / 2) diff += safeCount;
+  if (diff === -safeCount / 2) diff = safeCount / 2;
+  return diff;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Flame,
   Gauge,
+  LayoutGrid,
   Layers,
   Newspaper,
   Pause,
@@ -25,6 +26,7 @@ import {
   Share2,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   TrendingDown,
   TrendingUp,
   Users,
@@ -42,6 +44,7 @@ import {
   type XrayTraceItem,
 } from "./attribution";
 import {
+  computeCoverflowOffset,
   formatCompactUsd,
   formatTokenPrice,
   MAX_BASKET_CONSTITUENTS,
@@ -273,60 +276,238 @@ function NarrativeEmblem({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** Smooth full-width horizontal auto-scrolling carousel (pauses cleanly on hover/focus + manual step buttons). */
-function AutoScrollRail({
-  ariaLabel,
-  paused,
-  speedPxPerSec = 34,
-  children,
+/**
+ * Luminous curved orbital semi-ring that frames the coverflow carousels
+ * and creates the signature glowing lens around Breakout Runners.
+ */
+function GlowSemiRing({
+  curve,
+  tone = "pink-cyan",
 }: {
-  ariaLabel: string;
-  paused: boolean;
-  speedPxPerSec?: number;
-  children: React.ReactNode;
+  curve: "dome" | "cradle";
+  tone?: "pink-cyan" | "cyan-violet";
 }) {
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const rawId = useId();
+  const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const strokeGradId = `semiring-stroke-${safeId}`;
+  const coreGradId = `semiring-core-${safeId}`;
+  const glowFillId = `semiring-fill-${safeId}`;
+  const filterId = `semiring-blur-${safeId}`;
+
+  const arcPath =
+    curve === "dome"
+      ? "M 48 86 Q 600 -10 1152 86"
+      : "M 48 14 Q 600 110 1152 14";
+
+  const auraPath =
+    curve === "dome"
+      ? "M 92 92 Q 600 0 1108 92"
+      : "M 92 8 Q 600 100 1108 8";
+
+  const stops =
+    tone === "pink-cyan"
+      ? {
+          edge: "#ff2e88",
+          mid: "#00e5ff",
+          core: "#eefcff",
+          bloom: "#ff2e88",
+        }
+      : {
+          edge: "#a855f7",
+          mid: "#00e5ff",
+          core: "#eefcff",
+          bloom: "#00e5ff",
+        };
+
+  return (
+    <div className={`glow-semiring ${curve} ${tone}`} aria-hidden="true">
+      <svg
+        viewBox="0 0 1200 100"
+        preserveAspectRatio="none"
+        className="glow-semiring-svg"
+        focusable="false"
+      >
+        <defs>
+          <linearGradient id={strokeGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={stops.edge} stopOpacity="0" />
+            <stop offset="18%" stopColor={stops.edge} stopOpacity="0.65" />
+            <stop offset="50%" stopColor={stops.mid} stopOpacity="0.98" />
+            <stop offset="82%" stopColor={stops.edge} stopOpacity="0.65" />
+            <stop offset="100%" stopColor={stops.edge} stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={coreGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={stops.core} stopOpacity="0" />
+            <stop offset="28%" stopColor={stops.mid} stopOpacity="0.55" />
+            <stop offset="50%" stopColor={stops.core} stopOpacity="0.95" />
+            <stop offset="72%" stopColor={stops.mid} stopOpacity="0.55" />
+            <stop offset="100%" stopColor={stops.core} stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id={glowFillId} cx="50%" cy={curve === "dome" ? "38%" : "62%"} r="48%">
+            <stop offset="0%" stopColor={stops.mid} stopOpacity="0.24" />
+            <stop offset="52%" stopColor={stops.bloom} stopOpacity="0.1" />
+            <stop offset="100%" stopColor={stops.bloom} stopOpacity="0" />
+          </radialGradient>
+          <filter id={filterId} x="-10%" y="-80%" width="120%" height="260%">
+            <feGaussianBlur stdDeviation="7.5" />
+          </filter>
+        </defs>
+
+        {/* Atmospheric bloom hugging the arc */}
+        <ellipse
+          cx="600"
+          cy={curve === "dome" ? "44" : "56"}
+          rx="480"
+          ry="34"
+          fill={`url(#${glowFillId})`}
+        />
+
+        {/* Wide diffused neon halo */}
+        <path
+          d={auraPath}
+          fill="none"
+          stroke={`url(#${strokeGradId})`}
+          strokeWidth="13"
+          strokeLinecap="round"
+          filter={`url(#${filterId})`}
+          opacity="0.72"
+        />
+
+        {/* Mid neon rim */}
+        <path
+          d={arcPath}
+          fill="none"
+          stroke={`url(#${strokeGradId})`}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          opacity="0.95"
+        />
+
+        {/* Crisp incandescent center filament */}
+        <path
+          d={arcPath}
+          fill="none"
+          stroke={`url(#${coreGradId})`}
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Spotlight 3D Focus Coverflow Carousel:
+ * One center card in sharp full-size focus, flanked by smaller out-of-focus cards on left & right.
+ * Clicking any side card rotates it smoothly into center focus.
+ */
+function FocusCoverflow<T>({
+  items,
+  getKey,
+  getLabel,
+  ariaLabel,
+  variant,
+  paused,
+  autoIntervalMs = 4800,
+  resetKey,
+  renderCard,
+}: {
+  items: T[];
+  getKey: (item: T) => string;
+  getLabel: (item: T) => string;
+  ariaLabel: string;
+  variant: "index" | "runner" | "narrative";
+  paused: boolean;
+  autoIntervalMs?: number;
+  resetKey?: string;
+  renderCard: (item: T, isFocused: boolean) => React.ReactNode;
+}) {
+  const [state, setState] = useState<{ key: string | undefined; index: number }>({
+    key: resetKey,
+    index: 0,
+  });
   const hoveringRef = useRef(false);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const rawIndex = state.key === resetKey ? state.index : 0;
+  const count = items.length;
+  const activeIndex = count > 0 ? ((rawIndex % count) + count) % count : 0;
+
+  const setActiveIndex = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      setState((prev) => {
+        const base = prev.key === resetKey ? prev.index : 0;
+        const resolved = typeof next === "function" ? next(base) : next;
+        return { key: resetKey, index: resolved };
+      });
+    },
+    [resetKey],
+  );
+
+  const stepBy = useCallback(
+    (delta: number) => {
+      if (count <= 1) return;
+      setActiveIndex((prev) => (prev + delta + count) % count);
+    },
+    [count, setActiveIndex],
+  );
 
   useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el || paused) return;
-
-    let rafId = 0;
-    let lastTs = performance.now();
-    let carry = 0;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.08, (now - lastTs) / 1000);
-      lastTs = now;
-      if (!hoveringRef.current && el.scrollWidth > el.clientWidth + 4) {
-        carry += speedPxPerSec * dt;
-        if (carry >= 1) {
-          const step = Math.floor(carry);
-          carry -= step;
-          el.scrollLeft += step;
-          const half = el.scrollWidth / 2;
-          if (el.scrollLeft >= half) {
-            el.scrollLeft -= half;
-          }
-        }
+    if (paused || count <= 1) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      if (!hoveringRef.current) {
+        setActiveIndex((prev) => (prev + 1) % count);
       }
-      rafId = requestAnimationFrame(tick);
-    };
+    }, autoIntervalMs);
+    return () => window.clearInterval(id);
+  }, [paused, count, autoIntervalMs, setActiveIndex]);
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [paused, speedPxPerSec]);
+  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, .carousel-meme-list")) {
+      swipeStartRef.current = null;
+      return;
+    }
+    swipeStartRef.current = { x: e.clientX, y: e.clientY };
+  }
 
-  function nudge(dir: -1 | 1) {
-    const el = scrollerRef.current;
-    if (!el) return;
-    el.scrollBy({ left: dir * 340, behavior: "smooth" });
+  function handlePointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      stepBy(dx < 0 ? 1 : -1);
+    }
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("input, textarea")) return;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      stepBy(-1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      stepBy(1);
+    }
   }
 
   return (
     <div
-      className="full-carousel-frame"
+      className={`full-carousel-frame coverflow-shell variant-${variant}`}
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={ariaLabel}
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
       onMouseEnter={() => {
         hoveringRef.current = true;
       }}
@@ -339,30 +520,282 @@ function AutoScrollRail({
       onBlurCapture={() => {
         hoveringRef.current = false;
       }}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
     >
-      <button
-        type="button"
-        className="carousel-arrow left"
-        onClick={() => nudge(-1)}
-        aria-label={`Scroll ${ariaLabel} left`}
-      >
-        <ChevronLeft size={18} />
-      </button>
-      <div className="full-carousel-scroller" ref={scrollerRef} role="region" aria-label={ariaLabel}>
-        <div className="full-carousel-track">{children}</div>
-        <div className="full-carousel-track" aria-hidden="true">
-          {children}
+      {count > 1 && (
+        <button
+          type="button"
+          className="carousel-arrow left"
+          onClick={() => stepBy(-1)}
+          aria-label={`Previous ${ariaLabel}`}
+        >
+          <ChevronLeft size={19} />
+        </button>
+      )}
+
+      <div className="coverflow-stage">
+        {items.map((item, idx) => {
+          const offset = computeCoverflowOffset(idx, activeIndex, count);
+          const absOffset = Math.abs(offset);
+          const isFocused = offset === 0;
+          const slotClass =
+            offset === 0
+              ? "slot-center"
+              : offset === -1
+                ? "slot-left"
+                : offset === 1
+                  ? "slot-right"
+                  : offset === -2
+                    ? "slot-far-left"
+                    : offset === 2
+                      ? "slot-far-right"
+                      : offset < 0
+                        ? "slot-hidden-left"
+                        : "slot-hidden-right";
+
+          return (
+            <div
+              key={getKey(item)}
+              className={`coverflow-slot ${slotClass}`}
+              aria-hidden={absOffset > 2 ? true : undefined}
+              onClickCapture={(e) => {
+                if (!isFocused) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setActiveIndex(idx);
+                }
+              }}
+            >
+              {renderCard(item, isFocused)}
+              {!isFocused && absOffset <= 2 && (
+                <button
+                  type="button"
+                  className="coverflow-focus-overlay"
+                  aria-label={`Focus ${getLabel(item)}`}
+                  tabIndex={absOffset === 1 ? 0 : -1}
+                  onClick={() => setActiveIndex(idx)}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {count > 1 && (
+        <button
+          type="button"
+          className="carousel-arrow right"
+          onClick={() => stepBy(1)}
+          aria-label={`Next ${ariaLabel}`}
+        >
+          <ChevronRight size={19} />
+        </button>
+      )}
+
+      {count > 1 && (
+        <div className="coverflow-dots" role="tablist" aria-label={`${ariaLabel} slides`}>
+          {count <= 10 ? (
+            items.map((item, idx) => (
+              <button
+                key={getKey(item)}
+                type="button"
+                role="tab"
+                aria-selected={idx === activeIndex}
+                aria-label={`Show ${getLabel(item)}`}
+                className={idx === activeIndex ? "coverflow-dot active" : "coverflow-dot"}
+                onClick={() => setActiveIndex(idx)}
+              />
+            ))
+          ) : (
+            <span className="coverflow-counter tabular-nums">
+              {activeIndex + 1} / {count}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Logo-first Breakout Runner Meme Card:
+ * Highlights the token logo at center stage with all CoinGecko live telemetry
+ * (price, 24h %, liquidity, 7d holder conviction, 24h vol, safety & LP rug alerts)
+ * and the instant + Add to Basket quick-action button.
+ */
+function RunnerMemeCard({
+  token,
+  inTray,
+  trayFull,
+  isFocused,
+  onToggle,
+}: {
+  token: DiscoverTokenRow;
+  inTray: boolean;
+  trayFull: boolean;
+  isFocused: boolean;
+  onToggle: () => void;
+}) {
+  const [imgBroken, setImgBroken] = useState(false);
+  const chg24 = token.priceChange24hPct ?? token.priceChange6hPct ?? null;
+  const mood =
+    chg24 === null ? "neutral" : chg24 >= 0 ? "pos" : "neg";
+  const showImg = Boolean(token.imageUrl) && !imgBroken;
+  const blocked = token.risk.verdict === "REJECT";
+
+  return (
+    <article
+      className={[
+        "runner-meme-card",
+        isFocused ? "is-focused" : "",
+        inTray ? "is-in-basket" : "",
+        `mood-${mood}`,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      {/* Top corner badges: Safety + LP Pull alert on left, 24h % on right */}
+      <div className="runner-card-top tabular-nums">
+        <div className="runner-top-badges">
+          <span
+            className={`verdict-pill ${token.risk.verdict.toLowerCase()}`}
+            title={
+              token.risk.flags.length
+                ? token.risk.flags.join(" · ")
+                : "Passed revoked mint & freeze authority checks"
+            }
+          >
+            {token.risk.verdict === "ADMIT" ? (
+              <ShieldCheck size={11} />
+            ) : (
+              <ShieldAlert size={11} />
+            )}
+            {token.risk.verdict === "ADMIT" ? "SAFE" : token.risk.verdict}
+          </span>
+          {token.lpRugAlert && (
+            <span
+              className="verdict-pill reject"
+              title={`CoinGecko LP Events detected heavy LP removal (${formatCompactUsd(token.lpNetFlowUsd)})`}
+            >
+              <AlertTriangle size={11} /> LP PULL
+            </span>
+          )}
+        </div>
+
+        <span className={`carousel-change-pill ${mood}`}>
+          {chg24 !== null ? (
+            <>
+              {chg24 >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
+              {chg24 >= 0 ? "+" : ""}
+              {chg24.toFixed(1)}%
+            </>
+          ) : (
+            "Live"
+          )}
+        </span>
+      </div>
+
+      {/* HERO CENTERPIECE: Meme Token Logo + Name */}
+      <div className="runner-hero-center">
+        <div className={`runner-logo-halo ${mood}`}>
+          <div className="runner-logo-frame">
+            {showImg ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={token.imageUrl!}
+                alt={token.symbol}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={() => setImgBroken(true)}
+              />
+            ) : (
+              <span className="runner-logo-monogram">
+                {token.symbol.replace(/^\$/, "").slice(0, 3).toUpperCase()}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="runner-hero-identity">
+          <div className="runner-symbol-line">
+            <h3>${token.symbol.replace(/^\$/, "")}</h3>
+            <a
+              href={`https://www.geckoterminal.com/solana/tokens/${token.mint}?utm_source=ajeymarkets&utm_medium=referral`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tok-ext"
+              aria-label={`View ${token.symbol} on GeckoTerminal`}
+              title="Open on GeckoTerminal"
+            >
+              <ExternalLink size={12} />
+            </a>
+          </div>
+          <p className="runner-token-name">{token.name}</p>
         </div>
       </div>
+
+      {/* Embedded Live CoinGecko Data Grid (replaces dense table columns) */}
+      <div className="runner-metrics-grid tabular-nums">
+        <div className="runner-metric-cell">
+          <span>Price</span>
+          <strong>{formatTokenPrice(token.priceUsd)}</strong>
+        </div>
+        <div className="runner-metric-cell">
+          <span>Liquidity</span>
+          <strong>{formatCompactUsd(token.liquidityUsd)}</strong>
+        </div>
+        <div className="runner-metric-cell">
+          <span>7d Holders</span>
+          {token.holderChange7dPct !== null && token.holderChange7dPct !== undefined ? (
+            <strong
+              className={
+                token.holderConviction === "GROWING"
+                  ? "lab-pos runner-holder-val"
+                  : token.holderConviction === "BLEEDING"
+                    ? "lab-neg runner-holder-val"
+                    : "runner-holder-val"
+              }
+              title="7-day CoinGecko holder count change"
+            >
+              <Users size={11} />
+              {token.holderChange7dPct >= 0 ? "+" : ""}
+              {token.holderChange7dPct.toFixed(1)}%
+            </strong>
+          ) : (
+            <strong className="lab-muted">—</strong>
+          )}
+        </div>
+        <div className="runner-metric-cell">
+          <span>24h Vol</span>
+          <strong>{formatCompactUsd(token.volume24hUsd)}</strong>
+        </div>
+      </div>
+
+      {/* Quick Action CTA */}
       <button
         type="button"
-        className="carousel-arrow right"
-        onClick={() => nudge(1)}
-        aria-label={`Scroll ${ariaLabel} right`}
+        className={inTray ? "runner-add-cta added" : "runner-add-cta"}
+        disabled={trayFull || blocked}
+        onClick={onToggle}
       >
-        <ChevronRight size={18} />
+        {inTray ? (
+          <>
+            <Check size={14} /> In Basket
+          </>
+        ) : blocked ? (
+          <>
+            <ShieldAlert size={14} /> Flagged
+          </>
+        ) : trayFull ? (
+          "Basket Full (20/20)"
+        ) : (
+          <>
+            <Plus size={14} /> Add to Basket
+          </>
+        )}
       </button>
-    </div>
+    </article>
   );
 }
 
@@ -378,7 +811,11 @@ export default function DiscoverMetas({
 }: Props) {
   const [copiedStarter, setCopiedStarter] = useState<string | null>(null);
   const [indexAutoPaused, setIndexAutoPaused] = useState(false);
+  const [runnerAutoPaused, setRunnerAutoPaused] = useState(false);
   const [metaAutoPaused, setMetaAutoPaused] = useState(false);
+  const [runnerViewMode, setRunnerViewMode] = useState<"focus" | "grid">("focus");
+
+  const runnersSectionRef = useRef<HTMLElement | null>(null);
 
   const [liveVaultMap, setLiveVaultMap] = useState<Record<string, LiveStarterVaultInfo>>({});
   const [coin24hBySymbol, setCoin24hBySymbol] = useState<
@@ -604,7 +1041,7 @@ export default function DiscoverMetas({
       .filter((t) => t.risk.verdict !== "REJECT" && t.liquidityUsd >= 15_000)
       .slice(0, 12);
     if (!eligible.length) {
-      onNotify("No eligible constituents in the current table pass authority and liquidity gates.");
+      onNotify("No eligible constituents in the current feed pass authority and liquidity gates.");
       return;
     }
     const label =
@@ -632,6 +1069,12 @@ export default function DiscoverMetas({
     setLane("search");
   }
 
+  function handleInspectNarrative(meta: MetaRow) {
+    setActiveCategory({ id: meta.id, name: meta.name });
+    setLane("category");
+    runnersSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   const regimeScore = regimeData?.regime.score ?? null;
   const regimeTone =
     regimeScore === null
@@ -642,6 +1085,9 @@ export default function DiscoverMetas({
           ? "bear"
           : "neutral";
 
+  const narrativeItems = useMemo(() => metas.slice(0, 10), [metas]);
+  const runnerResetKey = `${lane}|${activeCategory?.id ?? ""}|${appliedQuery}`;
+
   return (
     <div className="lab-workspace discover-workspace">
       <div className="discover-top-head">
@@ -650,8 +1096,8 @@ export default function DiscoverMetas({
             <Chrome>Discover</Chrome> <Neon className="h1-punch">meme indexes</Neon>
           </h1>
           <p className="lab-lead">
-            Zap a live Solana meme index in 1 click, or bunch a trending narrative into your own
-            ticker.
+            Focus any live Solana index to Zap SOL in 1 click, spot breakout runners, or bunch a
+            trending narrative into your own ticker.
           </p>
         </div>
       </div>
@@ -720,12 +1166,17 @@ export default function DiscoverMetas({
         label="CoinGecko Regime (/global, /fear_and_greed_chart, /search/trending, /news)"
       />
 
-      {/* SECTION 1: FULL-WIDTH AUTO-SCROLLING MEME INDEX CAROUSEL */}
-      <section className="carousel-band" aria-label="Ready-to-trade meme indexes">
+      {/* ====================================================================
+          SECTION 1: READY-TO-TRADE MEME INDEXES — 3D FOCUS COVERFLOW CAROUSEL
+         ==================================================================== */}
+      <section className="carousel-band coverflow-band" aria-label="Ready-to-trade meme indexes">
         <div className="carousel-band-head">
           <div>
             <h2>Ready-to-Trade Meme Indexes</h2>
-            <p className="lab-sub">Live Solana vaults · hover any card to pause &amp; scroll its memes.</p>
+            <p className="lab-sub">
+              Click any side card to bring it into focus · scroll the center card&apos;s memes or Zap
+              SOL directly.
+            </p>
           </div>
           <button
             type="button"
@@ -733,20 +1184,29 @@ export default function DiscoverMetas({
             onClick={() => setIndexAutoPaused((p) => !p)}
           >
             {indexAutoPaused ? <Play size={13} /> : <Pause size={13} />}
-            {indexAutoPaused ? "Resume Scroll" : "Pause Scroll"}
+            {indexAutoPaused ? "Resume Auto" : "Pause Auto"}
           </button>
         </div>
 
-        <AutoScrollRail
-          ariaLabel="Ready-to-trade meme indexes carousel"
+        <FocusCoverflow
+          items={STARTER_MEME_INDEXES}
+          getKey={(p) => p.id}
+          getLabel={(p) => p.name}
+          ariaLabel="Ready-to-trade meme indexes"
+          variant="index"
           paused={indexAutoPaused}
-          speedPxPerSec={32}
-        >
-          {STARTER_MEME_INDEXES.map((pack) => {
+          autoIntervalMs={4800}
+          renderCard={(pack, isFocused) => {
             const liveVault = liveVaultMap[pack.symbol.toUpperCase()];
             const ret24 = liveVault?.return24hPct ?? null;
             return (
-              <article key={pack.id} className="carousel-index-card">
+              <article
+                className={
+                  isFocused
+                    ? "carousel-index-card coverflow-card is-focused"
+                    : "carousel-index-card coverflow-card"
+                }
+              >
                 <div className="carousel-card-head">
                   <div className="carousel-card-id">
                     <IndexEmblem id={pack.id} accent={pack.accent} />
@@ -786,10 +1246,7 @@ export default function DiscoverMetas({
                       title={`Copy Instant Zap link for $${pack.symbol}`}
                       aria-label={`Copy share link for ${pack.name}`}
                       onClick={() => {
-                        const link = buildVaultSharePermalink(
-                          window.location.origin,
-                          pack.id,
-                        );
+                        const link = buildVaultSharePermalink(window.location.origin, pack.id);
                         void navigator.clipboard.writeText(link);
                         setCopiedStarter(pack.id);
                         onNotify(`Copied Instant Zap link for ${pack.name} ($${pack.symbol}).`);
@@ -862,20 +1319,207 @@ export default function DiscoverMetas({
                 </div>
               </article>
             );
-          })}
-        </AutoScrollRail>
+          }}
+        />
       </section>
 
-      {/* SECTION 2: FULL-WIDTH AUTO-SCROLLING TRENDING SOLANA NARRATIVES */}
+      {/* ====================================================================
+          UPPER GLOWY SEMI-RING + SECTION 2: BREAKOUT RUNNERS (LOGO-FIRST POD)
+          Positioned between Ready-to-Trade Indexes and Trending Narratives
+         ==================================================================== */}
       <section
-        className={xray ? "carousel-band xray-outline" : "carousel-band"}
+        ref={runnersSectionRef}
+        className={xray ? "runners-orbital-section xray-outline" : "runners-orbital-section"}
+        aria-label="Breakout Runners Solana Token Showcase"
+      >
+        {/* Upper Glowy Semi-Ring: stage base for Ready-to-Trade + luminous arch over Breakout Runners */}
+        <GlowSemiRing curve="dome" tone="pink-cyan" />
+
+        <div className="runners-orbital-head">
+          <div className="runners-title-center">
+            <h2>Breakout Runners</h2>
+            <p className="lab-sub">
+              Live Solana tokens screened for revoked authorities, 7d holder conviction &amp; LP
+              safety — tap any meme to add straight to your basket.
+            </p>
+          </div>
+
+          <div className="runners-toolbar">
+            <div className="lab-segmented" role="tablist" aria-label="Discovery feeds">
+              {(
+                [
+                  ["megafilter", "Breakout Runners"],
+                  ["trending", "Trending"],
+                  ["new", "New Launches"],
+                  ["cult20", "CULT20 Coins"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={lane === key}
+                  className={lane === key ? "active" : ""}
+                  onClick={() => {
+                    setLane(key);
+                    setActiveCategory(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              {lane === "category" && activeCategory && (
+                <button type="button" className="active" role="tab" aria-selected={true}>
+                  {activeCategory.name}
+                </button>
+              )}
+            </div>
+
+            <form className="lab-search-form" onSubmit={submitSearch}>
+              <div className="lab-search-box">
+                <Search size={15} />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search meme or theme…"
+                  aria-label="Search Solana theme or token"
+                />
+              </div>
+              <button type="submit" className="meta-btn-secondary">
+                Search
+              </button>
+              <button
+                type="button"
+                className="meta-btn-primary"
+                onClick={handleBunchVisible}
+                disabled={tokensLoading || tokens.length === 0}
+              >
+                <Layers size={14} /> Bunch Top
+              </button>
+            </form>
+
+            <div className="runners-view-controls">
+              <div className="lab-segmented compact" role="group" aria-label="Runner layout">
+                <button
+                  type="button"
+                  className={runnerViewMode === "focus" ? "active" : ""}
+                  onClick={() => setRunnerViewMode("focus")}
+                >
+                  <Sparkles size={13} /> Focus
+                </button>
+                <button
+                  type="button"
+                  className={runnerViewMode === "grid" ? "active" : ""}
+                  onClick={() => setRunnerViewMode("grid")}
+                >
+                  <LayoutGrid size={13} /> All ({tokens.length})
+                </button>
+              </div>
+              {runnerViewMode === "focus" && (
+                <button
+                  type="button"
+                  className="lab-btn-ghost compact"
+                  onClick={() => setRunnerAutoPaused((p) => !p)}
+                  title={runnerAutoPaused ? "Resume auto focus" : "Pause auto focus"}
+                >
+                  {runnerAutoPaused ? <Play size={13} /> : <Pause size={13} />}
+                  {runnerAutoPaused ? "Resume" : "Pause"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <ApiXrayInspector
+          active={xray}
+          traces={tokenTraces}
+          label={`Solana Discovery (${lane} + Holders Chart + LP Events)`}
+        />
+
+        {tokensError ? (
+          <div className="lab-error" role="alert">
+            <span>{tokensError}</span>
+            <button
+              type="button"
+              onClick={() => void loadTokens(lane, activeCategory, appliedQuery)}
+            >
+              Retry
+            </button>
+          </div>
+        ) : tokensLoading ? (
+          <div className="coverflow-skeleton-trio runner-skel" aria-busy="true">
+            <div className="skeleton-card side" />
+            <div className="skeleton-card center" />
+            <div className="skeleton-card side" />
+          </div>
+        ) : tokens.length === 0 ? (
+          <div className="lab-empty">
+            <p>
+              No liquid Solana pools matched that filter. Try another theme keyword or switch back
+              to Breakout Runners.
+            </p>
+          </div>
+        ) : runnerViewMode === "focus" ? (
+          <FocusCoverflow
+            items={tokens}
+            getKey={(t) => t.mint}
+            getLabel={(t) => `$${t.symbol}`}
+            ariaLabel="Breakout runners memes"
+            variant="runner"
+            paused={runnerAutoPaused}
+            autoIntervalMs={4400}
+            resetKey={runnerResetKey}
+            renderCard={(t, isFocused) => {
+              const inTray = selectedMints.has(t.mint);
+              const trayFull = !inTray && draft.items.length >= MAX_BASKET_CONSTITUENTS;
+              return (
+                <RunnerMemeCard
+                  token={t}
+                  inTray={inTray}
+                  trayFull={trayFull}
+                  isFocused={isFocused}
+                  onToggle={() => onToggleToken(toDraftItem(t))}
+                />
+              );
+            }}
+          />
+        ) : (
+          <div className="runners-card-grid">
+            {tokens.map((t) => {
+              const inTray = selectedMints.has(t.mint);
+              const trayFull = !inTray && draft.items.length >= MAX_BASKET_CONSTITUENTS;
+              return (
+                <RunnerMemeCard
+                  key={t.mint}
+                  token={t}
+                  inTray={inTray}
+                  trayFull={trayFull}
+                  isFocused={true}
+                  onToggle={() => onToggleToken(toDraftItem(t))}
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {/* Lower Glowy Semi-Ring cradling the bottom of Breakout Runners */}
+        <GlowSemiRing curve="cradle" tone="pink-cyan" />
+      </section>
+
+      {/* ====================================================================
+          SECTION 3: TRENDING SOLANA NARRATIVES — 3D FOCUS COVERFLOW CAROUSEL
+         ==================================================================== */}
+      <section
+        className={xray ? "carousel-band coverflow-band xray-outline" : "carousel-band coverflow-band"}
         aria-label="Trending Solana Narratives"
       >
         <div className="carousel-band-head wrap">
           <div>
             <h2>Trending Solana Narratives</h2>
             <p className="lab-sub">
-              Live CoinGecko narrative clusters · scroll any card&apos;s memes or bunch in 1 click.
+              Live CoinGecko narrative clusters · focus any card to scroll its Solana memes or bunch
+              in 1 click.
             </p>
           </div>
           <div className="carousel-controls-row">
@@ -912,7 +1556,7 @@ export default function DiscoverMetas({
               onClick={() => setMetaAutoPaused((p) => !p)}
             >
               {metaAutoPaused ? <Play size={13} /> : <Pause size={13} />}
-              {metaAutoPaused ? "Resume" : "Pause"}
+              {metaAutoPaused ? "Resume Auto" : "Pause Auto"}
             </button>
           </div>
         </div>
@@ -931,22 +1575,36 @@ export default function DiscoverMetas({
             </button>
           </div>
         ) : metaLoading ? (
-          <div className="carousel-skeleton-row" aria-busy="true">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div className="carousel-index-card skeleton-card" key={i} />
-            ))}
+          <div className="coverflow-skeleton-trio" aria-busy="true">
+            <div className="skeleton-card side" />
+            <div className="skeleton-card center tall" />
+            <div className="skeleton-card side" />
+          </div>
+        ) : narrativeItems.length === 0 ? (
+          <div className="lab-empty">
+            <p>No active Solana narrative clusters right now. Refresh in a moment.</p>
           </div>
         ) : (
-          <AutoScrollRail
-            ariaLabel="Trending Solana narratives carousel"
+          <FocusCoverflow
+            items={narrativeItems}
+            getKey={(m) => m.id}
+            getLabel={(m) => m.name}
+            ariaLabel="Trending Solana narratives"
+            variant="narrative"
             paused={metaAutoPaused}
-            speedPxPerSec={28}
-          >
-            {metas.slice(0, 10).map((m) => {
+            autoIntervalMs={5200}
+            resetKey={metaSort}
+            renderCard={(m, isFocused) => {
               const chg24 = m.avgPriceChange24hPct ?? m.h24VolChangePct;
               const composingMemes = m.topTokens ?? [];
               return (
-                <article className="carousel-index-card narrative-card" key={m.id}>
+                <article
+                  className={
+                    isFocused
+                      ? "carousel-index-card narrative-card coverflow-card is-focused"
+                      : "carousel-index-card narrative-card coverflow-card"
+                  }
+                >
                   <div className="carousel-card-head">
                     <div className="carousel-card-id">
                       <NarrativeEmblem id={m.id} name={m.name} />
@@ -971,7 +1629,10 @@ export default function DiscoverMetas({
                     </span>
                   </div>
 
-                  <div className="carousel-meme-list tabular-nums" aria-label={`${m.name} memes`}>
+                  <div
+                    className="carousel-meme-list narrative-meme-list tabular-nums"
+                    aria-label={`${m.name} memes`}
+                  >
                     {composingMemes.length > 0 ? (
                       composingMemes.map((tok) => (
                         <div key={tok.mint} className="carousel-meme-row">
@@ -1008,7 +1669,10 @@ export default function DiscoverMetas({
                       ))
                     ) : (
                       <div className="carousel-meme-empty">
-                        <span>6h Vol Surge: {m.h6VolChangePct >= 0 ? "+" : ""}{m.h6VolChangePct.toFixed(0)}%</span>
+                        <span>
+                          6h Vol Surge: {m.h6VolChangePct >= 0 ? "+" : ""}
+                          {m.h6VolChangePct.toFixed(0)}%
+                        </span>
                         <span>Liquidity: {formatCompactUsd(m.reserveUsd)}</span>
                       </div>
                     )}
@@ -1027,245 +1691,24 @@ export default function DiscoverMetas({
                     <button
                       type="button"
                       className="meta-btn-secondary"
-                      onClick={() => {
-                        setActiveCategory({ id: m.id, name: m.name });
-                        setLane("category");
-                      }}
+                      onClick={() => handleInspectNarrative(m)}
                     >
                       Inspect
                     </button>
                   </div>
                 </article>
               );
-            })}
-          </AutoScrollRail>
+            }}
+          />
         )}
+
+        {/* Luminous Semi-Ring Base under Trending Solana Narratives */}
+        <GlowSemiRing curve="cradle" tone="cyan-violet" />
       </section>
 
-      {/* SECTION 3: LIVE SOLANA TOKEN SCREENER WITH HOLDER CONVICTION & LP RUG DETECTOR */}
-      <section
-        className={xray ? "lab-section xray-outline" : "lab-section"}
-        aria-label="Solana Token Discovery Screener"
-      >
-        <div className="lab-section-bar wrap">
-          <div className="lab-segmented" role="tablist" aria-label="Discovery feeds">
-            {(
-              [
-                ["megafilter", "Breakout Runners"],
-                ["trending", "Trending"],
-                ["new", "New Launches"],
-                ["cult20", "CULT20 Coins"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={lane === key}
-                className={lane === key ? "active" : ""}
-                onClick={() => {
-                  setLane(key);
-                  setActiveCategory(null);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-            {lane === "category" && activeCategory && (
-              <button type="button" className="active" role="tab" aria-selected={true}>
-                {activeCategory.name}
-              </button>
-            )}
-          </div>
-
-          <form className="lab-search-form" onSubmit={submitSearch}>
-            <div className="lab-search-box">
-              <Search size={15} />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search theme or ticker (cat, ai, dog)…"
-                aria-label="Search Solana theme or token"
-              />
-            </div>
-            <button type="submit" className="meta-btn-secondary">
-              Search
-            </button>
-            <button
-              type="button"
-              className="meta-btn-primary"
-              onClick={handleBunchVisible}
-              disabled={tokensLoading || tokens.length === 0}
-            >
-              <Layers size={14} /> Bunch Top Coins
-            </button>
-          </form>
-        </div>
-
-        <ApiXrayInspector
-          active={xray}
-          traces={tokenTraces}
-          label={`Solana Discovery (${lane} + Holders Chart + LP Events)`}
-        />
-
-        {tokensError ? (
-          <div className="lab-error" role="alert">
-            <span>{tokensError}</span>
-            <button
-              type="button"
-              onClick={() => void loadTokens(lane, activeCategory, appliedQuery)}
-            >
-              Retry
-            </button>
-          </div>
-        ) : tokensLoading ? (
-          <div className="lab-table-skeleton" aria-busy="true">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div className="skeleton-row" key={i} />
-            ))}
-          </div>
-        ) : tokens.length === 0 ? (
-          <div className="lab-empty">
-            <p>
-              No liquid Solana pools matched that filter. Try another theme keyword or switch back
-              to Breakout Runners.
-            </p>
-          </div>
-        ) : (
-          <div className="lab-table-wrap">
-            <table className="lab-table tabular-nums">
-              <thead>
-                <tr>
-                  <th>Token</th>
-                  <th className="num">Price</th>
-                  <th className="num">24h</th>
-                  <th className="num">7d Holders</th>
-                  <th className="num">Liquidity</th>
-                  <th>Safety &amp; LP</th>
-                  <th className="num">Add</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tokens.map((t) => {
-                  const inTray = selectedMints.has(t.mint);
-                  const trayFull = !inTray && draft.items.length >= MAX_BASKET_CONSTITUENTS;
-
-                  return (
-                    <tr key={t.mint} className={inTray ? "row-selected" : ""}>
-                      <td>
-                        <div className="tok-cell">
-                          <span className="tok-avatar">
-                            {t.imageUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={t.imageUrl}
-                                alt=""
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                              />
-                            ) : (
-                              t.symbol.slice(0, 2).toUpperCase()
-                            )}
-                          </span>
-                          <div>
-                            <div className="tok-sym-row">
-                              <strong>{t.symbol}</strong>
-                              <a
-                                href={`https://www.geckoterminal.com/solana/tokens/${t.mint}?utm_source=ajeymarkets&utm_medium=referral`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="tok-ext"
-                                aria-label={`View ${t.symbol} on GeckoTerminal`}
-                                title="View on GeckoTerminal"
-                              >
-                                <ExternalLink size={12} />
-                              </a>
-                            </div>
-                            <span className="tok-name">{t.name}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="num">{formatTokenPrice(t.priceUsd)}</td>
-                      <td className="num">
-                        <PctCell value={t.priceChange24hPct ?? t.priceChange6hPct} />
-                      </td>
-                      <td className="num">
-                        {t.holderChange7dPct !== null && t.holderChange7dPct !== undefined ? (
-                          <span
-                            className={
-                              t.holderConviction === "GROWING"
-                                ? "holder-pill growing"
-                                : t.holderConviction === "BLEEDING"
-                                  ? "holder-pill bleeding"
-                                  : "holder-pill steady"
-                            }
-                            title="7-day CoinGecko holder count change"
-                          >
-                            <Users size={11} />
-                            {t.holderChange7dPct >= 0 ? "+" : ""}
-                            {t.holderChange7dPct.toFixed(1)}%
-                          </span>
-                        ) : (
-                          <span className="lab-muted">—</span>
-                        )}
-                      </td>
-                      <td className="num">{formatCompactUsd(t.liquidityUsd)}</td>
-                      <td>
-                        <div className="safety-badges-cell">
-                          <span
-                            className={`verdict-pill ${t.risk.verdict.toLowerCase()}`}
-                            title={
-                              t.risk.flags.length
-                                ? t.risk.flags.join(" · ")
-                                : "Passed revoked mint & freeze authority checks"
-                            }
-                          >
-                            {t.risk.verdict === "ADMIT" ? (
-                              <ShieldCheck size={12} />
-                            ) : (
-                              <ShieldAlert size={12} />
-                            )}
-                            {t.risk.verdict === "ADMIT" ? "SAFE" : t.risk.verdict}
-                          </span>
-                          {t.lpRugAlert && (
-                            <span
-                              className="verdict-pill reject"
-                              title={`CoinGecko LP Events detected heavy LP removal (${formatCompactUsd(t.lpNetFlowUsd)})`}
-                            >
-                              <AlertTriangle size={11} /> LP PULL
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="num">
-                        <button
-                          type="button"
-                          className={inTray ? "add-btn added" : "add-btn"}
-                          disabled={trayFull || t.risk.verdict === "REJECT"}
-                          onClick={() => onToggleToken(toDraftItem(t))}
-                        >
-                          {inTray ? (
-                            <>
-                              <Check size={13} /> Added
-                            </>
-                          ) : (
-                            <>
-                              <Plus size={13} /> Add
-                            </>
-                          )}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
+      <div className="discover-attribution-foot">
         <CoinGeckoAttribution mode="both" />
-      </section>
+      </div>
     </div>
   );
 }

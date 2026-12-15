@@ -876,4 +876,54 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
       "Spin wheel must land on 1 random meme, not autoselect 8 coins",
     );
   });
+
+  it("computeCoverflowOffset computes exact circular wraparound slots and Discover preserves drawing layout order", () => {
+    const fn = (basketState as Record<string, unknown>).computeCoverflowOffset as
+      | ((index: number, activeIndex: number, count: number) => number)
+      | undefined;
+    assert.equal(typeof fn, "function", "computeCoverflowOffset must be exported");
+
+    // 6-card ring centered at index 0 -> symmetric -2, -1, 0, +1, +2 + backstage +3
+    assert.deepEqual(
+      [0, 1, 2, 3, 4, 5].map((i) => fn!(i, 0, 6)),
+      [0, 1, 2, 3, -2, -1],
+    );
+    // Wraparound at last index 5 -> index 0 becomes right flank (+1), index 4 becomes left flank (-1)
+    assert.deepEqual(
+      [0, 1, 2, 3, 4, 5].map((i) => fn!(i, 5, 6)),
+      [1, 2, 3, -2, -1, 0],
+    );
+    // 3-card ring centered at 1 -> left (-1), center (0), right (+1)
+    assert.deepEqual(
+      [0, 1, 2].map((i) => fn!(i, 1, 3)),
+      [-1, 0, 1],
+    );
+
+    const discSrc = readFileSync("components/lab/discover-metas.tsx", "utf8");
+    const idxPos = discSrc.indexOf("<h2>Ready-to-Trade Meme Indexes</h2>");
+    const runPos = discSrc.indexOf("<h2>Breakout Runners</h2>");
+    const narPos = discSrc.indexOf("<h2>Trending Solana Narratives</h2>");
+    assert.ok(idxPos > 0 && runPos > idxPos && narPos > runPos, "Breakout Runners must sit between Ready-to-Trade Indexes and Trending Solana Narratives");
+    assert.match(discSrc, /<GlowSemiRing\s+curve="dome"/, "Upper glowy semi-ring dome must frame Breakout Runners");
+    assert.match(discSrc, /<GlowSemiRing\s+curve="cradle"/, "Lower glowy semi-ring cradle must frame carousels");
+    assert.match(discSrc, /RunnerMemeCard/, "Breakout Runners must render logo-first meme cards");
+
+    const css = readFileSync("app/globals.css", "utf8");
+    for (const cls of [
+      "coverflow-shell",
+      "coverflow-stage",
+      "coverflow-slot",
+      "glow-semiring",
+      "runners-orbital-section",
+      "runner-meme-card",
+      "runner-logo-halo",
+      "runner-add-cta",
+    ]) {
+      assert.equal(
+        new RegExp(`\\.${cls}\\b`).test(css),
+        true,
+        `Missing .${cls} style definition in app/globals.css`,
+      );
+    }
+  });
 });

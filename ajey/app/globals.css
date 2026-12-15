@@ -8432,3 +8432,698 @@ td small {
     flex: 1;
   }
 }
+
+/* ==========================================================================
+   SPOTLIGHT 3D FOCUS COVERFLOW CAROUSELS, GLOWY SEMI-RINGS & RUNNER CARDS
+   ========================================================================== */
+
+.coverflow-band {
+  margin-bottom: 10px;
+}
+
+.coverflow-shell {
+  --cf-width: 376px;
+  --cf-height: 334px;
+  --cf-step-1: 368px;
+  --cf-step-2: 656px;
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding: 6px 0 12px;
+  overflow: hidden;
+  outline: none;
+}
+
+.coverflow-shell:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(0, 229, 255, 0.55);
+}
+
+.coverflow-shell.variant-runner {
+  --cf-width: 298px;
+  --cf-height: 374px;
+  --cf-step-1: 300px;
+  --cf-step-2: 536px;
+}
+
+.coverflow-shell.variant-narrative {
+  --cf-width: 382px;
+  --cf-height: 364px;
+  --cf-step-1: 374px;
+  --cf-step-2: 662px;
+}
+
+.coverflow-stage {
+  position: relative;
+  width: 100%;
+  height: calc(var(--cf-height) + 46px);
+  perspective: 1320px;
+  transform-style: preserve-3d;
+  touch-action: pan-y;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 6%,
+    #000 94%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 6%,
+    #000 94%,
+    transparent 100%
+  );
+}
+
+.coverflow-slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--cf-width);
+  max-width: calc(100vw - 56px);
+  will-change: transform, opacity, filter;
+  transition:
+    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.coverflow-slot.slot-center {
+  transform: translate3d(-50%, -50%, 0) scale(1);
+  opacity: 1;
+  filter: none;
+  z-index: 6;
+}
+
+.coverflow-slot.slot-left {
+  transform: translate3d(calc(-50% - var(--cf-step-1)), -50%, -40px) scale(0.84) rotateY(9deg);
+  opacity: 0.78;
+  filter: blur(1.3px) brightness(0.82) saturate(0.9);
+  z-index: 4;
+  cursor: pointer;
+}
+
+.coverflow-slot.slot-right {
+  transform: translate3d(calc(-50% + var(--cf-step-1)), -50%, -40px) scale(0.84) rotateY(-9deg);
+  opacity: 0.78;
+  filter: blur(1.3px) brightness(0.82) saturate(0.9);
+  z-index: 4;
+  cursor: pointer;
+}
+
+.coverflow-slot.slot-left:hover,
+.coverflow-slot.slot-right:hover {
+  opacity: 0.94;
+  filter: blur(0.25px) brightness(0.96) saturate(1);
+}
+
+.coverflow-slot.slot-far-left {
+  transform: translate3d(calc(-50% - var(--cf-step-2)), -50%, -110px) scale(0.66) rotateY(15deg);
+  opacity: 0.28;
+  filter: blur(2.8px) brightness(0.66) saturate(0.75);
+  z-index: 2;
+  cursor: pointer;
+}
+
+.coverflow-slot.slot-far-right {
+  transform: translate3d(calc(-50% + var(--cf-step-2)), -50%, -110px) scale(0.66) rotateY(-15deg);
+  opacity: 0.28;
+  filter: blur(2.8px) brightness(0.66) saturate(0.75);
+  z-index: 2;
+  cursor: pointer;
+}
+
+.coverflow-slot.slot-hidden-left {
+  transform: translate3d(calc(-50% - var(--cf-step-2) - 160px), -50%, -160px) scale(0.54);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.16s ease, transform 0s linear 0.2s;
+}
+
+.coverflow-slot.slot-hidden-right {
+  transform: translate3d(calc(-50% + var(--cf-step-2) + 160px), -50%, -160px) scale(0.54);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.16s ease, transform 0s linear 0.2s;
+}
+
+.coverflow-focus-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border: none;
+  background: transparent;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.coverflow-focus-overlay:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: 2px;
+}
+
+.coverflow-slot .coverflow-card,
+.coverflow-card {
+  width: 100%;
+  flex: none;
+  min-height: var(--cf-height);
+  padding: 17px 18px;
+  border-radius: 16px;
+  background: linear-gradient(164deg, rgba(28, 10, 62, 0.94), rgba(11, 4, 28, 0.97));
+  border: 1px solid rgba(185, 140, 255, 0.26);
+  box-shadow: 0 16px 36px rgba(4, 1, 14, 0.65);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.coverflow-card:hover {
+  transform: none;
+}
+
+.coverflow-card.is-focused {
+  border-color: rgba(0, 229, 255, 0.62);
+  box-shadow:
+    0 20px 44px rgba(4, 1, 16, 0.78),
+    0 10px 30px -6px rgba(255, 46, 136, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.coverflow-card.narrative-card.is-focused {
+  border-color: rgba(255, 46, 136, 0.62);
+  box-shadow:
+    0 22px 46px rgba(4, 1, 16, 0.8),
+    0 12px 32px -6px rgba(0, 229, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.coverflow-card .carousel-meme-list {
+  max-height: 146px;
+}
+
+.coverflow-card .carousel-meme-list.narrative-meme-list {
+  max-height: 174px;
+}
+
+.coverflow-shell .carousel-arrow {
+  width: 40px;
+  height: 40px;
+  z-index: 10;
+  background: rgba(12, 4, 30, 0.92);
+  border: 1px solid rgba(0, 229, 255, 0.48);
+  box-shadow: 0 10px 26px rgba(4, 1, 14, 0.76);
+}
+
+.coverflow-shell .carousel-arrow.left {
+  left: max(14px, calc(50% - var(--cf-step-1) - var(--cf-width) * 0.48));
+}
+
+.coverflow-shell .carousel-arrow.right {
+  right: max(14px, calc(50% - var(--cf-step-1) - var(--cf-width) * 0.48));
+}
+
+/* Progress Dots / Counter */
+.coverflow-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.coverflow-dot {
+  width: 14px;
+  height: 7px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: rgba(185, 140, 255, 0.3);
+  transform: scaleX(0.58);
+  cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.24s ease;
+}
+
+.coverflow-dot:hover {
+  background: rgba(0, 229, 255, 0.68);
+}
+
+.coverflow-dot.active {
+  transform: scaleX(1.55);
+  background: linear-gradient(90deg, var(--pink), var(--aqua));
+  box-shadow: 0 2px 10px rgba(0, 229, 255, 0.42);
+}
+
+.coverflow-counter {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--aqua);
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(14, 5, 34, 0.85);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+}
+
+/* Loading Skeleton Trio */
+.coverflow-skeleton-trio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 18px 0;
+}
+
+.coverflow-skeleton-trio .skeleton-card {
+  border-radius: 16px;
+  background: linear-gradient(
+    110deg,
+    rgba(28, 12, 58, 0.72) 25%,
+    rgba(46, 20, 88, 0.88) 50%,
+    rgba(28, 12, 58, 0.72) 75%
+  );
+  border: 1px solid rgba(185, 140, 255, 0.18);
+}
+
+.coverflow-skeleton-trio .skeleton-card.center {
+  width: 360px;
+  height: 320px;
+}
+
+.coverflow-skeleton-trio .skeleton-card.center.tall {
+  height: 356px;
+}
+
+.coverflow-skeleton-trio.runner-skel .skeleton-card.center {
+  width: 296px;
+  height: 334px;
+}
+
+.coverflow-skeleton-trio .skeleton-card.side {
+  width: 280px;
+  height: 266px;
+  opacity: 0.55;
+}
+
+/* ==========================================================================
+   GLOWY SEMI-RING ORBITAL ARCS
+   ========================================================================== */
+
+.glow-semiring {
+  position: relative;
+  width: min(1180px, 96vw);
+  margin-left: 50%;
+  transform: translateX(-50%);
+  height: 68px;
+  pointer-events: none;
+  user-select: none;
+  overflow: visible;
+}
+
+.glow-semiring.dome {
+  margin-top: -6px;
+  margin-bottom: -18px;
+}
+
+.glow-semiring.cradle {
+  margin-top: -12px;
+  margin-bottom: 10px;
+}
+
+.glow-semiring-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+/* ==========================================================================
+   MIDDLE ORBITAL POD: BREAKOUT RUNNERS (LOGO-FIRST MEME CARDS)
+   ========================================================================== */
+
+.runners-orbital-section {
+  position: relative;
+  margin: 4px 0 22px;
+  padding: 6px 0 12px;
+  background: radial-gradient(
+    ellipse 72% 58% at 50% 54%,
+    rgba(0, 229, 255, 0.065) 0%,
+    rgba(255, 46, 136, 0.045) 45%,
+    transparent 76%
+  );
+}
+
+.runners-orbital-section.xray-outline {
+  border-top: 1px dashed rgba(0, 229, 255, 0.45);
+  border-bottom: 1px dashed rgba(0, 229, 255, 0.45);
+}
+
+.runners-orbital-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.runners-title-center {
+  text-align: center;
+  max-width: 640px;
+}
+
+.runners-title-center h2 {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+
+.runners-toolbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.runners-view-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lab-segmented.compact button {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Logo-First Breakout Runner Meme Card */
+.runner-meme-card {
+  width: 100%;
+  min-height: 336px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px 16px;
+  border-radius: 18px;
+  background: linear-gradient(168deg, rgba(28, 10, 60, 0.95), rgba(10, 3, 24, 0.98));
+  border: 1px solid rgba(185, 140, 255, 0.25);
+  box-shadow: 0 16px 34px rgba(4, 1, 14, 0.68);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.runner-meme-card.is-focused {
+  border-color: rgba(0, 229, 255, 0.58);
+  box-shadow:
+    0 20px 44px rgba(4, 1, 16, 0.8),
+    0 10px 28px -6px rgba(0, 229, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.runner-meme-card.is-in-basket {
+  border-color: rgba(25, 210, 124, 0.72);
+  box-shadow:
+    0 20px 44px rgba(4, 1, 16, 0.82),
+    0 10px 28px -6px rgba(25, 210, 124, 0.28);
+}
+
+.runner-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.runner-top-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.runner-hero-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 9px;
+}
+
+.runner-logo-halo {
+  width: 86px;
+  height: 86px;
+  padding: 4px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, rgba(0, 229, 255, 0.55), rgba(255, 46, 136, 0.5));
+  box-shadow: 0 10px 26px rgba(0, 229, 255, 0.24);
+}
+
+.runner-logo-halo.pos {
+  background: linear-gradient(145deg, rgba(25, 210, 124, 0.72), rgba(0, 229, 255, 0.55));
+  box-shadow: 0 10px 28px rgba(25, 210, 124, 0.28);
+}
+
+.runner-logo-halo.neg {
+  background: linear-gradient(145deg, rgba(255, 59, 92, 0.68), rgba(255, 46, 136, 0.48));
+  box-shadow: 0 10px 28px rgba(255, 59, 92, 0.26);
+}
+
+.runner-logo-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #100426;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.runner-logo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.runner-logo-monogram {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--aqua);
+}
+
+.runner-hero-identity {
+  min-width: 0;
+  width: 100%;
+}
+
+.runner-symbol-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.runner-symbol-line h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-token-name {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.runner-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(8, 2, 20, 0.74);
+  border: 1px solid rgba(185, 140, 255, 0.14);
+}
+
+.runner-metric-cell span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.runner-metric-cell strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-holder-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.runner-add-cta {
+  width: 100%;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #ffffff;
+  background: linear-gradient(95deg, #ff2e88, #d91c73);
+  border: 1px solid rgba(255, 120, 185, 0.45);
+  box-shadow: 0 8px 20px rgba(255, 46, 136, 0.28);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.runner-add-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(255, 46, 136, 0.42);
+}
+
+.runner-add-cta.added {
+  color: #051610;
+  background: linear-gradient(95deg, #19d27c, #00e5ff);
+  border-color: rgba(25, 210, 124, 0.72);
+  box-shadow: 0 8px 20px rgba(25, 210, 124, 0.3);
+}
+
+.runner-add-cta:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Optional Expanded All-Runners Logo-First Grid */
+.runners-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 16px;
+  padding: 6px 0 12px;
+}
+
+.discover-attribution-foot {
+  margin-top: 8px;
+}
+
+@media (max-width: 1180px) {
+  .coverflow-shell {
+    --cf-width: 340px;
+    --cf-step-1: 316px;
+    --cf-step-2: 560px;
+  }
+
+  .coverflow-shell.variant-runner {
+    --cf-width: 282px;
+    --cf-step-1: 274px;
+    --cf-step-2: 490px;
+  }
+
+  .coverflow-shell.variant-narrative {
+    --cf-width: 344px;
+    --cf-step-1: 320px;
+    --cf-step-2: 566px;
+  }
+
+  .coverflow-slot.slot-far-left,
+  .coverflow-slot.slot-far-right {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .coverflow-shell {
+    --cf-width: min(334px, 84vw);
+    --cf-height: 332px;
+    --cf-step-1: 272px;
+  }
+
+  .coverflow-shell.variant-runner {
+    --cf-width: min(286px, 82vw);
+    --cf-height: 374px;
+    --cf-step-1: 244px;
+  }
+
+  .coverflow-shell.variant-narrative {
+    --cf-width: min(336px, 84vw);
+    --cf-height: 356px;
+    --cf-step-1: 274px;
+  }
+
+  .coverflow-shell .carousel-arrow {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+  }
+
+  .coverflow-shell .carousel-arrow.left {
+    left: 6px;
+  }
+
+  .coverflow-shell .carousel-arrow.right {
+    right: 6px;
+  }
+
+  .glow-semiring {
+    height: 48px;
+  }
+
+  .glow-semiring.dome {
+    margin-bottom: -8px;
+  }
+
+  .coverflow-skeleton-trio .skeleton-card.side {
+    display: none;
+  }
+
+  .runners-toolbar {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coverflow-slot,
+  .coverflow-dot {
+    transition-duration: 0.01ms !important;
+  }
+}
