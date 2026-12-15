@@ -983,10 +983,20 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
     assert.match(shellSrc, /\/app\/dashboard/, "AppShell must link to /app/dashboard");
     assert.match(shellSrc, /logoutToLanding/, "AppShell must provide logout back to landing page");
 
-    // 7. Separate /admin console exists outside (app)
+    // 7. Separate /admin console exists outside (app) and never ghost-reconnects after Sign Out
     const adminSrc = readFileSync("components/admin/admin-portal.tsx", "utf8");
     assert.match(adminSrc, /Emergency Mint Pause/, "/admin portal must host Emergency Mint Pause");
     assert.match(adminSrc, /5 Separated Role Keys/, "/admin portal must host 5 Separated Role Keys");
+    assert.match(
+      adminSrc,
+      /if\s*\(!address\)\s*return;\s*\r?\n\s*const kind = walletKindRef\.current;\s*\r?\n\s*if\s*\(!kind\)\s*return;/,
+      "AdminPortal must skip focus/poll wallet sync after explicit Sign Out",
+    );
+    assert.equal(
+      adminSrc.includes("walletKindRef.current ?? \"Phantom\""),
+      false,
+      "AdminPortal must never fall back to Phantom reconnect when signed out",
+    );
   });
 
   it("fixes landing hero audio toggle (no restart + click video), single pink Enter app cover CTA, and Approach A dual-track How It Works", () => {

@@ -146,15 +146,19 @@ export default function AdminPortal() {
     return () => clearTimeout(t);
   }, [loadGovernance]);
 
-  // Instant Phantom account switch detection for Admin <-> Guardian handover
+  // Instant Phantom account switch detection for Admin <-> Guardian handover.
+  // Only active while a wallet session is explicitly signed in — never auto-reconnect after Sign Out.
   useEffect(() => {
-    const kind = walletKindRef.current ?? "Phantom";
+    if (!address) return;
+    const kind = walletKindRef.current;
+    if (!kind) return;
     const providers = resolveAllProvidersForKind(kind);
     if (providerRef.current && !providers.includes(providerRef.current)) {
       providers.unshift(providerRef.current);
     }
 
     const syncLive = async (allowConnect: boolean) => {
+      if (!walletKindRef.current || !addressRef.current) return;
       for (const cand of providers) {
         const key = cand.publicKey?.toString?.()?.trim() ?? "";
         if (key && key !== addressRef.current) {
@@ -168,6 +172,7 @@ export default function AdminPortal() {
       for (const cand of providers) {
         try {
           const res = await cand.connect({ onlyIfTrusted: true });
+          if (!walletKindRef.current || !addressRef.current) return;
           const key =
             (res && typeof res === "object" && "publicKey" in res
               ? res.publicKey?.toString?.()
@@ -187,6 +192,7 @@ export default function AdminPortal() {
     };
 
     const onAccountChanged = (arg?: unknown) => {
+      if (!walletKindRef.current || !addressRef.current) return;
       const parsed = extractSwitchedAccountAddress(arg, providerRef.current?.publicKey);
       if (parsed.kind === "switched") {
         addressRef.current = parsed.address;
@@ -196,8 +202,17 @@ export default function AdminPortal() {
       }
     };
 
+    const onDisconnect = () => {
+      clearSavedWalletSession();
+      providerRef.current = undefined;
+      walletKindRef.current = null;
+      addressRef.current = "";
+      setAddress("");
+    };
+
     for (const p of providers) {
       p.on?.("accountChanged", onAccountChanged);
+      p.on?.("disconnect", onDisconnect);
     }
     const onFocus = () => void syncLive(true);
     window.addEventListener("focus", onFocus);
@@ -206,7 +221,9 @@ export default function AdminPortal() {
     return () => {
       for (const p of providers) {
         p.removeListener?.("accountChanged", onAccountChanged);
+        p.removeListener?.("disconnect", onDisconnect);
         p.off?.("accountChanged", onAccountChanged);
+        p.off?.("disconnect", onDisconnect);
       }
       window.removeEventListener("focus", onFocus);
       window.clearInterval(poll);
@@ -230,15 +247,17 @@ export default function AdminPortal() {
   }
 
   async function handleDisconnect() {
+    const activeProvider = providerRef.current;
+    clearSavedWalletSession();
+    providerRef.current = undefined;
+    walletKindRef.current = null;
+    addressRef.current = "";
+    setAddress("");
     try {
-      await providerRef.current?.disconnect?.();
+      await activeProvider?.disconnect?.();
     } catch {
       // ignore
     }
-    clearSavedWalletSession();
-    addressRef.current = "";
-    walletKindRef.current = null;
-    setAddress("");
   }
 
   const signTransaction = useCallback(async <T extends SignableTx>(tx: T): Promise<T> => {
@@ -459,11 +478,20 @@ export default function AdminPortal() {
             <LogOut size={13} /> Landing
           </Link>
           {address ? (
-            <button type="button" className="wallet-button connected" onClick={() => void handleDisconnect()}>
-              <Wallet size={14} />
-              <span className="tabular-nums">{shortPk(address)}</span>
-              <span className="admin-signout-tag">Sign Out</span>
-            </button>
+            <>
+              <span className="wallet-button connected" title={`Signed in: ${address}`}>
+                <Wallet size={14} />
+                <span className="tabular-nums">{shortPk(address)}</span>
+              </span>
+              <button
+                type="button"
+                className="logout-landing-btn"
+                onClick={() => void handleDisconnect()}
+                title="Sign out of Admin Console"
+              >
+                <LogOut size={13} /> Sign Out
+              </button>
+            </>
           ) : (
             <button
               type="button"

@@ -409,6 +409,7 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     }
 
     const handleAccountChanged = (arg?: unknown) => {
+      if (!getSavedKind() && !addressRef.current) return;
       const parsed = extractSwitchedAccountAddress(arg, providerRef.current?.publicKey);
       if (parsed.kind === "switched") {
         applyWalletSwitch(parsed.address);
