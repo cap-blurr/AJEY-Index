@@ -7455,3 +7455,256 @@ td small {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==========================================================================
+   FOCUSED INSTANT SOL ZAP (/zap/[id]) & VAULT BROWSE GRID (/app/vaults)
+   ========================================================================== */
+
+.direct-zap-workspace {
+  padding-top: 18px;
+}
+
+.direct-zap-shell {
+  max-width: 536px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.direct-zap-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.direct-zap-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(185, 140, 255, 0.2);
+  background: rgba(13, 4, 32, 0.65);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.direct-zap-back:hover {
+  color: var(--ink);
+  border-color: rgba(0, 229, 255, 0.55);
+}
+
+.direct-zap-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.direct-zap-card {
+  padding: 20px;
+  border-color: rgba(255, 46, 136, 0.42);
+  background: linear-gradient(168deg, rgba(28, 10, 62, 0.94), rgba(14, 5, 34, 0.96));
+  box-shadow: 0 20px 48px rgba(5, 2, 14, 0.68);
+}
+
+.direct-zap-header {
+  margin-bottom: 14px;
+}
+
+.direct-zap-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.direct-zap-title {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  color: var(--ink);
+  margin: 0;
+}
+
+.direct-zap-price-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: var(--ink-dim);
+}
+
+.direct-zap-nav {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.direct-zap-dot {
+  opacity: 0.45;
+}
+
+.direct-zap-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.direct-zap-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.direct-zap-input {
+  width: 100%;
+  height: 52px;
+  font-size: 21px;
+  font-weight: 800;
+  padding: 0 58px 0 14px;
+}
+
+.direct-zap-unit {
+  position: absolute;
+  right: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--aqua);
+  pointer-events: none;
+}
+
+.zap-presets-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zap-presets-4 .chip {
+  width: 100%;
+  justify-content: center;
+  padding: 8px 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.direct-zap-quote-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(10, 3, 24, 0.65);
+  border: 1px solid rgba(185, 140, 255, 0.16);
+  font-size: 13px;
+}
+
+.direct-zap-quote-row strong {
+  color: var(--aqua);
+  font-weight: 800;
+}
+
+.direct-zap-cta {
+  height: 50px;
+  font-size: 15.5px;
+  margin-top: 2px;
+}
+
+/* Browse Live Vaults Directory Grid (/app/vaults) */
+.vault-browse-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.vault-browse-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  text-align: left;
+  border-radius: 13px;
+  background: rgba(18, 6, 42, 0.82);
+  border: 1px solid rgba(185, 140, 255, 0.22);
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.vault-browse-card:hover {
+  border-color: rgba(255, 46, 136, 0.62);
+  transform: translateY(-2px);
+}
+
+.vault-browse-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vault-browse-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.vault-browse-nav {
+  font-size: 15px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.vault-browse-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(185, 140, 255, 0.14);
+  font-size: 12.5px;
+}
+
+.vault-browse-metrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vault-browse-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--pink);
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .direct-zap-workspace {
+    padding-top: 10px;
+  }
+
+  .direct-zap-card {
+    padding: 16px;
+  }
+
+  .direct-zap-title {
+    font-size: 19px;
+  }
+}

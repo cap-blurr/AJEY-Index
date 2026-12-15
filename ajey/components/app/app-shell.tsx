@@ -124,6 +124,7 @@ function Logo() {
 }
 
 function channelForPath(pathname: string): string {
+  if (pathname.startsWith("/zap")) return "INSTANT SOL ZAP";
   if (pathname.startsWith("/app/create")) return "CREATE INDEX";
   if (pathname.startsWith("/app/vaults")) return "VAULTS & TRADE";
   if (pathname.startsWith("/app/leaderboards")) return "LEADERBOARDS";
@@ -746,7 +747,9 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
 
         <nav aria-label="Main navigation" className="app-primary-nav">
           {PRIMARY_NAV.map((item) => {
-            const active = pathname.startsWith(item.match);
+            const active =
+              pathname.startsWith(item.match) ||
+              (item.match === "/app/vaults" && pathname.startsWith("/zap"));
             return (
               <Link
                 key={item.href}

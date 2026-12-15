@@ -15,6 +15,14 @@ export async function GET() {
     {
       rules: [
         {
+          pathPattern: "/zap/*",
+          apiPath: "/api/actions/basket/*",
+        },
+        {
+          pathPattern: "/app/vaults/*",
+          apiPath: "/api/actions/basket/*",
+        },
+        {
           pathPattern: "/baskets/*",
           apiPath: "/api/actions/basket/*",
         },

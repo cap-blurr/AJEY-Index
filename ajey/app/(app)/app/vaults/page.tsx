@@ -25,7 +25,7 @@ export default function VaultsPage() {
       xray={xray}
       draft={basketDraft}
       onSelectVaultRoute={(vaultId) =>
-        router.replace(`/app/vaults/${encodeURIComponent(vaultId)}`, { scroll: false })
+        router.push(`/zap/${encodeURIComponent(vaultId)}`)
       }
       onConnectWallet={openWalletModal}
       signTransaction={signTransaction}

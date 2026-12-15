@@ -1,6 +1,20 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { resolveLiveVaultPreview } from "@/lib/og/vault-preview";
+import { siteUrl } from "@/lib/site";
 import VaultDetailClient from "./vault-detail-client";
+
+async function resolveRequestOrigin(): Promise<string> {
+  try {
+    const hdrs = await headers();
+    const host = hdrs.get("x-forwarded-host") ?? hdrs.get("host");
+    const proto = hdrs.get("x-forwarded-proto") ?? "https";
+    if (host) return `${proto}://${host}`;
+  } catch {
+    // static fallback
+  }
+  return siteUrl;
+}
 
 export async function generateMetadata({
   params,
@@ -9,13 +23,16 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const decodedId = decodeURIComponent(id || "");
-  const preview = await resolveLiveVaultPreview(decodedId);
+  const [preview, origin] = await Promise.all([
+    resolveLiveVaultPreview(decodedId),
+    resolveRequestOrigin(),
+  ]);
 
   const title = `${preview.name} ($${preview.symbol}) — AjeyMarkets`;
   const navStr =
     preview.navPerShareUsd !== null ? ` · $${preview.navPerShareUsd.toFixed(4)} NAV` : "";
   const description = `${preview.constituentCount} Solana memes (${preview.constituentSymbols.slice(0, 5).join(", ")})${navStr}. Zap SOL in 1 click on AjeyMarkets — ${preview.creatorFeeSplitLabel}.`;
-  const ogImageUrl = `/api/og/vault/${encodeURIComponent(decodedId)}`;
+  const ogImageUrl = `${origin}/api/og/vault/${encodeURIComponent(decodedId)}`;
 
   return {
     title,
@@ -23,6 +40,7 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
+      url: `${origin}/app/vaults/${encodeURIComponent(decodedId)}`,
       type: "website",
       siteName: "AjeyMarkets",
       images: [

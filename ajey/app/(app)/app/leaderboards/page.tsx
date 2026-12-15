@@ -16,7 +16,7 @@ export default function LeaderboardsPage() {
     <Leaderboards
       xray={xray}
       onTradeVault={(basketIdOrAddr) =>
-        router.push(`/app/vaults/${encodeURIComponent(basketIdOrAddr)}`)
+        router.push(`/zap/${encodeURIComponent(basketIdOrAddr)}`)
       }
       onRemixVault={remixLeaderboardVault}
       onOpenCreate={() => router.push("/app/create")}

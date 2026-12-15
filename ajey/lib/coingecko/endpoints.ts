@@ -1,5 +1,6 @@
+import type Coingecko from "@coingecko/coingecko-typescript";
 import { z } from "zod";
-import { cgFetch, type ApiTrace } from "./client.ts";
+import { cgSdkCall, type ApiTrace } from "./client.ts";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/coingecko/endpoints.ts is server-only.");
@@ -65,21 +66,29 @@ export type KeyUsageSummary = {
 };
 
 export async function fetchPing(): Promise<{ geckoSays: string; trace: ApiTrace }> {
-  const { data, trace } = await cgFetch<unknown>("/ping", {
-    ttlMs: 15_000,
-    source: "coingecko",
-    plan: "All",
-  });
+  const { data, trace } = await cgSdkCall<Coingecko.PingGetResponse>(
+    "/ping",
+    (sdk, reqOpts) => sdk.ping.get(reqOpts),
+    {
+      ttlMs: 15_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
   const parsed = pingSchema.parse(data);
   return { geckoSays: parsed.gecko_says, trace };
 }
 
 export async function fetchKeyUsage(): Promise<{ usage: KeyUsageSummary; trace: ApiTrace }> {
-  const { data, trace } = await cgFetch<unknown>("/key", {
-    ttlMs: 30_000,
-    source: "coingecko",
-    plan: "All",
-  });
+  const { data, trace } = await cgSdkCall<Coingecko.KeyGetResponse>(
+    "/key",
+    (sdk, reqOpts) => sdk.key.get(reqOpts),
+    {
+      ttlMs: 30_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
   const parsed = keyUsageSchema.parse(data);
   return {
     usage: {
@@ -91,6 +100,35 @@ export async function fetchKeyUsage(): Promise<{ usage: KeyUsageSummary; trace: 
     },
     trace,
   };
+}
+
+export async function fetchSimpleCoinPrices(
+  ids: string[],
+  vsCurrency = "usd",
+): Promise<{ prices: Coingecko.Simple.PriceGetResponse; trace: ApiTrace }> {
+  const cleanIds = ids.map((id) => assertCoinGeckoId(id)).join(",");
+  const sdkParams: Coingecko.Simple.PriceGetParams = {
+    ids: cleanIds,
+    vs_currencies: vsCurrency,
+    include_24hr_change: true,
+    include_24hr_vol: true,
+    include_market_cap: true,
+  };
+  const { data, trace } = await cgSdkCall<Coingecko.Simple.PriceGetResponse>(
+    "/simple/price",
+    (sdk, reqOpts) => sdk.simple.price.get(sdkParams, reqOpts),
+    {
+      params: {
+        ids: cleanIds,
+        vs_currencies: vsCurrency,
+        include_24hr_change: true,
+      },
+      ttlMs: 30_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
+  return { prices: data, trace };
 }
 
 export type OnchainSimplePrice = {
@@ -121,19 +159,28 @@ export async function fetchOnchainTokenPrices(
 
   for (const chunk of chunks) {
     const joined = chunk.join(",");
-    const { data, trace } = await cgFetch<unknown>(
-      `/onchain/simple/networks/solana/token_price/${joined}`,
-      {
-        params: {
-          include_24hr_vol: true,
-          include_24hr_price_change: true,
-          include_market_cap: true,
+    const sdkParams: Coingecko.Onchain.Simple.Networks.TokenPriceGetAddressesParams = {
+      network: "solana",
+      include_24hr_vol: true,
+      include_24hr_price_change: true,
+      include_market_cap: true,
+    };
+    const { data, trace } =
+      await cgSdkCall<Coingecko.Onchain.Simple.Networks.TokenPriceGetAddressesResponse>(
+        `/onchain/simple/networks/solana/token_price/${joined}`,
+        (sdk, reqOpts) =>
+          sdk.onchain.simple.networks.tokenPrice.getAddresses(joined, sdkParams, reqOpts),
+        {
+          params: {
+            include_24hr_vol: true,
+            include_24hr_price_change: true,
+            include_market_cap: true,
+          },
+          ttlMs: 45_000,
+          source: "geckoterminal",
+          plan: "All",
         },
-        ttlMs: 45_000,
-        source: "geckoterminal",
-        plan: "All",
-      },
-    );
+      );
     traces.push(trace);
     const parsed = simpleTokenPriceResponseSchema.parse(data);
     const attrs = parsed.data.attributes;
@@ -209,8 +256,12 @@ export async function fetchOnchainTokenInfo(
   address: string,
 ): Promise<{ info: OnchainTokenInfo; trace: ApiTrace }> {
   const mint = assertSolanaAddress(address, "mint");
-  const { data, trace } = await cgFetch<unknown>(
+  const sdkParams: Coingecko.Onchain.Networks.Tokens.InfoGetParams = {
+    network: "solana",
+  };
+  const { data, trace } = await cgSdkCall<Coingecko.Onchain.Networks.Tokens.InfoGetResponse>(
     `/onchain/networks/solana/tokens/${mint}/info`,
+    (sdk, reqOpts) => sdk.onchain.networks.tokens.info.get(mint, sdkParams, reqOpts),
     {
       ttlMs: 120_000,
       source: "geckoterminal",
@@ -293,15 +344,22 @@ export async function fetchOnchainTokensMulti(
 
   for (const chunk of chunks) {
     const joined = chunk.join(",");
-    const { data, trace } = await cgFetch<unknown>(
-      `/onchain/networks/solana/tokens/multi/${joined}`,
-      {
-        params: { include: "top_pools" },
-        ttlMs: 60_000,
-        source: "geckoterminal",
-        plan: "All",
-      },
-    );
+    const sdkParams: Coingecko.Onchain.Networks.Tokens.MultiGetAddressesParams = {
+      network: "solana",
+      include: "top_pools",
+    };
+    const { data, trace } =
+      await cgSdkCall<Coingecko.Onchain.Networks.Tokens.MultiGetAddressesResponse>(
+        `/onchain/networks/solana/tokens/multi/${joined}`,
+        (sdk, reqOpts) =>
+          sdk.onchain.networks.tokens.multi.getAddresses(joined, sdkParams, reqOpts),
+        {
+          params: { include: "top_pools" },
+          ttlMs: 60_000,
+          source: "geckoterminal",
+          plan: "All",
+        },
+      );
     traces.push(trace);
     const parsed = tokensMultiSchema.parse(data);
     for (const row of parsed.data) {
@@ -362,8 +420,13 @@ export async function fetchTokenTopHolders(
 ): Promise<{ holders: TokenHolderEntry[]; trace: ApiTrace }> {
   const mint = assertSolanaAddress(address, "mint");
   const count = Math.min(50, Math.max(1, Math.trunc(holders)));
-  const { data, trace } = await cgFetch<unknown>(
+  const sdkParams: Coingecko.Onchain.Networks.Tokens.TopHolderGetParams = {
+    network: "solana",
+    holders: String(count),
+  };
+  const { data, trace } = await cgSdkCall<Coingecko.Onchain.Networks.Tokens.TopHolderGetResponse>(
     `/onchain/networks/solana/tokens/${mint}/top_holders`,
+    (sdk, reqOpts) => sdk.onchain.networks.tokens.topHolders.get(mint, sdkParams, reqOpts),
     {
       params: { holders: count },
       ttlMs: 120_000,
@@ -421,8 +484,12 @@ export async function fetchTokenTopPools(
   address: string,
 ): Promise<{ pools: TokenPoolSummary[]; trace: ApiTrace }> {
   const mint = assertSolanaAddress(address, "mint");
-  const { data, trace } = await cgFetch<unknown>(
+  const sdkParams: Coingecko.Onchain.Networks.Tokens.PoolGetParams = {
+    network: "solana",
+  };
+  const { data, trace } = await cgSdkCall<Coingecko.Onchain.Networks.Tokens.PoolGetResponse>(
     `/onchain/networks/solana/tokens/${mint}/pools`,
+    (sdk, reqOpts) => sdk.onchain.networks.tokens.pools.get(mint, sdkParams, reqOpts),
     {
       ttlMs: 60_000,
       source: "geckoterminal",
@@ -447,40 +514,71 @@ export async function fetchTokenTopPools(
 export async function fetchTokenTopTraders(
   address: string,
   traders = 20,
-): Promise<{ data: unknown; trace: ApiTrace }> {
+): Promise<{ data: Coingecko.Onchain.Networks.Tokens.TopTraderGetResponse; trace: ApiTrace }> {
   const mint = assertSolanaAddress(address, "mint");
-  return cgFetch<unknown>(`/onchain/networks/solana/tokens/${mint}/top_traders`, {
-    params: { traders: Math.min(50, Math.max(1, Math.trunc(traders))), sort: "realized_pnl_usd_desc" },
-    ttlMs: 120_000,
-    source: "geckoterminal",
-    plan: "Analyst+",
-  });
+  const count = Math.min(50, Math.max(1, Math.trunc(traders)));
+  const sdkParams: Coingecko.Onchain.Networks.Tokens.TopTraderGetParams = {
+    network_id: "solana",
+    traders: String(count),
+    sort: "realized_pnl_usd_desc",
+  };
+  return cgSdkCall<Coingecko.Onchain.Networks.Tokens.TopTraderGetResponse>(
+    `/onchain/networks/solana/tokens/${mint}/top_traders`,
+    (sdk, reqOpts) => sdk.onchain.networks.tokens.topTraders.get(mint, sdkParams, reqOpts),
+    {
+      params: { traders: count, sort: "realized_pnl_usd_desc" },
+      ttlMs: 120_000,
+      source: "geckoterminal",
+      plan: "Analyst+",
+    },
+  );
 }
 
-export async function fetchSolanaMegafilter(params: {
-  reserveInUsdMin?: number;
-  h24VolumeUsdMin?: number;
-  poolCreatedHourMin?: number;
-  txCountMin?: number;
-  sort?: string;
-  page?: number;
-} = {}): Promise<{ data: unknown; trace: ApiTrace }> {
-  return cgFetch<unknown>("/onchain/pools/megafilter", {
-    params: {
-      networks: "solana",
-      checks: "good_gt_score",
-      include: "base_token",
-      reserve_in_usd_min: params.reserveInUsdMin ?? 25_000,
-      h24_volume_usd_min: params.h24VolumeUsdMin ?? 25_000,
-      pool_created_hour_min: params.poolCreatedHourMin ?? 24,
-      tx_count_min: params.txCountMin ?? 100,
-      sort: params.sort ?? "h24_volume_usd_desc",
-      page: params.page ?? 1,
+export type MegafilterSort = NonNullable<
+  Coingecko.Onchain.Pools.MegafilterGetParams["sort"]
+>;
+
+export async function fetchSolanaMegafilter(
+  params: {
+    reserveInUsdMin?: number;
+    h24VolumeUsdMin?: number;
+    poolCreatedHourMin?: number;
+    txCountMin?: number;
+    sort?: MegafilterSort;
+    page?: number;
+  } = {},
+): Promise<{ data: Coingecko.Onchain.Pools.MegafilterGetResponse; trace: ApiTrace }> {
+  const sdkParams: Coingecko.Onchain.Pools.MegafilterGetParams = {
+    networks: "solana",
+    checks: "good_gt_score",
+    include: "base_token",
+    reserve_in_usd_min: params.reserveInUsdMin ?? 25_000,
+    h24_volume_usd_min: params.h24VolumeUsdMin ?? 25_000,
+    pool_created_hour_min: params.poolCreatedHourMin ?? 24,
+    tx_count_min: params.txCountMin ?? 100,
+    sort: params.sort ?? "h24_volume_usd_desc",
+    page: params.page ?? 1,
+  };
+  return cgSdkCall<Coingecko.Onchain.Pools.MegafilterGetResponse>(
+    "/onchain/pools/megafilter",
+    (sdk, reqOpts) => sdk.onchain.pools.megafilter.get(sdkParams, reqOpts),
+    {
+      params: {
+        networks: sdkParams.networks,
+        checks: sdkParams.checks,
+        include: sdkParams.include,
+        reserve_in_usd_min: sdkParams.reserve_in_usd_min,
+        h24_volume_usd_min: sdkParams.h24_volume_usd_min,
+        pool_created_hour_min: sdkParams.pool_created_hour_min,
+        tx_count_min: sdkParams.tx_count_min,
+        sort: sdkParams.sort,
+        page: sdkParams.page,
+      },
+      ttlMs: 60_000,
+      source: "geckoterminal",
+      plan: "Analyst+",
     },
-    ttlMs: 60_000,
-    source: "geckoterminal",
-    plan: "Analyst+",
-  });
+  );
 }
 
 export type OhlcvBar = {
@@ -495,7 +593,9 @@ export type OhlcvBar = {
 const ohlcvSchema = z.object({
   data: z.object({
     attributes: z.object({
-      ohlcv_list: z.array(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])),
+      ohlcv_list: z.array(
+        z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()]),
+      ),
     }),
   }),
 });
@@ -506,19 +606,33 @@ export async function fetchPoolOhlcv(
   opts: { aggregate?: number; limit?: number; beforeTimestamp?: number } = {},
 ): Promise<{ bars: OhlcvBar[]; trace: ApiTrace }> {
   const pool = assertSolanaAddress(poolAddress, "pool");
-  const { data, trace } = await cgFetch<unknown>(
-    `/onchain/networks/solana/pools/${pool}/ohlcv/${timeframe}`,
-    {
-      params: {
-        aggregate: opts.aggregate ?? 1,
-        limit: Math.min(1000, opts.limit ?? 180),
-        before_timestamp: opts.beforeTimestamp,
+  const agg = String(opts.aggregate ?? 1);
+  const lim = Math.min(1000, opts.limit ?? 180);
+  const sdkParams: Coingecko.Onchain.Networks.Pools.OhlcvGetTimeframeParams = {
+    network: "solana",
+    pool_address: pool,
+    aggregate: agg,
+    limit: lim,
+    ...(opts.beforeTimestamp !== undefined
+      ? { before_timestamp: opts.beforeTimestamp }
+      : {}),
+  };
+  const { data, trace } =
+    await cgSdkCall<Coingecko.Onchain.Networks.Pools.OhlcvGetTimeframeResponse>(
+      `/onchain/networks/solana/pools/${pool}/ohlcv/${timeframe}`,
+      (sdk, reqOpts) =>
+        sdk.onchain.networks.pools.ohlcv.getTimeframe(timeframe, sdkParams, reqOpts),
+      {
+        params: {
+          aggregate: agg,
+          limit: lim,
+          before_timestamp: opts.beforeTimestamp,
+        },
+        ttlMs: 120_000,
+        source: "geckoterminal",
+        plan: "All",
       },
-      ttlMs: 120_000,
-      source: "geckoterminal",
-      plan: "All",
-    },
-  );
+    );
   const parsed = ohlcvSchema.parse(data);
   const bars = parsed.data.attributes.ohlcv_list
     .map(([timestamp, open, high, low, close, volumeUsd]) => ({
@@ -533,72 +647,131 @@ export async function fetchPoolOhlcv(
   return { bars, trace };
 }
 
-export async function fetchWalletBalances(wallet: string): Promise<{ data: unknown; trace: ApiTrace }> {
+export async function fetchWalletBalances(
+  wallet: string,
+): Promise<{ data: Coingecko.Onchain.Wallets.BalanceGetResponse; trace: ApiTrace }> {
   const addr = assertSolanaAddress(wallet, "wallet");
-  return cgFetch<unknown>(`/onchain/wallets/${addr}/balances`, {
-    params: { networks: "solana" },
-    ttlMs: 30_000,
-    source: "geckoterminal",
-    plan: "Analyst+",
-  });
+  const sdkParams: Coingecko.Onchain.Wallets.BalanceGetParams = {
+    networks: "solana",
+  };
+  return cgSdkCall<Coingecko.Onchain.Wallets.BalanceGetResponse>(
+    `/onchain/wallets/${addr}/balances`,
+    (sdk, reqOpts) => sdk.onchain.wallets.balances.get(addr, sdkParams, reqOpts),
+    {
+      params: { networks: "solana" },
+      ttlMs: 30_000,
+      source: "geckoterminal",
+      plan: "Analyst+",
+    },
+  );
 }
 
-export async function fetchWalletPnl(wallet: string): Promise<{ data: unknown; trace: ApiTrace }> {
+export async function fetchWalletPnl(
+  wallet: string,
+): Promise<{ data: Coingecko.Onchain.Wallets.PnlGetResponse; trace: ApiTrace }> {
   const addr = assertSolanaAddress(wallet, "wallet");
-  return cgFetch<unknown>(`/onchain/wallets/${addr}/pnl`, {
-    params: { networks: "solana", sort: "total_buy_usd_desc", per_page: 50 },
-    ttlMs: 45_000,
-    source: "geckoterminal",
-    plan: "Analyst+",
-  });
+  const sdkParams: Coingecko.Onchain.Wallets.PnlGetParams = {
+    networks: "solana",
+    sort: "total_buy_usd_desc",
+    per_page: 50,
+  };
+  return cgSdkCall<Coingecko.Onchain.Wallets.PnlGetResponse>(
+    `/onchain/wallets/${addr}/pnl`,
+    (sdk, reqOpts) => sdk.onchain.wallets.pnl.get(addr, sdkParams, reqOpts),
+    {
+      params: { networks: "solana", sort: "total_buy_usd_desc", per_page: 50 },
+      ttlMs: 45_000,
+      source: "geckoterminal",
+      plan: "Analyst+",
+    },
+  );
 }
 
-export async function fetchWalletTrades(wallet: string): Promise<{ data: unknown; trace: ApiTrace }> {
+export async function fetchWalletTrades(
+  wallet: string,
+): Promise<{ data: Coingecko.Onchain.Networks.Wallets.TradeGetResponse; trace: ApiTrace }> {
   const addr = assertSolanaAddress(wallet, "wallet");
-  return cgFetch<unknown>(`/onchain/networks/solana/wallets/${addr}/trades`, {
-    ttlMs: 45_000,
-    source: "geckoterminal",
-    plan: "Analyst+",
-  });
+  const sdkParams: Coingecko.Onchain.Networks.Wallets.TradeGetParams = {
+    network: "solana",
+  };
+  return cgSdkCall<Coingecko.Onchain.Networks.Wallets.TradeGetResponse>(
+    `/onchain/networks/solana/wallets/${addr}/trades`,
+    (sdk, reqOpts) => sdk.onchain.networks.wallets.trades.get(addr, sdkParams, reqOpts),
+    {
+      ttlMs: 45_000,
+      source: "geckoterminal",
+      plan: "Analyst+",
+    },
+  );
 }
 
-export async function fetchRwaMarkets(): Promise<{ data: unknown; trace: ApiTrace }> {
-  return cgFetch<unknown>("/rwas/markets", {
-    params: { vs_currency: "usd", per_page: 100 },
-    ttlMs: 120_000,
-    source: "coingecko",
-    plan: "All",
-  });
+export async function fetchRwaMarkets(): Promise<{
+  data: Coingecko.Rwas.RwaGetMarketsResponse;
+  trace: ApiTrace;
+}> {
+  const sdkParams: Coingecko.Rwas.RwaGetMarketsParams = {
+    per_page: 100,
+  };
+  return cgSdkCall<Coingecko.Rwas.RwaGetMarketsResponse>(
+    "/rwas/markets",
+    (sdk, reqOpts) => sdk.rwas.getMarkets(sdkParams, reqOpts),
+    {
+      params: { per_page: 100 },
+      ttlMs: 120_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
 }
 
-export async function fetchRwaById(id: string): Promise<{ data: unknown; trace: ApiTrace }> {
+export async function fetchRwaById(
+  id: string,
+): Promise<{ data: Coingecko.Rwas.RwaGetIDResponse; trace: ApiTrace }> {
   const safeId = assertCoinGeckoId(id);
-  return cgFetch<unknown>(`/rwas/${safeId}`, {
-    ttlMs: 120_000,
-    source: "coingecko",
-    plan: "All",
-  });
+  return cgSdkCall<Coingecko.Rwas.RwaGetIDResponse>(
+    `/rwas/${safeId}`,
+    (sdk, reqOpts) => sdk.rwas.getID(safeId, undefined, reqOpts),
+    {
+      ttlMs: 120_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
 }
 
 export async function fetchRwaMarketChart(
   id: string,
   days = 90,
-): Promise<{ data: unknown; trace: ApiTrace }> {
+): Promise<{ data: Coingecko.Rwas.MarketChartGetResponse; trace: ApiTrace }> {
   const safeId = assertCoinGeckoId(id);
-  return cgFetch<unknown>(`/rwas/${safeId}/market_chart`, {
-    params: { vs_currency: "usd", days },
-    ttlMs: 300_000,
-    source: "coingecko",
-    plan: "All",
-  });
+  const sdkParams: Coingecko.Rwas.MarketChartGetParams = {
+    days: String(days),
+  };
+  return cgSdkCall<Coingecko.Rwas.MarketChartGetResponse>(
+    `/rwas/${safeId}/market_chart`,
+    (sdk, reqOpts) => sdk.rwas.marketChart.get(safeId, sdkParams, reqOpts),
+    {
+      params: { days },
+      ttlMs: 300_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
 }
 
-export async function fetchDerivativesUnderlyings(): Promise<{ data: unknown; trace: ApiTrace }> {
-  return cgFetch<unknown>("/derivatives/underlyings", {
-    ttlMs: 60_000,
-    source: "coingecko",
-    plan: "Analyst+",
-  });
+export async function fetchDerivativesUnderlyings(): Promise<{
+  data: Coingecko.Derivatives.UnderlyingGetResponse;
+  trace: ApiTrace;
+}> {
+  return cgSdkCall<Coingecko.Derivatives.UnderlyingGetResponse>(
+    "/derivatives/underlyings",
+    (sdk, reqOpts) => sdk.derivatives.underlyings.get(undefined, reqOpts),
+    {
+      ttlMs: 60_000,
+      source: "coingecko",
+      plan: "Analyst+",
+    },
+  );
 }
 
 export type OnchainCategoryRow = {
@@ -651,12 +824,21 @@ export async function fetchOnchainCategories(
   sort: CategorySort = "h6_volume_percentage_desc",
   page = 1,
 ): Promise<{ categories: OnchainCategoryRow[]; trace: ApiTrace }> {
-  const { data, trace } = await cgFetch<unknown>("/onchain/categories", {
-    params: { sort, page: Math.max(1, Math.trunc(page)) },
-    ttlMs: 90_000,
-    source: "geckoterminal",
-    plan: "Analyst+",
-  });
+  const safePage = Math.max(1, Math.trunc(page));
+  const sdkParams: Coingecko.Onchain.CategoryGetParams = {
+    sort,
+    page: safePage,
+  };
+  const { data, trace } = await cgSdkCall<Coingecko.Onchain.CategoryGetResponse>(
+    "/onchain/categories",
+    (sdk, reqOpts) => sdk.onchain.categories.get(sdkParams, reqOpts),
+    {
+      params: { sort, page: safePage },
+      ttlMs: 90_000,
+      source: "geckoterminal",
+      plan: "Analyst+",
+    },
+  );
   const parsed = onchainCategoriesSchema.parse(data);
   return {
     categories: parsed.data.map((row) => ({
@@ -679,61 +861,109 @@ export async function fetchOnchainCategories(
 export async function fetchCategoryPools(
   categoryId: string,
   opts: { page?: number; sort?: "h24_volume_usd_desc" | "h6_trending" | "h1_trending" } = {},
-): Promise<{ data: unknown; trace: ApiTrace }> {
+): Promise<{ data: Coingecko.Onchain.CategoryGetPoolsResponse; trace: ApiTrace }> {
   const safeId = assertCoinGeckoId(categoryId);
-  return cgFetch<unknown>(`/onchain/categories/${safeId}/pools`, {
-    params: {
-      include: "base_token,network",
-      sort: opts.sort ?? "h24_volume_usd_desc",
-      page: Math.max(1, Math.trunc(opts.page ?? 1)),
+  const safePage = Math.max(1, Math.trunc(opts.page ?? 1));
+  const sort = opts.sort ?? "h24_volume_usd_desc";
+  const sdkParams: Coingecko.Onchain.CategoryGetPoolsParams = {
+    include: "base_token,network",
+    sort,
+    page: safePage,
+  };
+  return cgSdkCall<Coingecko.Onchain.CategoryGetPoolsResponse>(
+    `/onchain/categories/${safeId}/pools`,
+    (sdk, reqOpts) => sdk.onchain.categories.getPools(safeId, sdkParams, reqOpts),
+    {
+      params: {
+        include: "base_token,network",
+        sort,
+        page: safePage,
+      },
+      ttlMs: 60_000,
+      source: "geckoterminal",
+      plan: "Analyst+",
     },
-    ttlMs: 60_000,
-    source: "geckoterminal",
-    plan: "Analyst+",
-  });
+  );
 }
 
 export async function fetchSolanaTrendingPools(
   page = 1,
-): Promise<{ data: unknown; trace: ApiTrace }> {
-  return cgFetch<unknown>("/onchain/networks/solana/trending_pools", {
-    params: { include: "base_token", page: Math.max(1, Math.trunc(page)) },
-    ttlMs: 45_000,
-    source: "geckoterminal",
-    plan: "All",
-  });
+): Promise<{
+  data: Coingecko.Onchain.Networks.TrendingPoolGetNetworkResponse;
+  trace: ApiTrace;
+}> {
+  const safePage = Math.max(1, Math.trunc(page));
+  const sdkParams: Coingecko.Onchain.Networks.TrendingPoolGetNetworkParams = {
+    include: "base_token",
+    page: safePage,
+  };
+  return cgSdkCall<Coingecko.Onchain.Networks.TrendingPoolGetNetworkResponse>(
+    "/onchain/networks/solana/trending_pools",
+    (sdk, reqOpts) =>
+      sdk.onchain.networks.trendingPools.getNetwork("solana", sdkParams, reqOpts),
+    {
+      params: { include: "base_token", page: safePage },
+      ttlMs: 45_000,
+      source: "geckoterminal",
+      plan: "All",
+    },
+  );
 }
 
 export async function fetchSolanaNewPools(
   page = 1,
-): Promise<{ data: unknown; trace: ApiTrace }> {
-  return cgFetch<unknown>("/onchain/networks/solana/new_pools", {
-    params: { include: "base_token", page: Math.max(1, Math.trunc(page)) },
-    ttlMs: 45_000,
-    source: "geckoterminal",
-    plan: "All",
-  });
+): Promise<{
+  data: Coingecko.Onchain.Networks.NewPoolGetNetworkResponse;
+  trace: ApiTrace;
+}> {
+  const safePage = Math.max(1, Math.trunc(page));
+  const sdkParams: Coingecko.Onchain.Networks.NewPoolGetNetworkParams = {
+    include: "base_token",
+    page: safePage,
+  };
+  return cgSdkCall<Coingecko.Onchain.Networks.NewPoolGetNetworkResponse>(
+    "/onchain/networks/solana/new_pools",
+    (sdk, reqOpts) =>
+      sdk.onchain.networks.newPools.getNetwork("solana", sdkParams, reqOpts),
+    {
+      params: { include: "base_token", page: safePage },
+      ttlMs: 45_000,
+      source: "geckoterminal",
+      plan: "All",
+    },
+  );
 }
 
 export async function searchSolanaPools(
   query: string,
   page = 1,
-): Promise<{ data: unknown; trace: ApiTrace }> {
+): Promise<{ data: Coingecko.Onchain.Search.PoolGetResponse; trace: ApiTrace }> {
   const clean = query.trim().slice(0, 80);
   if (!clean) {
     throw new Error("Search query is empty");
   }
-  return cgFetch<unknown>("/onchain/search/pools", {
-    params: {
-      query: clean,
-      network: "solana",
-      include: "base_token",
-      page: Math.max(1, Math.trunc(page)),
+  const safePage = Math.max(1, Math.trunc(page));
+  const sdkParams: Coingecko.Onchain.Search.PoolGetParams = {
+    query: clean,
+    network: "solana",
+    include: "base_token",
+    page: safePage,
+  };
+  return cgSdkCall<Coingecko.Onchain.Search.PoolGetResponse>(
+    "/onchain/search/pools",
+    (sdk, reqOpts) => sdk.onchain.search.pools.get(sdkParams, reqOpts),
+    {
+      params: {
+        query: clean,
+        network: "solana",
+        include: "base_token",
+        page: safePage,
+      },
+      ttlMs: 60_000,
+      source: "geckoterminal",
+      plan: "All",
     },
-    ttlMs: 60_000,
-    source: "geckoterminal",
-    plan: "All",
-  });
+  );
 }
 
 export async function fetchCoinMarketChartById(
@@ -741,12 +971,21 @@ export async function fetchCoinMarketChartById(
   days = 90,
 ): Promise<{ prices: Array<{ timestamp: number; close: number }>; trace: ApiTrace }> {
   const safeId = assertCoinGeckoId(coinId);
-  const { data, trace } = await cgFetch<unknown>(`/coins/${safeId}/market_chart`, {
-    params: { vs_currency: "usd", days: Math.min(365, Math.max(1, Math.trunc(days))) },
-    ttlMs: 300_000,
-    source: "coingecko",
-    plan: "All",
-  });
+  const safeDays = Math.min(365, Math.max(1, Math.trunc(days)));
+  const sdkParams: Coingecko.Coins.MarketChartGetParams = {
+    vs_currency: "usd",
+    days: String(safeDays),
+  };
+  const { data, trace } = await cgSdkCall<Coingecko.Coins.MarketChartGetResponse>(
+    `/coins/${safeId}/market_chart`,
+    (sdk, reqOpts) => sdk.coins.marketChart.get(safeId, sdkParams, reqOpts),
+    {
+      params: { vs_currency: "usd", days: safeDays },
+      ttlMs: 300_000,
+      source: "coingecko",
+      plan: "All",
+    },
+  );
   const schema = z.object({
     prices: z.array(z.tuple([z.number(), z.number()])).default([]),
   });
@@ -759,4 +998,3 @@ export async function fetchCoinMarketChartById(
     trace,
   };
 }
-

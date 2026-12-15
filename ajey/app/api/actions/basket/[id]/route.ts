@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Connection, PublicKey } from "@solana/web3.js";
 import registryJson from "@/config/devnet-v2.json";
-import { getCoinGeckoSdk, isCoinGeckoConfigured } from "@/lib/coingecko/client";
-import { fetchOnchainTokenPrices } from "@/lib/coingecko/endpoints";
+import { CoinGeckoUpstreamError, isCoinGeckoConfigured } from "@/lib/coingecko/client";
+import { fetchOnchainTokenPrices, fetchSimpleCoinPrices } from "@/lib/coingecko/endpoints";
 import {
   DEVNET_GENESIS_HASH,
   K_ONE,
@@ -67,14 +67,13 @@ function resolveBasketAddress(idParam: string): {
 async function fetchSolUsdPrice(): Promise<number> {
   if (!isCoinGeckoConfigured()) return 155;
   try {
-    const cg = getCoinGeckoSdk();
-    const res = (await cg.simple.price.get({
-      ids: "solana",
-      vs_currencies: "usd",
-    })) as { solana?: { usd?: number } };
-    const px = Number(res?.solana?.usd ?? 0);
+    const { prices } = await fetchSimpleCoinPrices(["solana"]);
+    const px = Number(prices?.solana?.usd ?? 0);
     return Number.isFinite(px) && px > 1 ? px : 155;
-  } catch {
+  } catch (err) {
+    if (err instanceof CoinGeckoUpstreamError) {
+      return 155;
+    }
     return 155;
   }
 }

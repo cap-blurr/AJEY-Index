@@ -14,13 +14,14 @@ import registryJson from "@/config/devnet-v2.json";
 import cult20Audit from "@/docs/hackathon/cult20-audit.json";
 import { loadOperatorKeypair } from "@/lib/server/devnet-operator";
 import {
-  getCoinGeckoSdk,
+  CoinGeckoUpstreamError,
   isCoinGeckoConfigured,
   type ApiTrace,
 } from "@/lib/coingecko/client";
 import {
   fetchOnchainTokenPrices,
   fetchOnchainTokensMulti,
+  fetchSimpleCoinPrices,
 } from "@/lib/coingecko/endpoints";
 import { getStarterMetaBySymbol, resolveBasketRouteId } from "@/lib/starter-indexes";
 import {
@@ -53,18 +54,20 @@ export const dynamic = "force-dynamic";
 
 const registry = registryJson as V2DeploymentRegistry;
 
-async function fetchLiveSolPriceUsd(): Promise<number> {
-  if (!isCoinGeckoConfigured()) return 155;
+async function fetchLiveSolPriceUsd(): Promise<{ priceUsd: number; trace: ApiTrace | null }> {
+  if (!isCoinGeckoConfigured()) return { priceUsd: 155, trace: null };
   try {
-    const cg = getCoinGeckoSdk();
-    const res = (await cg.simple.price.get({
-      ids: "solana",
-      vs_currencies: "usd",
-    })) as { solana?: { usd?: number } };
-    const px = Number(res?.solana?.usd ?? 0);
-    return Number.isFinite(px) && px > 1 ? px : 155;
-  } catch {
-    return 155;
+    const { prices, trace } = await fetchSimpleCoinPrices(["solana"]);
+    const px = Number(prices?.solana?.usd ?? 0);
+    return {
+      priceUsd: Number.isFinite(px) && px > 1 ? px : 155,
+      trace,
+    };
+  } catch (err) {
+    if (err instanceof CoinGeckoUpstreamError) {
+      return { priceUsd: 155, trace: null };
+    }
+    return { priceUsd: 155, trace: null };
   }
 }
 
@@ -86,7 +89,7 @@ export async function GET(req: NextRequest) {
     const configPda = deriveConfigPda();
     const governancePda = deriveGovernancePda();
 
-    const [configAcc, govAcc, progBasketAccs, solPriceUsd] = await Promise.all([
+    const [configAcc, govAcc, progBasketAccs, solQuote] = await Promise.all([
       connection.getAccountInfo(configPda),
       connection.getAccountInfo(governancePda),
       connection.getProgramAccounts(VAULT_V2_PROGRAM_ID, {
@@ -102,7 +105,8 @@ export async function GET(req: NextRequest) {
       fetchLiveSolPriceUsd(),
     ]);
 
-    const xrayTraces: ApiTrace[] = [];
+    const solPriceUsd = solQuote.priceUsd;
+    const xrayTraces: ApiTrace[] = solQuote.trace ? [solQuote.trace] : [];
 
     if (!configAcc) {
       const auditRows = cult20Audit.constituents ?? [];

@@ -701,4 +701,83 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
     assert.equal(middleOnly.weightedIndexReturnPct, 5);
     assert.equal(middleOnly.singleCoinMedianReturnPct, 5);
   });
+
+  it("enforces pure @coingecko/coingecko-typescript SDK usage without raw fetch or manual retry loops", () => {
+    const cgClientSrc = readFileSync("lib/coingecko/client.ts", "utf8");
+    const cgEndpointsSrc = readFileSync("lib/coingecko/endpoints.ts", "utf8");
+
+    assert.equal(
+      /\bfetch\s*\(/.test(cgClientSrc),
+      false,
+      "lib/coingecko/client.ts must use @coingecko/coingecko-typescript SDK, never raw fetch()",
+    );
+    assert.equal(
+      /\bfetch\s*\(/.test(cgEndpointsSrc),
+      false,
+      "lib/coingecko/endpoints.ts must use @coingecko/coingecko-typescript SDK, never raw fetch()",
+    );
+    assert.match(
+      cgClientSrc,
+      /maxRetries\s*:/,
+      "Coingecko SDK client must configure built-in maxRetries instead of manual retry loops",
+    );
+    assert.match(cgClientSrc, /Coingecko\.RateLimitError/, "Must catch Coingecko.RateLimitError");
+    assert.match(cgClientSrc, /Coingecko\.NotFoundError/, "Must catch Coingecko.NotFoundError");
+    assert.match(cgClientSrc, /Coingecko\.APIError/, "Must catch Coingecko.APIError");
+    assert.match(
+      cgEndpointsSrc,
+      /onchain\.networks\.pools\.ohlcv\.getTimeframe/,
+      "endpoints.ts must invoke exact verified Coingecko SDK methods",
+    );
+  });
+
+  it("eliminates dead dial.to links and maps /zap/* and /app/vaults/* in actions.json for native X cards + Blinks", () => {
+    for (const file of [
+      "components/lab/compose-studio.tsx",
+      "components/lab/vault-desk.tsx",
+      "lib/starter-indexes.ts",
+    ]) {
+      const src = readFileSync(file, "utf8");
+      assert.equal(
+        src.includes("dial.to"),
+        false,
+        `${file} must never generate paused third-party dial.to links`,
+      );
+    }
+
+    const actionsJsonSrc = readFileSync("app/actions.json/route.ts", "utf8");
+    assert.match(actionsJsonSrc, /\/zap\/\*/, "actions.json must map /zap/* to /api/actions/basket/*");
+    assert.match(
+      actionsJsonSrc,
+      /\/app\/vaults\/\*/,
+      "actions.json must map /app/vaults/* to /api/actions/basket/*",
+    );
+
+    const zapPageSrc = readFileSync("app/(app)/zap/[id]/page.tsx", "utf8");
+    assert.match(
+      zapPageSrc,
+      /export\s+async\s+function\s+generateMetadata/,
+      "/zap/[id] page must export SSR generateMetadata for X/Twitter summary_large_image cards",
+    );
+
+    assert.equal(
+      starterLib.buildVaultSharePermalink("https://ajeymarkets.vercel.app", "catcbl"),
+      "https://ajeymarkets.vercel.app/zap/catcbl",
+      "buildVaultSharePermalink must output clean /zap/<id> link",
+    );
+
+    const css = readFileSync("app/globals.css", "utf8");
+    for (const cls of [
+      "direct-zap-shell",
+      "direct-zap-card",
+      "zap-presets-4",
+      "vault-browse-grid",
+    ]) {
+      assert.equal(
+        new RegExp(`\\.${cls}\\b`).test(css),
+        true,
+        `Missing .${cls} style definition in app/globals.css`,
+      );
+    }
+  });
 });

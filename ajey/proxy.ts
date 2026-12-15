@@ -21,12 +21,12 @@ export function proxy(request: NextRequest) {
   const pathname = url.pathname;
   const host = (request.headers.get("host") ?? "").toLowerCase();
 
-  // Backward-compatible redirect: /app?vault=CATCBL -> /app/vaults/CATCBL
+  // Backward-compatible redirect: /app?vault=CATCBL -> /zap/CATCBL
   if (pathname === "/app" || pathname === "/app/") {
     const vault = url.searchParams.get("vault")?.trim();
     if (vault) {
       const target = url.clone();
-      target.pathname = `/app/vaults/${encodeURIComponent(vault)}`;
+      target.pathname = `/zap/${encodeURIComponent(vault)}`;
       target.searchParams.delete("vault");
       return NextResponse.redirect(target);
     }
@@ -42,7 +42,7 @@ export function proxy(request: NextRequest) {
     const vault = url.searchParams.get("vault")?.trim();
     const rewriteUrl = url.clone();
     rewriteUrl.pathname = vault
-      ? `/app/vaults/${encodeURIComponent(vault)}`
+      ? `/zap/${encodeURIComponent(vault)}`
       : "/app/discover";
     rewriteUrl.searchParams.delete("vault");
     return NextResponse.rewrite(rewriteUrl);

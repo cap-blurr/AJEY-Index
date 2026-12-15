@@ -52,9 +52,7 @@ export async function GET(req: NextRequest) {
     ]);
     traces.push(balRes.trace, pnlRes.trace);
 
-    const balAttrs =
-      ((balRes.data as { data?: { attributes?: Record<string, unknown> } })?.data?.attributes ??
-        {}) as Record<string, unknown>;
+    const balAttrs = (balRes.data.data?.attributes ?? {}) as unknown as Record<string, unknown>;
     const rawBalances = Array.isArray(balAttrs.balances)
       ? (balAttrs.balances as Array<Record<string, unknown>>)
       : [];
@@ -132,9 +130,7 @@ export async function GET(req: NextRequest) {
         : 0;
 
     // Parse PnL stats
-    const pnlAttrs =
-      ((pnlRes.data as { data?: { attributes?: Record<string, unknown> } })?.data?.attributes ??
-        {}) as Record<string, unknown>;
+    const pnlAttrs = (pnlRes.data.data?.attributes ?? {}) as unknown as Record<string, unknown>;
     const rawStats = Array.isArray(pnlAttrs.token_stats)
       ? (pnlAttrs.token_stats as Array<Record<string, unknown>>)
       : [];

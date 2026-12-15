@@ -181,7 +181,7 @@ export function resolveBasketRouteId(params: {
 }
 
 export function buildVaultSharePermalink(origin: string, vaultIdOrSymbol: string): string {
-  return `${origin}/app/vaults/${encodeURIComponent(vaultIdOrSymbol)}`;
+  return `${origin}/zap/${encodeURIComponent(vaultIdOrSymbol)}`;
 }
 
 export function buildVaultXShareUrl(params: {
@@ -191,6 +191,6 @@ export function buildVaultXShareUrl(params: {
   creatorFeePct?: number;
   permalink: string;
 }): string {
-  const text = `Just bundled ${params.constituentCount} live Solana memes into ${params.name} ($${params.symbol}) on AjeyMarkets — earning ${params.creatorFeePct ?? 60}% creator fee share on every mint & Zap.\n\nDon't pick one meme. Own the whole pool:`;
+  const text = `Just bundled ${params.constituentCount} live Solana memes into ${params.name} ($${params.symbol}) on AjeyMarkets — earning ${params.creatorFeePct ?? 60}% creator fee share on every mint & Zap.\n\n1-click SOL Zap:`;
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(params.permalink)}`;
 }

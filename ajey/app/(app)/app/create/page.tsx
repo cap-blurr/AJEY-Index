@@ -34,7 +34,7 @@ export default function CreatePage() {
       onLoadStarterPack={loadStarterPackIntoTray}
       onOpenVaults={(focusAddr) =>
         router.push(
-          focusAddr ? `/app/vaults/${encodeURIComponent(focusAddr)}` : "/app/vaults",
+          focusAddr ? `/zap/${encodeURIComponent(focusAddr)}` : "/app/vaults",
         )
       }
       onOpenLeaderboards={() => router.push("/app/leaderboards")}

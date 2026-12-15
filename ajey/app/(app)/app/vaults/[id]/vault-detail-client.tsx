@@ -30,8 +30,9 @@ export default function VaultDetailClient({
       draft={basketDraft}
       focusVaultQuery={focusVaultQuery}
       onSelectVaultRoute={(vaultId) =>
-        router.replace(`/app/vaults/${encodeURIComponent(vaultId)}`, { scroll: false })
+        router.replace(`/zap/${encodeURIComponent(vaultId)}`, { scroll: false })
       }
+      onBrowseAllVaults={() => router.push("/app/vaults")}
       onConnectWallet={openWalletModal}
       signTransaction={signTransaction}
       onOpenLegacyLending={() => router.push("/app/sandbox?tab=v1")}

@@ -33,7 +33,7 @@ export default function DiscoverPage() {
         onLoadCult20={loadCult20IntoTray}
         onLoadStarterPack={loadStarterPackIntoTray}
         onTradeStarterSymbol={(symbol) =>
-          router.push(`/app/vaults/${encodeURIComponent(symbol)}`)
+          router.push(`/zap/${encodeURIComponent(symbol.toLowerCase())}`)
         }
         onNotify={notify}
       />

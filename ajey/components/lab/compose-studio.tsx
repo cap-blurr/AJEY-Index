@@ -580,7 +580,7 @@ export default function ComposeStudio({
   const [deployBusy, setDeployBusy] = useState("");
   const [deployError, setDeployError] = useState("");
   const [launchedReceipt, setLaunchedReceipt] = useState<LaunchedVaultReceipt | null>(null);
-  const [copiedKind, setCopiedKind] = useState<"link" | "blink" | null>(null);
+  const [copiedKind, setCopiedKind] = useState<"link" | null>(null);
 
   const submittingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -1173,7 +1173,7 @@ export default function ComposeStudio({
                   className="meta-btn-primary"
                   onClick={() => onOpenVaults(launchedReceipt.basketPda)}
                 >
-                  <Zap size={14} /> Buy / Zap SOL into ${launchedReceipt.symbol}
+                  <Zap size={14} /> Zap SOL into ${launchedReceipt.symbol}
                 </button>
                 <button
                   type="button"
@@ -1185,12 +1185,12 @@ export default function ComposeStudio({
                     );
                     void navigator.clipboard.writeText(link);
                     setCopiedKind("link");
-                    onNotify("Copied shareable vault link with social preview card!");
+                    onNotify("Copied Instant Zap & Solana Blink link!");
                     setTimeout(() => setCopiedKind(null), 2200);
                   }}
                 >
                   {copiedKind === "link" ? <Check size={14} /> : <Copy size={14} />}
-                  {copiedKind === "link" ? "Link Copied!" : "Copy Share Link"}
+                  {copiedKind === "link" ? "Link Copied!" : "Copy Zap & Blink Link"}
                 </button>
                 <button
                   type="button"
@@ -1216,21 +1216,6 @@ export default function ComposeStudio({
                 </button>
                 <button
                   type="button"
-                  className="meta-btn-secondary"
-                  onClick={() => {
-                    const actionUrl = `${window.location.origin}/api/actions/basket/${launchedReceipt.basketPda}`;
-                    const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}&cluster=devnet`;
-                    void navigator.clipboard.writeText(blinkUrl);
-                    setCopiedKind("blink");
-                    onNotify("Copied Solana Blink! Followers can Zap SOL straight from X/Dialect.");
-                    setTimeout(() => setCopiedKind(null), 2200);
-                  }}
-                >
-                  {copiedKind === "blink" ? <Check size={14} /> : <Sparkles size={14} />}
-                  {copiedKind === "blink" ? "Blink Copied!" : "Copy Solana Blink"}
-                </button>
-                <button
-                  type="button"
                   className="lab-btn-ghost compact"
                   onClick={onOpenLeaderboards}
                 >
@@ -1238,9 +1223,9 @@ export default function ComposeStudio({
                 </button>
               </div>
               <p className="blink-explainer-line">
-                <strong>Share Link</strong> embeds the preview card on X, Telegram &amp; Discord.{" "}
-                <strong>Solana Blink</strong> turns your post into an interactive 1-click SOL buy
-                widget inside X &amp; Phantom.
+                One <code>/zap/{launchedReceipt.basketPda.slice(0, 6)}…</code> link embeds your
+                live preview card on X, opens direct 1-click SOL Zap on mobile &amp; web, and
+                unfurls as a native Solana Blink via <code>actions.json</code>.
               </p>
             </div>
 

@@ -5,6 +5,8 @@ import { Buffer } from "buffer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -78,6 +80,7 @@ type Props = {
   draft: BasketDraft;
   focusVaultQuery?: string;
   onSelectVaultRoute?: (vaultId: string) => void;
+  onBrowseAllVaults?: () => void;
   onConnectWallet: () => void;
   signTransaction: <T extends SignableTx>(tx: T) => Promise<T>;
   onOpenLegacyLending?: () => void;
@@ -255,6 +258,7 @@ export default function VaultDesk({
   draft,
   focusVaultQuery,
   onSelectVaultRoute,
+  onBrowseAllVaults,
   onConnectWallet,
   signTransaction,
   onNotify,
@@ -271,7 +275,6 @@ export default function VaultDesk({
   const [loading, setLoading] = useState(true);
   const [busyPhase, setBusyPhase] = useState("");
   const [error, setError] = useState("");
-  const [copiedBlink, setCopiedBlink] = useState(false);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [txLog, setTxLog] = useState<TxJournalItem[]>([]);
@@ -1187,22 +1190,12 @@ export default function VaultDesk({
     }
   }
 
-  function copyBlinkLink() {
-    if (!selectedBasket) return;
-    const actionUrl = `${window.location.origin}/api/actions/basket/${selectedBasket.id}`;
-    const blinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}&cluster=devnet`;
-    void navigator.clipboard.writeText(blinkUrl);
-    setCopiedBlink(true);
-    onNotify(`Copied Solana Blink URL for ${selectedBasket.symbol}.`);
-    setTimeout(() => setCopiedBlink(false), 2500);
-  }
-
   function copyPermalink() {
     if (!selectedBasket) return;
     const link = buildVaultSharePermalink(window.location.origin, selectedBasket.id);
     void navigator.clipboard.writeText(link);
     setCopiedShareLink(true);
-    onNotify(`Copied direct link for ${selectedBasket.name} ($${selectedBasket.symbol}).`);
+    onNotify(`Copied Instant Zap & Solana Blink link for ${selectedBasket.name} ($${selectedBasket.symbol}).`);
     setTimeout(() => setCopiedShareLink(false), 2500);
   }
 
@@ -1221,6 +1214,7 @@ export default function VaultDesk({
     );
   }
 
+  const isDirectZap = Boolean(focusVaultQuery && focusVaultQuery.trim().length > 0);
   const userSolUi = state ? Number(BigInt(state.userSolLamports || "0")) / 1e9 : 0;
   const liveSolUsd = state?.solPriceUsd && state.solPriceUsd > 1 ? state.solPriceUsd : 155;
   const isMintPaused = Boolean(state?.config?.mintPaused);
@@ -1228,7 +1222,8 @@ export default function VaultDesk({
     ? computeMaxBurnableSharesUi(selectedBasket.userShareBalance)
     : null;
   const showStagedBanner = Boolean(
-    state?.deployed &&
+    !isDirectZap &&
+      state?.deployed &&
       !draftDismissed &&
       shouldShowStagedDraftBanner({
         draft,
@@ -1237,19 +1232,621 @@ export default function VaultDesk({
       }),
   );
 
+  // FOCUSED DIRECT ZAP VIEW (/zap/[id] and /app/vaults/[id]):
+  // Zero Live Vaults rail above it, zero clutter — straight to 1-click SOL Zap above the fold.
+  if (isDirectZap) {
+    const ret24 = selectedBasket?.return24hPct ?? 0;
+    const heldRaw = BigInt(selectedBasket?.userShareBalance || "0");
+    const estShares = selectedBasket
+      ? (
+          ((Number(zapSol) || 0) * liveSolUsd * 0.995) /
+          Math.max(selectedBasket.navPerShareUsd, 0.01)
+        ).toFixed(2)
+      : "0.00";
+    const totalFeePct = selectedBasket
+      ? (0.5 + selectedBasket.mintFeeBps / 100).toFixed(2)
+      : "0.60";
+
+    return (
+      <div className="lab-workspace direct-zap-workspace">
+        <div className="direct-zap-shell" ref={stageRef}>
+          <div className="direct-zap-topbar">
+            <Link
+              href="/app/vaults"
+              className="direct-zap-back"
+              onClick={(e) => {
+                if (onBrowseAllVaults) {
+                  e.preventDefault();
+                  onBrowseAllVaults();
+                }
+              }}
+            >
+              <ArrowLeft size={14} /> All Vaults
+              {readyBaskets.length > 0 ? ` (${readyBaskets.length})` : ""}
+            </Link>
+
+            <div className="direct-zap-top-actions">
+              {selectedBasket && (
+                <>
+                  <button
+                    type="button"
+                    className="lab-btn-ghost compact"
+                    onClick={copyPermalink}
+                    title="Copy Instant Zap & Solana Blink link"
+                  >
+                    {copiedShareLink ? <Check size={13} /> : <Copy size={13} />}
+                    {copiedShareLink ? "Copied" : "Copy Link"}
+                  </button>
+                  <button
+                    type="button"
+                    className="lab-btn-ghost compact"
+                    onClick={postVaultOnX}
+                    title="Share on X with live social preview card & Blink"
+                  >
+                    <Share2 size={13} /> Post X
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="lab-btn-ghost compact"
+                onClick={() => void loadState()}
+                disabled={loading}
+                aria-label="Refresh vault quote"
+                title="Refresh quote"
+              >
+                <RefreshCw size={13} className={loading ? "spin" : ""} />
+              </button>
+            </div>
+          </div>
+
+          <ApiXrayInspector
+            active={xray}
+            traces={state?._xray ?? []}
+            label="Instant SOL Zap"
+          />
+
+          {isMintPaused && (
+            <div className="lab-alert-warn" role="alert">
+              <Lock size={15} />
+              <span>
+                <strong>Global Mint Pause is active.</strong> Buying is paused; Sell exits remain
+                100% open.{" "}
+                <Link href="/app/security" className="inline-explorer-link">
+                  Security Console
+                </Link>
+              </span>
+            </div>
+          )}
+
+          {error && (
+            <div className="lab-alert-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          {busyPhase && (
+            <div className="lab-alert-info busy-with-cancel" role="status">
+              <span>{busyPhase}</span>
+              <button type="button" className="lab-btn-ghost compact" onClick={cancelActiveTx}>
+                <X size={13} /> Cancel
+              </button>
+            </div>
+          )}
+
+          {loading && !selectedBasket && (
+            <section className="lab-card vault-stage-card direct-zap-card">
+              <div className="market-loading">Loading Instant SOL Zap…</div>
+            </section>
+          )}
+
+          {selectedBasket && (
+            <>
+              <section className="lab-card vault-stage-card direct-zap-card">
+                <div className="direct-zap-header">
+                  <div className="direct-zap-title-row">
+                    <h1 className="direct-zap-title">{selectedBasket.name}</h1>
+                    <span className="meta-symbol-pill">${selectedBasket.symbol}</span>
+                  </div>
+                  <div className="direct-zap-price-line tabular-nums">
+                    <strong className="direct-zap-nav">
+                      ${selectedBasket.navPerShareUsd.toFixed(4)}
+                    </strong>
+                    <span className={ret24 > 0 ? "lab-pos" : ret24 < 0 ? "lab-neg" : "lab-muted"}>
+                      {ret24 > 0 ? "+" : ""}
+                      {ret24.toFixed(2)}% 24h
+                    </span>
+                    <span className="direct-zap-dot">·</span>
+                    <span>{selectedBasket.constituents.length} Memes</span>
+                    {heldRaw > 0n && (
+                      <>
+                        <span className="direct-zap-dot">·</span>
+                        <span className="vault-owned-pill">
+                          {formatShares(selectedBasket.userShareBalance)} held
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {selectedBasket.vaultReady === false && (
+                  <div className="compose-gate-warning" style={{ marginBottom: "14px" }}>
+                    <AlertTriangle size={16} />
+                    <span>
+                      Finish 1-click vault token setup ({selectedBasket.initializedVaultAtas ?? 0}/
+                      {selectedBasket.constituents.length} ready, 0 popups) to enable SOL Zaps.
+                    </span>
+                    <button
+                      type="button"
+                      className="meta-btn-primary"
+                      disabled={Boolean(busyPhase)}
+                      onClick={() =>
+                        void handleFinalizeVault(selectedBasket.address, selectedBasket.symbol)
+                      }
+                    >
+                      <Wrench size={14} /> Complete Setup
+                    </button>
+                  </div>
+                )}
+
+                <div className="lane-tabs two-doors" role="tablist" aria-label="Zap or sell">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={door === "zap"}
+                    className={door === "zap" ? "active" : ""}
+                    onClick={() => setDoor("zap")}
+                  >
+                    <Zap size={15} /> Buy with SOL
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={door === "redeem"}
+                    className={door === "redeem" ? "active" : ""}
+                    onClick={() => setDoor("redeem")}
+                  >
+                    <Flame size={15} /> Sell
+                  </button>
+                </div>
+
+                {door === "zap" && (
+                  <div className="vault-ticket-body direct-zap-body">
+                    <div className="lab-field-row">
+                      <label htmlFor="zap-sol-input">Spend SOL</label>
+                      <span className="lab-muted tabular-nums">
+                        {address ? `Balance: ${userSolUi.toFixed(3)} SOL` : "Solana Devnet"}
+                      </span>
+                    </div>
+
+                    <div className="direct-zap-input-wrap">
+                      <input
+                        id="zap-sol-input"
+                        type="number"
+                        step="0.05"
+                        min="0.01"
+                        max="25"
+                        value={zapSol}
+                        onChange={(e) => setZapSol(e.target.value)}
+                        className="lab-input direct-zap-input tabular-nums"
+                      />
+                      <span className="direct-zap-unit">SOL</span>
+                    </div>
+
+                    <div className="zap-presets-4 tabular-nums">
+                      {[
+                        { val: "0.1", label: "0.1 SOL" },
+                        { val: "0.25", label: "0.25 SOL" },
+                        { val: "0.5", label: "0.5 SOL" },
+                        { val: "1.0", label: "1 SOL" },
+                      ].map((preset) => (
+                        <button
+                          key={preset.val}
+                          type="button"
+                          className={zapSol === preset.val ? "chip active" : "chip"}
+                          onClick={() => setZapSol(preset.val)}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="direct-zap-quote-row tabular-nums">
+                      <span>
+                        You receive{" "}
+                        <strong>
+                          ~{estShares} ${selectedBasket.symbol}
+                        </strong>
+                      </span>
+                      <span className="lab-muted">
+                        Fee {totalFeePct}%
+                        {selectedBasket.tier === 1 ? " · 60% creator" : ""}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="lab-btn-primary full-width vault-primary-cta direct-zap-cta"
+                      disabled={
+                        Boolean(busyPhase) ||
+                        !state?.deployed ||
+                        isMintPaused ||
+                        selectedBasket.vaultReady === false
+                      }
+                      onClick={() => void handleZapSol()}
+                    >
+                      <Zap size={17} />{" "}
+                      {isMintPaused
+                        ? "Buying Paused by Guardian"
+                        : address
+                          ? `Zap ${zapSol} SOL into $${selectedBasket.symbol}`
+                          : `Connect Wallet to Zap $${selectedBasket.symbol}`}
+                    </button>
+                  </div>
+                )}
+
+                {door === "redeem" && (
+                  <div className="vault-ticket-body direct-zap-body">
+                    <div className="lab-field-row">
+                      <label htmlFor="burn-share-input">Shares to Sell (min 1.0)</label>
+                      <span className="lab-muted tabular-nums">
+                        Held: {formatShares(selectedBasket.userShareBalance)}{" "}
+                        {selectedBasket.symbol}
+                      </span>
+                    </div>
+
+                    <div className="preset-row">
+                      <input
+                        id="burn-share-input"
+                        type="number"
+                        step="0.1"
+                        min="1"
+                        value={burnSharesInput}
+                        onChange={(e) => setBurnSharesInput(e.target.value)}
+                        className="lab-input tabular-nums"
+                      />
+                      {["1", "2", "5"].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={burnSharesInput === p ? "chip active" : "chip"}
+                          onClick={() => setBurnSharesInput(p)}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                      {maxBurnUi && (
+                        <button
+                          type="button"
+                          className={burnSharesInput === maxBurnUi ? "chip active" : "chip"}
+                          onClick={() => setBurnSharesInput(maxBurnUi)}
+                        >
+                          Max ({maxBurnUi})
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="ticket-helper-note">
+                      Unstoppable exit: burns shares and delivers all{" "}
+                      {selectedBasket.constituents.length} underlying coins directly to your wallet.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="lab-btn-primary full-width vault-primary-cta direct-zap-cta"
+                      disabled={Boolean(busyPhase) || !state?.deployed}
+                      onClick={() => void handleBurnAndClaim()}
+                    >
+                      <Flame size={16} /> Sell {burnSharesInput} {selectedBasket.symbol} &amp; Claim
+                      Coins
+                    </button>
+                  </div>
+                )}
+
+                {state && state.userClaims.length > 0 && (
+                  <div className="open-claims-box tabular-nums">
+                    <h3 className="lab-h3">Pending Coin Claims</h3>
+                    {state.userClaims.map((cl) => {
+                      const bMatch = state.baskets.find((b) => b.address === cl.basket);
+                      return (
+                        <div key={cl.address} className="open-order-row">
+                          <span>
+                            {bMatch ? `$${bMatch.symbol}` : cl.basket.slice(0, 6)} · Claim #
+                            {cl.claimNonce}
+                          </span>
+                          <button
+                            type="button"
+                            className="row-add-btn"
+                            disabled={Boolean(busyPhase)}
+                            onClick={() => void handleClaimOpenClaim(cl)}
+                          >
+                            Claim Coins
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {state && state.userZaps.length > 0 && (
+                  <div className="open-orders-box tabular-nums">
+                    <h3 className="lab-h3">Open SOL Zap Escrows</h3>
+                    {state.userZaps.map((z) => {
+                      const expired = nowMs / 1000 > z.expiresAt;
+                      return (
+                        <div key={z.address} className="open-order-row">
+                          <span>
+                            {(Number(z.lamportsEscrowed) / 1e9).toFixed(3)} SOL ·{" "}
+                            {expired ? "Expired" : "Filling…"}
+                          </span>
+                          {expired && (
+                            <button
+                              type="button"
+                              className="lab-btn-ghost"
+                              onClick={() => void handleRefundExpiredZap(z.address)}
+                            >
+                              Refund 100% SOL
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {txLog.length > 0 && (
+                  <div className="tx-journal-box tabular-nums">
+                    <h3 className="lab-h3">Recent Transactions</h3>
+                    {txLog.map((t) => (
+                      <div key={t.signature} className="tx-journal-row">
+                        <span>{t.label}</span>
+                        <a
+                          href={`https://explorer.solana.com/tx/${t.signature}?cluster=devnet`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-explorer-link"
+                        >
+                          {t.signature.slice(0, 8)}…{t.signature.slice(-6)}{" "}
+                          <ExternalLink size={12} />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="vault-pro-toggle-bar">
+                  <div className="starter-token-strip">
+                    {selectedBasket.constituents.slice(0, 6).map((c) => (
+                      <span key={c.mint} className="starter-tok-chip">
+                        {c.symbol}
+                      </span>
+                    ))}
+                    {selectedBasket.constituents.length > 6 && (
+                      <span className="starter-tok-chip muted">
+                        +{selectedBasket.constituents.length - 6}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="text-link-btn"
+                    aria-expanded={showProDrawer}
+                    onClick={() => setShowProDrawer((v) => !v)}
+                  >
+                    <Layers size={13} /> Details &amp; Pro Mint{" "}
+                    {showProDrawer ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
+                </div>
+              </section>
+
+              {showProDrawer && state && (
+                <section className="lab-card vault-pro-drawer">
+                  <div className="vault-kpi-strip clean-three tabular-nums" style={{ marginBottom: "16px" }}>
+                    <div className="safety-meter-box">
+                      <span>Your Balance</span>
+                      <strong className="lab-pos">
+                        {formatShares(selectedBasket.userShareBalance)} {selectedBasket.symbol}
+                      </strong>
+                      <small>Wallet: {userSolUi.toFixed(3)} SOL</small>
+                    </div>
+                    <div className="safety-meter-box">
+                      <span>Vault TVL</span>
+                      <strong>{formatCompactUsd(selectedBasket.tvlUsd)}</strong>
+                      <small>
+                        2% safe cap: {formatCompactUsd(selectedBasket.coingeckoDepthCapUsd)}
+                      </small>
+                    </div>
+                    <div className="safety-meter-box">
+                      <span>
+                        {selectedBasket.tier === 1 ? "Creator Earned (60%)" : "Vault Tier"}
+                      </span>
+                      <strong className="lab-pos">
+                        {selectedBasket.tier === 1
+                          ? `$${(selectedBasket.creatorTotalEarnedUsd ?? 0).toFixed(2)}`
+                          : "Flagship"}
+                      </strong>
+                      <small>Cap {formatExpiryCountdown(selectedBasket.capExpiresAt, nowMs)}</small>
+                    </div>
+                  </div>
+
+                  <div className="vault-pro-mint-box">
+                    <div>
+                      <h3 className="lab-h2">Pro / Arbitrage: In-Kind Atomic Mint</h3>
+                      <p className="lab-muted">
+                        Deposit all {selectedBasket.constituents.length} underlying tokens in 1
+                        zero-oracle Solana transaction — or fund free Devnet test tokens in 1 click
+                        (0 popups).
+                      </p>
+                    </div>
+
+                    <div className="preset-row" style={{ marginTop: "10px" }}>
+                      <input
+                        id="mint-share-input"
+                        type="number"
+                        step="1"
+                        min="1"
+                        max="5000"
+                        value={mintSharesInput}
+                        onChange={(e) => setMintSharesInput(e.target.value)}
+                        className="lab-input tabular-nums"
+                        aria-label="Shares to atomic mint"
+                      />
+                      {["5", "10", "25", "100"].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={mintSharesInput === p ? "chip active" : "chip"}
+                          onClick={() => setMintSharesInput(p)}
+                        >
+                          {p} Shares
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="dual-btn-row" style={{ marginTop: "10px" }}>
+                      <button
+                        type="button"
+                        className="lab-btn-ghost"
+                        disabled={Boolean(busyPhase) || !state.deployed}
+                        onClick={() => void handleJudgeFaucet()}
+                      >
+                        <Sparkles size={14} /> 1. 1-Click Devnet Faucet (0 Popups)
+                      </button>
+                      <button
+                        type="button"
+                        className="lab-btn-primary"
+                        disabled={
+                          Boolean(busyPhase) ||
+                          !state.deployed ||
+                          isMintPaused ||
+                          selectedBasket.vaultReady === false
+                        }
+                        onClick={() => void handleAtomicMint()}
+                      >
+                        <Layers size={14} /> 2. Atomic Mint {mintSharesInput}{" "}
+                        {selectedBasket.symbol}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="lab-card-head" style={{ marginTop: "18px" }}>
+                    <div>
+                      <h3 className="lab-h2">
+                        Underlying Coins ({selectedBasket.constituents.length})
+                      </h3>
+                      <p className="lab-muted tabular-nums">
+                        Vault PDA{" "}
+                        <a
+                          href={`https://explorer.solana.com/address/${selectedBasket.address}?cluster=devnet`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-explorer-link"
+                        >
+                          {selectedBasket.address.slice(0, 6)}…{selectedBasket.address.slice(-4)}{" "}
+                          <ExternalLink size={11} />
+                        </a>
+                      </p>
+                    </div>
+                    <div className="lab-header-actions">
+                      <button
+                        type="button"
+                        className="lab-btn-ghost compact"
+                        disabled={Boolean(busyPhase)}
+                        onClick={() => void handleRefreshDepthCap()}
+                      >
+                        <RefreshCw size={13} /> Refresh 24h Cap
+                      </button>
+                      <button
+                        type="button"
+                        className="lab-btn-ghost compact"
+                        disabled={
+                          Boolean(busyPhase) ||
+                          BigInt(selectedBasket.pendingFeeShares || "0") <= 0n
+                        }
+                        onClick={() => void handleDistributeFees()}
+                      >
+                        <Sparkles size={13} /> Harvest 60/40 Fees
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="constituent-scroll-wrap">
+                    <table className="lab-table tabular-nums">
+                      <thead>
+                        <tr>
+                          <th>Token</th>
+                          <th>Standard</th>
+                          <th className="num">Units / Share</th>
+                          <th className="num">CoinGecko Price</th>
+                          <th className="num">Value / Share</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {selectedBasket.constituents.map((c) => {
+                          const effUnits =
+                            (Number(c.baseUnits) / 10 ** c.decimals) *
+                            selectedBasket.kMultiplier;
+                          return (
+                            <tr key={c.mint}>
+                              <td>
+                                <strong>{c.symbol}</strong>
+                              </td>
+                              <td>
+                                <span
+                                  className={c.isToken2022 ? "std-pill t22" : "std-pill spl"}
+                                >
+                                  {c.isToken2022 ? "Token-2022" : "SPL"}
+                                </span>
+                              </td>
+                              <td className="num">
+                                {effUnits.toLocaleString("en-US", {
+                                  maximumFractionDigits: 4,
+                                })}
+                              </td>
+                              <td className="num">
+                                ${c.priceUsd < 0.01 ? c.priceUsd.toFixed(6) : c.priceUsd.toFixed(3)}
+                              </td>
+                              <td className="num">${c.sliceUsd.toFixed(4)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <CoinGeckoAttribution mode="both" />
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // DIRECTORY VIEW (/app/vaults): Clean browseable grid where clicking any card opens Direct Zap (/zap/[id])
   return (
     <div className="lab-workspace">
       <div className="lab-header-row">
         <div>
           <h1>
-            <Chrome>Trade</Chrome> <Neon className="h1-punch">meme vaults</Neon>
+            <Chrome>Live</Chrome> <Neon className="h1-punch">meme vaults</Neon>
           </h1>
           <p className="lab-lead">
-            Buy diversified Solana meme baskets with SOL in 1 click, or sell shares anytime to
-            claim 100% of the underlying coins.
+            Pick any Solana meme basket to open Instant SOL Zap in 1 click.
           </p>
         </div>
         <div className="lab-header-actions">
+          <label className="vault-rail-search">
+            <Search size={13} />
+            <input
+              type="text"
+              placeholder="Filter ticker…"
+              value={vaultFilter}
+              onChange={(e) => setVaultFilter(e.target.value)}
+              aria-label="Filter vaults by name or ticker"
+            />
+          </label>
           <button
             type="button"
             className="lab-btn-ghost"
@@ -1264,7 +1861,7 @@ export default function VaultDesk({
       <ApiXrayInspector
         active={xray}
         traces={state?._xray ?? []}
-        label="Solana Devnet Vault Desk"
+        label="Solana Devnet Vault Directory"
       />
 
       {isMintPaused && (
@@ -1339,609 +1936,110 @@ export default function VaultDesk({
         </div>
       )}
 
-      {state && state.baskets.length > 0 && (
-        <div className="vault-desk-shell">
-          {/* LEFT RAIL: COMPACT SELECTABLE VAULT LIST */}
-          <aside className="vault-rail" aria-label="On-chain index vaults">
-            <div className="vault-rail-head">
-              <strong>Live Vaults ({readyBaskets.length})</strong>
-              <label className="vault-rail-search">
-                <Search size={13} />
-                <input
-                  type="text"
-                  placeholder="Filter ticker…"
-                  value={vaultFilter}
-                  onChange={(e) => setVaultFilter(e.target.value)}
-                  aria-label="Filter vaults by name or ticker"
-                />
-              </label>
+      {myIncompleteBaskets.length > 0 && (
+        <div className="vault-incomplete-box" style={{ marginBottom: "18px" }}>
+          <div className="vault-incomplete-head">
+            <Wrench size={13} />
+            <strong>Your Incomplete Vaults ({myIncompleteBaskets.length})</strong>
+          </div>
+          <p className="lab-sub">
+            Vault PDA was created on-chain, but constituent token accounts need 1-click
+            initialization (0 popups) before public trading.
+          </p>
+          {myIncompleteBaskets.map((b) => (
+            <div key={b.address} className="vault-incomplete-row">
+              <button
+                type="button"
+                className="vault-incomplete-select"
+                onClick={() => selectVault(b)}
+              >
+                <span>
+                  {b.name} (${b.symbol})
+                </span>
+                <small>
+                  {b.initializedVaultAtas ?? 0}/{b.constituents.length} ATAs ·{" "}
+                  {b.address.slice(0, 6)}…
+                </small>
+              </button>
+              <button
+                type="button"
+                className="row-add-btn"
+                disabled={Boolean(busyPhase)}
+                onClick={() => void handleFinalizeVault(b.address, b.symbol)}
+              >
+                Complete Setup
+              </button>
             </div>
+          ))}
+        </div>
+      )}
 
-            <div className="vault-rail-list" role="listbox" aria-label="Select a vault to trade">
-              {filteredReadyBaskets.map((b) => {
-                const active = selectedBasket?.address === b.address;
-                const ret = b.return24hPct ?? 0;
-                const owned = BigInt(b.userShareBalance || "0") > 0n;
-                return (
-                  <button
-                    key={b.address}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    className={active ? "vault-rail-card active" : "vault-rail-card"}
-                    onClick={() => selectVault(b)}
-                  >
-                    <div className="vault-rail-top">
-                      <span className="vault-rail-name">
-                        <strong>{b.name}</strong>
-                        <span className="meta-symbol-pill">${b.symbol}</span>
-                      </span>
-                      <strong className="tabular-nums">${b.navPerShareUsd.toFixed(4)}</strong>
-                    </div>
-                    <div className="vault-rail-meta tabular-nums">
-                      <span>{b.constituents.length} coins</span>
-                      <span className={ret > 0 ? "lab-pos" : ret < 0 ? "lab-neg" : "lab-muted"}>
-                        {ret > 0 ? "+" : ""}
-                        {ret.toFixed(2)}% 24h
-                      </span>
-                      {owned ? (
+      {loading && !state && (
+        <div className="market-loading">Loading Live Meme Vaults…</div>
+      )}
+
+      {state && (
+        <div className="vault-browse-grid" role="list" aria-label="Live meme index vaults">
+          {filteredReadyBaskets.map((b) => {
+            const ret = b.return24hPct ?? 0;
+            const owned = BigInt(b.userShareBalance || "0") > 0n;
+            return (
+              <button
+                key={b.address}
+                type="button"
+                className="vault-browse-card"
+                onClick={() => selectVault(b)}
+              >
+                <div className="vault-browse-top">
+                  <div className="vault-browse-title">
+                    <strong>{b.name}</strong>
+                    <span className="meta-symbol-pill">${b.symbol}</span>
+                  </div>
+                  <strong className="vault-browse-nav tabular-nums">
+                    ${b.navPerShareUsd.toFixed(4)}
+                  </strong>
+                </div>
+
+                <div className="starter-token-strip">
+                  {b.constituents.slice(0, 5).map((c) => (
+                    <span key={c.mint} className="starter-tok-chip">
+                      {c.symbol}
+                    </span>
+                  ))}
+                  {b.constituents.length > 5 && (
+                    <span className="starter-tok-chip muted">+{b.constituents.length - 5}</span>
+                  )}
+                </div>
+
+                <div className="vault-browse-foot tabular-nums">
+                  <div className="vault-browse-metrics">
+                    <span className={ret > 0 ? "lab-pos" : ret < 0 ? "lab-neg" : "lab-muted"}>
+                      {ret > 0 ? "+" : ""}
+                      {ret.toFixed(2)}% 24h
+                    </span>
+                    <span>·</span>
+                    <span>{b.constituents.length} memes</span>
+                    {owned ? (
+                      <>
+                        <span>·</span>
                         <span className="vault-owned-pill">
                           {formatShares(b.userShareBalance)} held
                         </span>
-                      ) : (
-                        <span className="lab-muted">
-                          {b.tier === 1 ? "60/40" : "Flagship"}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {myIncompleteBaskets.length > 0 && (
-              <div className="vault-incomplete-box">
-                <div className="vault-incomplete-head">
-                  <Wrench size={13} />
-                  <strong>Your Incomplete Vaults ({myIncompleteBaskets.length})</strong>
-                </div>
-                <p className="lab-sub">
-                  Vault PDA was created on-chain, but constituent token accounts need 1-click
-                  initialization before public trading.
-                </p>
-                {myIncompleteBaskets.map((b) => (
-                  <div key={b.address} className="vault-incomplete-row">
-                    <button
-                      type="button"
-                      className="vault-incomplete-select"
-                      onClick={() => selectVault(b)}
-                    >
-                      <span>
-                        {b.name} (${b.symbol})
-                      </span>
-                      <small>
-                        {b.initializedVaultAtas ?? 0}/{b.constituents.length} ATAs ·{" "}
-                        {b.address.slice(0, 6)}…
-                      </small>
-                    </button>
-                    <button
-                      type="button"
-                      className="row-add-btn"
-                      disabled={Boolean(busyPhase)}
-                      onClick={() => void handleFinalizeVault(b.address, b.symbol)}
-                    >
-                      Complete Setup
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </aside>
-
-          {/* RIGHT STAGE: CLEAN BUY / SELL TICKET + PROGRESSIVE PRO DRAWER */}
-          {selectedBasket && (
-            <div className="vault-stage" ref={stageRef}>
-              <section className="lab-card vault-stage-card">
-                <div className="vault-stage-hero">
-                  <div>
-                    <div className="vault-stage-title-row">
-                      <h2 className="lab-h2">
-                        {selectedBasket.name}{" "}
-                        <span className="meta-symbol-pill">${selectedBasket.symbol}</span>
-                      </h2>
-                      <span className="verdict-badge verdict-admit tabular-nums">
-                        {selectedBasket.constituents.length} Memes
-                      </span>
-                    </div>
-                    {selectedBasket.tagline && (
-                      <p className="lab-muted">{selectedBasket.tagline}</p>
+                      </>
+                    ) : (
+                      <>
+                        <span>·</span>
+                        <span className="lab-muted">{formatCompactUsd(b.tvlUsd)} TVL</span>
+                      </>
                     )}
                   </div>
-
-                  <div className="lab-header-actions">
-                    <button
-                      type="button"
-                      className="lab-btn-ghost"
-                      onClick={copyPermalink}
-                      title="Copy direct vault link with social preview card"
-                    >
-                      {copiedShareLink ? <Check size={14} /> : <Copy size={14} />}
-                      {copiedShareLink ? "Copied" : "Share Link"}
-                    </button>
-                    <button type="button" className="lab-btn-ghost" onClick={postVaultOnX}>
-                      <Share2 size={14} /> Post X
-                    </button>
-                    <button
-                      type="button"
-                      className="lab-btn-ghost"
-                      onClick={copyBlinkLink}
-                      title="Copy Solana Blink so followers can buy with SOL straight from X/Dialect"
-                    >
-                      {copiedBlink ? <Check size={14} /> : <Sparkles size={14} />}
-                      {copiedBlink ? "Blink Copied" : "Solana Blink"}
-                    </button>
-                  </div>
+                  <span className="vault-browse-cta">
+                    <Zap size={13} /> Zap SOL <ArrowRight size={13} />
+                  </span>
                 </div>
-
-                {/* CLEAN 3-KPI SUMMARY STRIP */}
-                <div className="vault-kpi-strip clean-three tabular-nums">
-                  <div className="safety-meter-box">
-                    <span>Share Price</span>
-                    <strong>${selectedBasket.navPerShareUsd.toFixed(4)}</strong>
-                    <small
-                      className={
-                        (selectedBasket.return24hPct ?? 0) >= 0 ? "lab-pos" : "lab-neg"
-                      }
-                    >
-                      {(selectedBasket.return24hPct ?? 0) >= 0 ? "+" : ""}
-                      {(selectedBasket.return24hPct ?? 0).toFixed(2)}% (24h)
-                    </small>
-                  </div>
-                  <div className="safety-meter-box">
-                    <span>Your Balance</span>
-                    <strong className="lab-pos">
-                      {formatShares(selectedBasket.userShareBalance)} {selectedBasket.symbol}
-                    </strong>
-                    <small>Wallet: {userSolUi.toFixed(3)} SOL</small>
-                  </div>
-                  <div className="safety-meter-box">
-                    <span>
-                      {selectedBasket.tier === 1 ? "Creator Fee Share (60%)" : "Vault TVL"}
-                    </span>
-                    <strong className="lab-pos">
-                      {selectedBasket.tier === 1
-                        ? `$${(selectedBasket.creatorTotalEarnedUsd ?? 0).toFixed(2)} earned`
-                        : formatCompactUsd(selectedBasket.tvlUsd)}
-                    </strong>
-                    <small>
-                      2% safe depth cap: {formatCompactUsd(selectedBasket.coingeckoDepthCapUsd)}
-                    </small>
-                  </div>
-                </div>
-
-                {selectedBasket.vaultReady === false && (
-                  <div className="compose-gate-warning" style={{ marginBottom: "14px" }}>
-                    <AlertTriangle size={16} />
-                    <span>
-                      Finish 1-click vault token account setup ({selectedBasket.initializedVaultAtas ?? 0}/
-                      {selectedBasket.constituents.length} ready, 0 popups) to enable trading.
-                    </span>
-                    <button
-                      type="button"
-                      className="meta-btn-primary"
-                      disabled={Boolean(busyPhase)}
-                      onClick={() =>
-                        void handleFinalizeVault(selectedBasket.address, selectedBasket.symbol)
-                      }
-                    >
-                      <Wrench size={14} /> Complete Setup
-                    </button>
-                  </div>
-                )}
-
-                {/* SIMPLE 2-TAB TRADE TICKET: BUY WITH SOL | SELL / CASH OUT */}
-                <div className="lane-tabs two-doors" role="tablist" aria-label="Trade vault">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={door === "zap"}
-                    className={door === "zap" ? "active" : ""}
-                    onClick={() => setDoor("zap")}
-                  >
-                    <Zap size={15} /> Buy with SOL
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={door === "redeem"}
-                    className={door === "redeem" ? "active" : ""}
-                    onClick={() => setDoor("redeem")}
-                  >
-                    <Flame size={15} /> Sell / Cash Out
-                  </button>
-                </div>
-
-                {door === "zap" && (
-                  <div className="vault-ticket-body">
-                    <div className="lab-field-row">
-                      <label htmlFor="zap-sol-input">Amount to Spend (SOL)</label>
-                      <span className="lab-muted tabular-nums">
-                        Available: {userSolUi.toFixed(3)} SOL
-                      </span>
-                    </div>
-                    <div className="preset-row">
-                      <input
-                        id="zap-sol-input"
-                        type="number"
-                        step="0.05"
-                        min="0.01"
-                        max="25"
-                        value={zapSol}
-                        onChange={(e) => setZapSol(e.target.value)}
-                        className="lab-input tabular-nums"
-                      />
-                      {["0.1", "0.25", "0.5", "1.0"].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          className={zapSol === preset ? "chip active" : "chip"}
-                          onClick={() => setZapSol(preset)}
-                        >
-                          {preset} SOL
-                        </button>
-                      ))}
-                    </div>
-                    <div className="meter-strip tabular-nums">
-                      <div>
-                        <span>Estimated Shares Received</span>
-                        <strong>
-                          ~
-                          {(
-                            ((Number(zapSol) || 0) * liveSolUsd * 0.995) /
-                            Math.max(selectedBasket.navPerShareUsd, 0.01)
-                          ).toFixed(2)}{" "}
-                          {selectedBasket.symbol}
-                        </strong>
-                      </div>
-                      <div>
-                        <span>Trade Fee</span>
-                        <strong>
-                          0.50% SOL + {(selectedBasket.mintFeeBps / 100).toFixed(2)}%{" "}
-                          {selectedBasket.tier === 1 ? "(60% to Creator)" : ""}
-                        </strong>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="lab-btn-primary full-width vault-primary-cta"
-                      disabled={
-                        Boolean(busyPhase) ||
-                        !state.deployed ||
-                        isMintPaused ||
-                        selectedBasket.vaultReady === false
-                      }
-                      onClick={() => void handleZapSol()}
-                    >
-                      <Zap size={16} />{" "}
-                      {isMintPaused
-                        ? "Buying Paused by Guardian"
-                        : address
-                          ? `Buy $${selectedBasket.symbol} with ${zapSol} SOL`
-                          : "Connect Wallet to Buy"}
-                    </button>
-                  </div>
-                )}
-
-                {door === "redeem" && (
-                  <div className="vault-ticket-body">
-                    <div className="lab-field-row">
-                      <label htmlFor="burn-share-input">Shares to Sell (min 1.0)</label>
-                      <span className="lab-muted tabular-nums">
-                        Your Shares: {formatShares(selectedBasket.userShareBalance)}{" "}
-                        {selectedBasket.symbol}
-                      </span>
-                    </div>
-                    <div className="preset-row">
-                      <input
-                        id="burn-share-input"
-                        type="number"
-                        step="0.1"
-                        min="1"
-                        value={burnSharesInput}
-                        onChange={(e) => setBurnSharesInput(e.target.value)}
-                        className="lab-input tabular-nums"
-                      />
-                      {["1", "2", "5"].map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          className={burnSharesInput === p ? "chip active" : "chip"}
-                          onClick={() => setBurnSharesInput(p)}
-                        >
-                          {p}
-                        </button>
-                      ))}
-                      {maxBurnUi && (
-                        <button
-                          type="button"
-                          className={burnSharesInput === maxBurnUi ? "chip active" : "chip"}
-                          onClick={() => setBurnSharesInput(maxBurnUi)}
-                        >
-                          Max ({maxBurnUi})
-                        </button>
-                      )}
-                    </div>
-                    <p className="ticket-helper-note">
-                      Unstoppable exit: burns your vault shares and sends all{" "}
-                      {selectedBasket.constituents.length} underlying meme coins directly to your
-                      wallet (even during an emergency mint pause).
-                    </p>
-                    <button
-                      type="button"
-                      className="lab-btn-primary full-width vault-primary-cta"
-                      disabled={Boolean(busyPhase) || !state.deployed}
-                      onClick={() => void handleBurnAndClaim()}
-                    >
-                      <Flame size={16} /> Sell {burnSharesInput} {selectedBasket.symbol} &amp;
-                      Claim Coins
-                    </button>
-                  </div>
-                )}
-
-                {state.userClaims.length > 0 && (
-                  <div className="open-claims-box tabular-nums">
-                    <h3 className="lab-h3">Pending Coin Claims</h3>
-                    {state.userClaims.map((cl) => {
-                      const bMatch = state.baskets.find((b) => b.address === cl.basket);
-                      return (
-                        <div key={cl.address} className="open-order-row">
-                          <span>
-                            {bMatch ? `$${bMatch.symbol}` : cl.basket.slice(0, 6)} · Claim #
-                            {cl.claimNonce}
-                          </span>
-                          <button
-                            type="button"
-                            className="row-add-btn"
-                            disabled={Boolean(busyPhase)}
-                            onClick={() => void handleClaimOpenClaim(cl)}
-                          >
-                            Claim Coins
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {state.userZaps.length > 0 && (
-                  <div className="open-orders-box tabular-nums">
-                    <h3 className="lab-h3">Open SOL Zap Escrows</h3>
-                    {state.userZaps.map((z) => {
-                      const expired = nowMs / 1000 > z.expiresAt;
-                      return (
-                        <div key={z.address} className="open-order-row">
-                          <span>
-                            {(Number(z.lamportsEscrowed) / 1e9).toFixed(3)} SOL ·{" "}
-                            {expired ? "Expired" : "Filling…"}
-                          </span>
-                          {expired && (
-                            <button
-                              type="button"
-                              className="lab-btn-ghost"
-                              onClick={() => void handleRefundExpiredZap(z.address)}
-                            >
-                              Refund 100% SOL
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {txLog.length > 0 && (
-                  <div className="tx-journal-box tabular-nums">
-                    <h3 className="lab-h3">Recent Transactions</h3>
-                    {txLog.map((t) => (
-                      <div key={t.signature} className="tx-journal-row">
-                        <span>{t.label}</span>
-                        <a
-                          href={`https://explorer.solana.com/tx/${t.signature}?cluster=devnet`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-explorer-link"
-                        >
-                          {t.signature.slice(0, 8)}…{t.signature.slice(-6)}{" "}
-                          <ExternalLink size={12} />
-                        </a>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* PROGRESSIVE DISCLOSURE: PRO ATOMIC MINT & UNDERLYING COINS */}
-                <div className="vault-pro-toggle-bar">
-                  <div className="starter-token-strip">
-                    {selectedBasket.constituents.slice(0, 8).map((c) => (
-                      <span key={c.mint} className="starter-tok-chip">
-                        {c.symbol}
-                      </span>
-                    ))}
-                    {selectedBasket.constituents.length > 8 && (
-                      <span className="starter-tok-chip muted">
-                        +{selectedBasket.constituents.length - 8} more
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className="text-link-btn"
-                    aria-expanded={showProDrawer}
-                    onClick={() => setShowProDrawer((v) => !v)}
-                  >
-                    <Layers size={13} /> Pro: Atomic Mint &amp; All{" "}
-                    {selectedBasket.constituents.length} Coins{" "}
-                    {showProDrawer ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  </button>
-                </div>
-              </section>
-
-              {/* EXPANDABLE PRO ATOMIC MINT + ON-CHAIN CONSTITUENT PROOF */}
-              {showProDrawer && (
-                <section className="lab-card vault-pro-drawer">
-                  <div className="vault-pro-mint-box">
-                    <div>
-                      <h3 className="lab-h2">
-                        Pro / Arbitrage Door: In-Kind Atomic Mint
-                      </h3>
-                      <p className="lab-muted">
-                        Already hold all {selectedBasket.constituents.length} underlying tokens?
-                        Deposit exact recipe amounts in 1 zero-oracle Solana transaction to mint
-                        shares directly — or fund free Devnet test tokens in 1 click (0 popups).
-                      </p>
-                    </div>
-
-                    <div className="preset-row" style={{ marginTop: "10px" }}>
-                      <input
-                        id="mint-share-input"
-                        type="number"
-                        step="1"
-                        min="1"
-                        max="5000"
-                        value={mintSharesInput}
-                        onChange={(e) => setMintSharesInput(e.target.value)}
-                        className="lab-input tabular-nums"
-                        aria-label="Shares to atomic mint"
-                      />
-                      {["5", "10", "25", "100"].map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          className={mintSharesInput === p ? "chip active" : "chip"}
-                          onClick={() => setMintSharesInput(p)}
-                        >
-                          {p} Shares
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="dual-btn-row" style={{ marginTop: "10px" }}>
-                      <button
-                        type="button"
-                        className="lab-btn-ghost"
-                        disabled={Boolean(busyPhase) || !state.deployed}
-                        onClick={() => void handleJudgeFaucet()}
-                      >
-                        <Sparkles size={14} /> 1. 1-Click Devnet Faucet (0 Popups)
-                      </button>
-                      <button
-                        type="button"
-                        className="lab-btn-primary"
-                        disabled={
-                          Boolean(busyPhase) ||
-                          !state.deployed ||
-                          isMintPaused ||
-                          selectedBasket.vaultReady === false
-                        }
-                        onClick={() => void handleAtomicMint()}
-                      >
-                        <Layers size={14} /> 2. Atomic Mint {mintSharesInput}{" "}
-                        {selectedBasket.symbol}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="lab-card-head" style={{ marginTop: "18px" }}>
-                    <div>
-                      <h3 className="lab-h2">
-                        Underlying Coins ({selectedBasket.constituents.length})
-                      </h3>
-                      <p className="lab-muted tabular-nums">
-                        Vault PDA{" "}
-                        <a
-                          href={`https://explorer.solana.com/address/${selectedBasket.address}?cluster=devnet`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-explorer-link"
-                        >
-                          {selectedBasket.address.slice(0, 6)}…{selectedBasket.address.slice(-4)}{" "}
-                          <ExternalLink size={11} />
-                        </a>{" "}
-                        · Cap {formatExpiryCountdown(selectedBasket.capExpiresAt, nowMs)}
-                      </p>
-                    </div>
-                    <div className="lab-header-actions">
-                      <button
-                        type="button"
-                        className="lab-btn-ghost compact"
-                        disabled={Boolean(busyPhase)}
-                        onClick={() => void handleRefreshDepthCap()}
-                      >
-                        <RefreshCw size={13} /> Refresh 24h Cap
-                      </button>
-                      <button
-                        type="button"
-                        className="lab-btn-ghost compact"
-                        disabled={
-                          Boolean(busyPhase) ||
-                          BigInt(selectedBasket.pendingFeeShares || "0") <= 0n
-                        }
-                        onClick={() => void handleDistributeFees()}
-                      >
-                        <Sparkles size={13} /> Harvest 60/40 Fees
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="constituent-scroll-wrap">
-                    <table className="lab-table tabular-nums">
-                      <thead>
-                        <tr>
-                          <th>Token</th>
-                          <th>Standard</th>
-                          <th className="num">Units / Share</th>
-                          <th className="num">CoinGecko Price</th>
-                          <th className="num">Value / Share</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedBasket.constituents.map((c) => {
-                          const effUnits =
-                            (Number(c.baseUnits) / 10 ** c.decimals) *
-                            selectedBasket.kMultiplier;
-                          return (
-                            <tr key={c.mint}>
-                              <td>
-                                <strong>{c.symbol}</strong>
-                              </td>
-                              <td>
-                                <span
-                                  className={c.isToken2022 ? "std-pill t22" : "std-pill spl"}
-                                >
-                                  {c.isToken2022 ? "Token-2022" : "SPL"}
-                                </span>
-                              </td>
-                              <td className="num">
-                                {effUnits.toLocaleString("en-US", {
-                                  maximumFractionDigits: 4,
-                                })}
-                              </td>
-                              <td className="num">
-                                ${c.priceUsd < 0.01 ? c.priceUsd.toFixed(6) : c.priceUsd.toFixed(3)}
-                              </td>
-                              <td className="num">${c.sliceUsd.toFixed(4)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <CoinGeckoAttribution mode="both" />
-                </section>
-              )}
-            </div>
-          )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
