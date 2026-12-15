@@ -61,10 +61,10 @@ export async function GET(req: NextRequest) {
       scored.sort((a, b) => b.heatScore - a.heatScore || b.h24VolumeUsd - a.h24VolumeUsd);
     }
 
-    const topList = scored.slice(0, 12);
+    const candidateList = scored.slice(0, 16);
 
-    // Enrich top 8 narratives with their composing Solana memes + live 24h value change
-    // so full-width Discover carousels display real tokens & 24h performance immediately.
+    // Enrich top 16 candidate narratives with their composing Solana memes + live 24h value change,
+    // and filter out EVM-only narratives (0 Solana pools) so every card is genuinely Solana-native.
     const enrichedMap = new Map<
       string,
       {
@@ -78,43 +78,48 @@ export async function GET(req: NextRequest) {
       }
     >();
 
+    let cursor = 0;
+    const workerCount = Math.min(5, candidateList.length);
     await Promise.all(
-      topList.slice(0, 8).map(async (meta) => {
-        try {
-          const catPools = await fetchCategoryPools(meta.id, {
-            page: 1,
-            sort: "h24_volume_usd_desc",
-          });
-          traces.push(catPools.trace);
-          const extracted = extractDiscoveryTokensFromPoolPayload(catPools.data)
-            .filter((t) => t.liquidityUsd >= 5_000)
-            .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
-            .slice(0, 8);
+      Array.from({ length: workerCount }, async () => {
+        while (cursor < candidateList.length) {
+          const meta = candidateList[cursor++];
+          try {
+            const catPools = await fetchCategoryPools(meta.id, {
+              page: 1,
+              sort: "h24_volume_usd_desc",
+            });
+            traces.push(catPools.trace);
+            const extracted = extractDiscoveryTokensFromPoolPayload(catPools.data)
+              .filter((t) => t.liquidityUsd >= 5_000)
+              .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
+              .slice(0, 8);
 
-          const changes = extracted
-            .map((t) => t.priceChange24hPct)
-            .filter((v): v is number => v !== null && Number.isFinite(v));
-          const avgChg =
-            changes.length > 0
-              ? Number((changes.reduce((s, v) => s + v, 0) / changes.length).toFixed(2))
-              : null;
+            const changes = extracted
+              .map((t) => t.priceChange24hPct)
+              .filter((v): v is number => v !== null && Number.isFinite(v));
+            const avgChg =
+              changes.length > 0
+                ? Number((changes.reduce((s, v) => s + v, 0) / changes.length).toFixed(2))
+                : null;
 
-          enrichedMap.set(meta.id, {
-            avgPriceChange24hPct: avgChg,
-            topTokens: extracted.map((t) => ({
-              mint: t.mint,
-              symbol: t.symbol,
-              imageUrl: t.imageUrl,
-              priceChange24hPct: t.priceChange24hPct,
-            })),
-          });
-        } catch {
-          // Non-fatal: card still renders narrative metrics cleanly.
+            enrichedMap.set(meta.id, {
+              avgPriceChange24hPct: avgChg,
+              topTokens: extracted.map((t) => ({
+                mint: t.mint,
+                symbol: t.symbol,
+                imageUrl: t.imageUrl,
+                priceChange24hPct: t.priceChange24hPct,
+              })),
+            });
+          } catch {
+            // Non-fatal: skip failed category enrichment.
+          }
         }
       }),
     );
 
-    const metasWithTokens = topList.map((m) => {
+    const allEnriched = candidateList.map((m) => {
       const extra = enrichedMap.get(m.id);
       return {
         ...m,
@@ -122,6 +127,9 @@ export async function GET(req: NextRequest) {
         topTokens: extra?.topTokens ?? [],
       };
     });
+
+    const solanaOnly = allEnriched.filter((m) => m.topTokens.length > 0);
+    const metasWithTokens = (solanaOnly.length >= 4 ? solanaOnly : allEnriched).slice(0, 10);
 
     return NextResponse.json(
       {

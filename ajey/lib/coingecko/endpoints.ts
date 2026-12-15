@@ -1173,10 +1173,19 @@ export async function fetchTokenHoldersChart(
     );
 
   const pts = (data.data?.attributes?.token_holders_list ?? [])
-    .map((row) => ({
-      ts: Number(row[0]),
-      holders: Number(row[1]),
-    }))
+    .map((row) => {
+      const rawTs = row[0];
+      const ts =
+        typeof rawTs === "number"
+          ? rawTs
+          : Number.isFinite(Number(rawTs))
+            ? Number(rawTs)
+            : Date.parse(String(rawTs));
+      return {
+        ts,
+        holders: Number(row[1]),
+      };
+    })
     .filter((p) => Number.isFinite(p.ts) && Number.isFinite(p.holders) && p.holders > 0)
     .sort((a, b) => a.ts - b.ts);
 
