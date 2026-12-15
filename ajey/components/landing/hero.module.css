@@ -1,6 +1,6 @@
 .hero { position: relative; height: 100svh; min-height: 640px; overflow: hidden; isolation: isolate; background: var(--night); }
 /* The stage keeps the photo's aspect ratio and covers the viewport, so % positions track the characters. */
-.stage { position: absolute; left: 50%; top: 50%; width: max(100%, calc(100svh * 1.7768)); aspect-ratio: 1672 / 941; transform: translate(-50%, -50%); }
+.stage { position: absolute; left: 50%; top: 50%; width: max(100%, calc(100svh * 1.7768)); aspect-ratio: 1672 / 941; transform: translate(-50%, -50%); cursor: pointer; }
 .scroll,
 .zoom { position: absolute; inset: 0; transform-origin: 50% 55%; }
 .photo { object-fit: cover; }
@@ -73,7 +73,9 @@
   transform: translateY(-1px);
   box-shadow: 0 10px 28px rgba(5, 1, 13, 0.6), 0 0 20px rgba(0, 229, 255, 0.32);
 }
-.ticker { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; }
+.ticker { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; cursor: default; }
+:global(html.hero-uncovered) .hero,
+:global(html.hero-played) .hero { cursor: pointer; }
 
 /* Landscape/Desktop "ON AIR" Cinema Mode: powers down the hero headline like a Miami neon sign
    switching off and lifts the bottom terrace shadow so the podcast skit plays completely unobstructed,
@@ -375,30 +377,16 @@
   justify-content: center;
   gap: 0.9rem;
 }
-.playButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
+.coverPrimary {
   min-height: 52px;
-  padding: 0 1.75rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--pink-deep);
-  color: #fff;
-  font-family: inherit;
-  font-weight: 700;
+  padding: 0 1.85rem;
   font-size: 1.05rem;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  cursor: pointer;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.28),
     0 10px 28px rgba(5, 1, 13, 0.55),
     0 4px 20px rgba(223, 22, 119, 0.45);
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s, background-color 0.22s;
 }
-.playButton:hover {
+.coverPrimary:hover {
   background: #ee1d82;
   transform: translateY(-2px);
   box-shadow:
@@ -406,8 +394,7 @@
     0 14px 34px rgba(5, 1, 13, 0.65),
     0 6px 26px rgba(255, 46, 136, 0.65);
 }
-.playButton:active { transform: translateY(0); }
-.coverSecondary { min-height: 52px; padding: 0 1.55rem; font-size: 1.02rem; }
+.coverPrimary:active { transform: translateY(0); }
 
 /* High-visibility pulsating scroll CTA inviting the visitor to scroll down through the tape. */
 .scrollCta {

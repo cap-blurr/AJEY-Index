@@ -988,4 +988,40 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
     assert.match(adminSrc, /Emergency Mint Pause/, "/admin portal must host Emergency Mint Pause");
     assert.match(adminSrc, /5 Separated Role Keys/, "/admin portal must host 5 Separated Role Keys");
   });
+
+  it("fixes landing hero audio toggle (no restart + click video), single pink Enter app cover CTA, and Approach A dual-track How It Works", () => {
+    const heroPlayerSrc = readFileSync("components/landing/hero-player.ts", "utf8");
+    assert.match(
+      heroPlayerSrc,
+      /const shouldRestart = video\.ended;/,
+      "Unmuting mid-video must not force video.currentTime = 0 (only restart if video already ended)",
+    );
+    assert.match(
+      heroPlayerSrc,
+      /hero\.addEventListener\("click"/,
+      "Clicking the hero video canvas must toggle mute/unmute",
+    );
+
+    const heroSrc = readFileSync("components/landing/hero.tsx", "utf8");
+    assert.equal(
+      heroSrc.includes("copy.hero.playTape"),
+      false,
+      "Play tape button must be removed from the hero cover actions",
+    );
+    assert.match(
+      heroSrc,
+      /className=\{s\.coverPrimary\}/,
+      "Enter app must occupy the primary pink cover pill",
+    );
+
+    const howSrc = readFileSync("components/landing/how-it-works.tsx", "utf8");
+    assert.match(howSrc, /trackInvest/, "How It Works must render Path 1 (Invest SOL in a meme basket)");
+    assert.match(howSrc, /trackCreate/, "How It Works must render Path 2 (Create your own & earn 60%)");
+    assert.match(howSrc, /PAID IN SOL/, "Creator payout visual must highlight 60% paid in SOL");
+    assert.equal(howSrc.includes("250svh"), false, "How It Works must remove the slow 250svh scroll pin");
+
+    const copySrc = readFileSync("lib/landing/copy.ts", "utf8");
+    assert.equal(copySrc.includes("atomic mint"), false, "Landing copy must not mention removed atomic mint");
+    assert.equal(copySrc.includes("2-step redeem"), false, "Landing copy must not mention removed 2-step redeem");
+  });
 });

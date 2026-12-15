@@ -2,32 +2,134 @@
 import { useRef } from "react";
 import { copy, hosts } from "@/lib/landing/copy";
 import { useLiveMarket } from "./live-market";
-import { MQ } from "./mq";
-import { pinRange, useSectionMotion } from "./motion";
+import { useSectionMotion } from "./motion";
 import LogoChip from "./logo-chip";
-import { Bubble, ButtonLink, Chrome, Eyebrow, Face, cssVars, cx } from "./ui";
+import { Bubble, ButtonLink, Chrome, Eyebrow, Face, cx } from "./ui";
 import s from "./how-it-works.module.css";
 
-const FAN = [-10, 0, 10];
-type RowState = "kept" | "out" | "in";
-
-/** Illustrative rebalance: two real top symbols stay, made-up coins leave and arrive. */
-function rebalanceRows(kept: string[]): { symbol: string; state: RowState }[] {
-  return [
-    { symbol: kept[0] ?? "BONK", state: "kept" },
-    { symbol: "$GHOST", state: "out" },
-    { symbol: kept[1] ?? "WIF", state: "kept" },
-    { symbol: "$FRESH", state: "in" },
-    { symbol: "$RUGPULL", state: "out" },
-    { symbol: "$NEXTUP", state: "in" },
-  ];
+function SolMark({ id }: { id: string }) {
+  return (
+    <svg className={s.solSvg} viewBox="0 0 36 30" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="2" y1="2" x2="34" y2="28" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#00e5ff" />
+          <stop offset="55%" stopColor="#19d27c" />
+          <stop offset="100%" stopColor="#ff2e88" />
+        </linearGradient>
+      </defs>
+      <path d="M6.4 21.8a1.2 1.2 0 0 1 .85-.35h26.15a.6.6 0 0 1 .42 1.02l-4.22 4.18a1.2 1.2 0 0 1-.85.35H2.6a.6.6 0 0 1-.42-1.02l4.22-4.18Z" fill={`url(#${id})`} />
+      <path d="M6.4 3.35A1.2 1.2 0 0 1 7.25 3h26.15a.6.6 0 0 1 .42 1.02L29.6 8.2a1.2 1.2 0 0 1-.85.35H2.6a.6.6 0 0 1-.42-1.02L6.4 3.35Z" fill={`url(#${id})`} />
+      <path d="M29.6 12.55a1.2 1.2 0 0 0-.85-.35H2.6a.6.6 0 0 0-.42 1.02l4.22 4.18a1.2 1.2 0 0 0 .85.35h26.15a.6.6 0 0 0 .42-1.02l-4.22-4.18Z" fill={`url(#${id})`} />
+    </svg>
+  );
 }
 
-function Arrow({ index }: { index: number }) {
+function SolCoinVisual({ mode }: { mode: "in" | "out" }) {
+  const isOut = mode === "out";
   return (
-    <svg className={s.arrow} viewBox="0 0 120 40" aria-hidden="true">
-      <path data-arrow={index} d="M4 20 C 40 4, 80 4, 112 20 M100 10 L112 20 L100 30" />
-    </svg>
+    <div className={s.diorama} aria-hidden="true">
+      <div className={cx(s.solOrb, isOut ? s.solOrbOut : s.solOrbIn)}>
+        <SolMark id={isOut ? "sol-grad-out" : "sol-grad-in"} />
+      </div>
+      <span className={cx(s.microTag, isOut ? s.microTagBull : s.microTagAqua)}>
+        {isOut ? "◎ SOL ± RETURN" : "◎ ZAP SOL"}
+      </span>
+    </div>
+  );
+}
+
+function BasketClusterVisual({ logos }: { logos: { symbol: string; icon: string | null }[] }) {
+  const picks = logos.slice(0, 5);
+  return (
+    <div className={s.diorama} aria-hidden="true">
+      <div className={s.basketCluster}>
+        <div className={s.chipRow}>
+          {picks.map((logo, i) => (
+            <span key={`${logo.symbol}-${i}`} className={s.clusterChip}>
+              <LogoChip symbol={logo.symbol} icon={logo.icon} size={32} />
+            </span>
+          ))}
+        </div>
+        <div className={s.basketCore}>
+          <span className={s.basketTicker}>$CULT20</span>
+          <span className={s.basketMeta}>1 BASKET TOKEN</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PickMemesVisual({ logos }: { logos: { symbol: string; icon: string | null }[] }) {
+  const picks = logos.length >= 9 ? logos.slice(5, 9) : logos.slice(0, 4);
+  return (
+    <div className={s.diorama} aria-hidden="true">
+      <div className={s.pickTray}>
+        <div className={s.pickChips}>
+          {picks.map((logo, i) => (
+            <span key={`${logo.symbol}-${i}`} className={s.pickChipWrap}>
+              <LogoChip symbol={logo.symbol} icon={logo.icon} size={30} />
+              <span className={s.pickCheck}>✓</span>
+            </span>
+          ))}
+        </div>
+        <span className={cx(s.microTag, s.microTagPink)}>YOUR $TICKER · 5–20 COINS</span>
+      </div>
+    </div>
+  );
+}
+
+function ShareCardVisual() {
+  return (
+    <div className={s.diorama} aria-hidden="true">
+      <div className={s.miniCard}>
+        <div className={s.miniCardTop}>
+          <span className={s.miniCardTicker}>$YOURS</span>
+          <span className={s.miniCardGain}>+42% 24H</span>
+        </div>
+        <div className={s.miniCardRow}>
+          <span className={s.miniSocialPill}>𝕏 Post</span>
+          <span className={s.miniSocialPill}>🔗 Link</span>
+          <span className={s.miniZapPill}>Zap SOL →</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CreatorPayoutVisual() {
+  return (
+    <div className={s.diorama} aria-hidden="true">
+      <div className={s.payoutBox}>
+        <div className={s.payoutHead}>
+          <span className={s.payoutPct}>60%</span>
+          <span className={s.payoutBadge}>PAID IN SOL</span>
+        </div>
+        <div className={s.splitBar}>
+          <span className={s.splitYou} />
+          <span className={s.splitProto} />
+        </div>
+        <div className={s.splitLegend}>
+          <span className={s.legendYou}>60% YOU</span>
+          <span className={s.legendProto}>40% PROTOCOL</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FlowConnector({ label, tone }: { label: string; tone: "aqua" | "bull" | "pink" | "sunset" }) {
+  return (
+    <div className={cx(s.connector, s[`tone_${tone}`])} aria-hidden="true">
+      <span className={s.connectorLabel}>{label}</span>
+      <svg className={s.connectorArrowH} viewBox="0 0 68 18" fill="none">
+        <line x1="2" y1="9" x2="58" y2="9" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="4 4" />
+        <path d="M52 3.5 60 9l-8 5.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <svg className={s.connectorArrowV} viewBox="0 0 18 32" fill="none">
+        <line x1="9" y1="2" x2="9" y2="24" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="3 3" />
+        <path d="M4 20 9 27l5-7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
   );
 }
 
@@ -49,41 +151,19 @@ function MarkIcon({ kind }: { kind: "old" | "ajey" }) {
 export default function HowItWorks() {
   const { feed } = useLiveMarket();
   const root = useRef<HTMLElement>(null);
-  const pin = useRef<HTMLDivElement>(null);
   const versusRef = useRef<HTMLElement>(null);
-  const { pick, hold, rules, versus } = copy.how;
-  const rows = rebalanceRows(feed.ticker.map((r) => r.symbol));
+  const { investTrack, createTrack, versus } = copy.how;
 
   useSectionMotion(root, ({ gsap }) => {
     const q = gsap.utils.selector(root);
-    const mm = gsap.matchMedia();
-    const step = (i: number, tl: gsap.core.Timeline, reveal = true) => {
-      if (reveal) tl.from(q(`[data-step="${i}"]`), { autoAlpha: 0, y: 40, duration: 0.4 });
-      if (i === 0) tl.from(q("[data-fan]"), { rotation: 0, x: 0, duration: 0.6, stagger: 0.05 }, "<0.15");
-      if (i === 1)
-        tl.from(q("[data-coin]"), { rotationY: -360, duration: 0.9, ease: "power2.out" }, "<0.1")
-          .from(q("[data-orbit]"), { scale: 0, autoAlpha: 0, duration: 0.3, stagger: 0.05, ease: "back.out(2)" }, "<0.1")
-          .from(q("[data-soon]"), { autoAlpha: 0, y: 12, duration: 0.3 });
-      if (i === 2)
-        tl.from(q("[data-strike]"), { scaleX: 0, duration: 0.3, stagger: 0.2 }, "<0.15")
-          .from(q('[data-row="in"]'), { autoAlpha: 0, x: 30, duration: 0.3, stagger: 0.2 }, "<0.1");
-      return tl;
-    };
-    mm.add(MQ.desktop, () => {
-      const tl = gsap.timeline({ scrollTrigger: { ...pinRange(pin.current!), scrub: 0.6 } });
-      // Step 1 is already showing when the pin starts (and where the nav link lands); its cards still fan out.
-      step(0, tl, false);
-      tl.from(q('[data-arrow="0"]'), { drawSVG: 0, duration: 0.4 });
-      step(1, tl);
-      tl.from(q('[data-arrow="1"]'), { drawSVG: 0, duration: 0.4 });
-      step(2, tl);
-      tl.from(q("[data-closing]"), { autoAlpha: 0, y: 16, duration: 0.3 });
+    gsap.from(q("[data-how-reveal]"), {
+      autoAlpha: 0,
+      y: 26,
+      duration: 0.55,
+      stagger: 0.12,
+      ease: "power3.out",
+      scrollTrigger: { trigger: root.current, start: "top 78%" },
     });
-    mm.add(MQ.mobile, () => {
-      [0, 1, 2].forEach((i) => step(i, gsap.timeline({ scrollTrigger: { trigger: q(`[data-step="${i}"]`)[0], start: "top 78%" } })));
-      gsap.from(q("[data-closing]"), { autoAlpha: 0, y: 16, duration: 0.4, scrollTrigger: { trigger: q("[data-closing]")[0], start: "top 88%" } });
-    });
-    return () => mm.revert();
   });
 
   useSectionMotion(versusRef, ({ gsap }) => {
@@ -100,92 +180,107 @@ export default function HowItWorks() {
 
   return (
     <>
-      <div ref={pin} className="pin" style={cssVars({ "--pin": "250svh" })}>
-        <section ref={root} id="how" className={s.section} aria-labelledby="how-title">
-          <div className={s.head}>
+      <section ref={root} id="how" className={s.section} aria-labelledby="how-title">
+        <div className={s.inner}>
+          <div className={s.head} data-how-reveal>
             <Eyebrow>{copy.how.eyebrow}</Eyebrow>
             <h2 id="how-title">
               <Chrome className={s.title}>{copy.how.title}</Chrome>
             </h2>
+            <p className={s.sub}>{copy.how.sub}</p>
           </div>
-          <ol className={s.steps}>
-            <li className={s.step} data-step="0">
-              <div className={s.visual}>
-                <div className={s.fan}>
-                  {feed.indexes.slice(0, 3).map((index, i) => (
-                    <div key={index.id} className={s.indexCard} data-fan style={cssVars({ "--r": `${FAN[i] ?? 0}deg`, "--dx": `${(i - 1) * 42}%` })}>
-                      <b>{index.ticker}</b>
-                      <span>{index.name}</span>
-                      <small>{index.count} memes</small>
-                    </div>
-                  ))}
+
+          <div className={s.tracks}>
+            {/* Track 01 — Invest SOL in a ready-made meme basket */}
+            <article className={cx(s.track, s.trackInvest)} data-how-reveal>
+              <header className={s.trackHead}>
+                <div className={s.trackIdentity}>
+                  <span className={cx(s.trackNum, s.trackNumInvest)}>{investTrack.number}</span>
+                  <h3 className={s.trackHeading}>{investTrack.heading}</h3>
+                </div>
+                <span className={cx(s.trackBadge, s.trackBadgeInvest)}>{investTrack.badge}</span>
+              </header>
+
+              <div className={s.pipeline}>
+                <div className={s.node}>
+                  <SolCoinVisual mode="in" />
+                  <h4 className={s.nodeTitle}>{investTrack.steps[0].title}</h4>
+                  <p className={s.nodeCaption}>{investTrack.steps[0].caption}</p>
+                </div>
+
+                <FlowConnector label={investTrack.arrows[0]} tone="aqua" />
+
+                <div className={cx(s.node, s.nodeFocusInvest)}>
+                  <BasketClusterVisual logos={feed.logos} />
+                  <h4 className={s.nodeTitle}>{investTrack.steps[1].title}</h4>
+                  <p className={s.nodeCaption}>{investTrack.steps[1].caption}</p>
+                </div>
+
+                <FlowConnector label={investTrack.arrows[1]} tone="bull" />
+
+                <div className={s.node}>
+                  <SolCoinVisual mode="out" />
+                  <h4 className={s.nodeTitle}>{investTrack.steps[2].title}</h4>
+                  <p className={s.nodeCaption}>{investTrack.steps[2].caption}</p>
                 </div>
               </div>
-              <h3 className={s.stepTitle}>
-                <span className={s.num}>1</span>
-                {pick.title}
-              </h3>
-              <p className={s.stepText}>{pick.text}</p>
-              <Arrow index={0} />
-            </li>
-            <li className={s.step} data-step="1">
-              <div className={s.visual}>
-                <div className={s.orbit}>
-                  {feed.logos.slice(0, 8).map((logo, i) => (
-                    <span key={`${logo.symbol}-${i}`} className={s.orbitSlot} style={cssVars({ "--a": `${i * 45}deg` })}>
-                      <span className={s.orbitItem} data-orbit>
-                        <LogoChip symbol={logo.symbol} icon={logo.icon} size={40} />
-                      </span>
-                    </span>
-                  ))}
-                  <div className={s.coin} data-coin>
-                    <span>CULT20</span>
-                  </div>
+
+              <footer className={s.trackFoot}>
+                <p className={s.trackSummary}>{investTrack.summary}</p>
+                <ButtonLink href={investTrack.href} variant="secondary" className={s.trackCtaInvest}>
+                  {investTrack.cta} &rarr;
+                </ButtonLink>
+              </footer>
+            </article>
+
+            {/* Track 02 — Create your own basket & earn 60% of fees in SOL */}
+            <article className={cx(s.track, s.trackCreate)} data-how-reveal>
+              <header className={s.trackHead}>
+                <div className={s.trackIdentity}>
+                  <span className={cx(s.trackNum, s.trackNumCreate)}>{createTrack.number}</span>
+                  <h3 className={s.trackHeading}>{createTrack.heading}</h3>
+                </div>
+                <span className={cx(s.trackBadge, s.trackBadgeCreate)}>{createTrack.badge}</span>
+              </header>
+
+              <div className={s.pipeline}>
+                <div className={s.node}>
+                  <PickMemesVisual logos={feed.logos} />
+                  <h4 className={s.nodeTitle}>{createTrack.steps[0].title}</h4>
+                  <p className={s.nodeCaption}>{createTrack.steps[0].caption}</p>
+                </div>
+
+                <FlowConnector label={createTrack.arrows[0]} tone="pink" />
+
+                <div className={s.node}>
+                  <ShareCardVisual />
+                  <h4 className={s.nodeTitle}>{createTrack.steps[1].title}</h4>
+                  <p className={s.nodeCaption}>{createTrack.steps[1].caption}</p>
+                </div>
+
+                <FlowConnector label={createTrack.arrows[1]} tone="sunset" />
+
+                <div className={cx(s.node, s.nodeFocusCreate)}>
+                  <CreatorPayoutVisual />
+                  <h4 className={s.nodeTitle}>{createTrack.steps[2].title}</h4>
+                  <p className={s.nodeCaption}>{createTrack.steps[2].caption}</p>
                 </div>
               </div>
-              <h3 className={s.stepTitle}>
-                <span className={s.num}>2</span>
-                {hold.title}
-                <span className={s.liveBadge}>{hold.badge}</span>
-              </h3>
-              <p className={s.stepText}>{hold.text}</p>
-              <Bubble who="porky" data-soon>
-                {hold.porky}
-              </Bubble>
-              <Arrow index={1} />
-            </li>
-            <li className={s.step} data-step="2">
-              <div className={s.visual}>
-                <div>
-                  <ul className={s.list}>
-                    {rows.map((row, i) => (
-                      <li key={`${row.symbol}-${i}`} className={cx(s.row, row.state !== "kept" && s[row.state])} data-row={row.state}>
-                        <span>{row.symbol}</span>
-                        {row.state === "out" && (
-                          <>
-                            <span className={s.strike} data-strike aria-hidden="true" />
-                            <em>OUT</em>
-                          </>
-                        )}
-                        {row.state === "in" && <em>NEW</em>}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className={s.note}>{rules.note}</p>
-                </div>
-              </div>
-              <h3 className={s.stepTitle}>
-                <span className={s.num}>3</span>
-                {rules.title}
-              </h3>
-              <p className={s.stepText}>{rules.text}</p>
-            </li>
-          </ol>
-          <Bubble who="porky" className={s.closing} data-closing>
+
+              <footer className={s.trackFoot}>
+                <p className={s.trackSummary}>{createTrack.summary}</p>
+                <ButtonLink href={createTrack.href} className={s.trackCtaCreate}>
+                  {createTrack.cta} &rarr;
+                </ButtonLink>
+              </footer>
+            </article>
+          </div>
+
+          <Bubble who="porky" className={s.closing} data-how-reveal>
             {copy.how.porky}
           </Bubble>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <section ref={versusRef} id="why-ajey" className={s.versus} aria-labelledby="versus-title">
         <div className={s.versusInner}>

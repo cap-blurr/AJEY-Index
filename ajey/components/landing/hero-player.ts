@@ -251,40 +251,54 @@ function heroPlayer() {
     });
   }
 
-  function enterSoundCinema() {
+  function setSound(unmute: boolean) {
     if (!video) return;
-    clearCinemaTimers();
-    manualCinema = null;
-    if (mode === "desktop" && !noCover) {
-      if (!measured) measure();
-      if (window.scrollY < pin.offsetTop + pinLength) {
-        stopAutoScroll();
-        window.scrollTo(0, pin.offsetTop + pinLength);
-        scrub();
+    if (unmute) {
+      clearCinemaTimers();
+      manualCinema = null;
+      video.muted = false;
+      html.classList.add("hero-unmuted");
+      if (muteBtn) muteBtn.setAttribute("aria-pressed", "true");
+      const shouldRestart = video.ended;
+      if (shouldRestart || video.currentTime < ENDCARD_AT - 0.5) {
+        setCinema(true, false);
       }
+      if (shouldRestart) {
+        startVideo(true);
+      } else if (video.paused || !videoStarted) {
+        startVideo(false);
+      }
+    } else {
+      video.muted = true;
+      html.classList.remove("hero-unmuted");
+      if (muteBtn) muteBtn.setAttribute("aria-pressed", "false");
+      if (unmuteOnlyCinema && manualCinema === null) setCinema(false, true);
     }
-    video.muted = false;
-    html.classList.add("hero-unmuted");
-    if (muteBtn) muteBtn.setAttribute("aria-pressed", "true");
-    setCinema(true, false);
-    startVideo(true);
+  }
+
+  function toggleSound() {
+    if (!video) return;
+    setSound(video.muted);
   }
 
   if (muteBtn && video) {
-    muteBtn.addEventListener("click", function () {
-      if (video.muted) {
-        enterSoundCinema();
-      } else {
-        video.muted = true;
-        html.classList.remove("hero-unmuted");
-        muteBtn.setAttribute("aria-pressed", "false");
-        if (unmuteOnlyCinema && manualCinema === null) setCinema(false, true);
-      }
-    });
+    muteBtn.addEventListener("click", toggleSound);
   }
 
   if (watchBtn) {
-    watchBtn.addEventListener("click", enterSoundCinema);
+    watchBtn.addEventListener("click", function () {
+      setSound(true);
+    });
+  }
+
+  if (video) {
+    hero.addEventListener("click", function (e) {
+      if (!isUncovered) return;
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== "function") return;
+      if (target.closest("a, button, input, select, textarea, [data-video-controls], [data-ticker], [data-cover]")) return;
+      toggleSound();
+    });
   }
 
   if (cinemaToggleBtn) {

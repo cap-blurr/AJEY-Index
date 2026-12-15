@@ -1,93 +1,480 @@
-.section { position: relative; min-height: 100svh; display: grid; align-content: center; gap: 2.5rem; padding: 6rem var(--gutter); }
-.head { display: grid; justify-items: center; gap: 0.4rem; text-align: center; }
-.title { font-size: clamp(2.2rem, 4.6vw, 4.4rem); }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 4.5rem); }
-.step { position: relative; display: grid; align-content: start; gap: 0.7rem; }
-.visual {
+.section {
   position: relative;
-  height: 230px;
-  display: grid;
-  place-items: center;
-  border-radius: 20px;
-  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 46, 136, 0.16), rgba(26, 8, 56, 0.6) 60%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  padding: 5.5rem var(--gutter) 5rem;
+  background: radial-gradient(80% 55% at 50% 0%, rgba(255, 46, 136, 0.1), transparent 68%);
 }
-.stepTitle { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 1.35rem; font-weight: 700; }
-.num {
+.inner {
+  width: min(1140px, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 2.25rem;
+}
+.head {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  text-align: center;
+}
+.title {
+  font-size: clamp(2.2rem, 4.6vw, 4.4rem);
+  line-height: 1;
+}
+.sub {
+  max-width: 58ch;
+  color: var(--ink-dim);
+  font-size: clamp(1rem, 1.3vw, 1.14rem);
+  line-height: 1.55;
+}
+
+.tracks {
+  display: grid;
+  gap: 1.5rem;
+}
+
+/* Dual Neon Signal Track Cards */
+.track {
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.65rem 1.85rem;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22px 54px rgba(4, 1, 14, 0.52);
+  overflow: hidden;
+}
+.trackInvest {
+  border-color: rgba(0, 229, 255, 0.32);
+  background:
+    radial-gradient(90% 80% at 12% 0%, rgba(0, 229, 255, 0.14), transparent 58%),
+    radial-gradient(70% 80% at 92% 100%, rgba(25, 210, 124, 0.12), transparent 56%),
+    rgba(16, 5, 36, 0.88);
+}
+.trackCreate {
+  border-color: rgba(255, 46, 136, 0.36);
+  background:
+    radial-gradient(90% 80% at 12% 0%, rgba(255, 46, 136, 0.16), transparent 58%),
+    radial-gradient(70% 80% at 92% 100%, rgba(255, 138, 61, 0.14), transparent 56%),
+    rgba(18, 5, 38, 0.88);
+}
+
+.trackHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding-bottom: 1.05rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.trackIdentity {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.trackNum {
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 999px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.03em;
+  flex: none;
+}
+.trackNumInvest {
+  background: rgba(0, 229, 255, 0.16);
+  color: var(--aqua);
+  box-shadow: inset 0 0 0 1.5px rgba(0, 229, 255, 0.65), 0 0 18px rgba(0, 229, 255, 0.35);
+}
+.trackNumCreate {
   background: var(--pink-deep);
   color: #fff;
-  font-family: var(--font-display), sans-serif;
-  font-size: 1rem;
-  font-weight: 400;
-  box-shadow: 0 0 14px rgba(255, 46, 136, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 20px rgba(255, 46, 136, 0.55);
 }
-.stepText { color: var(--ink-dim); }
-.arrow { position: absolute; z-index: 2; top: 95px; right: calc(clamp(1.5rem, 4vw, 4.5rem) * -0.5 - 30px); width: 60px; height: 20px; overflow: visible; }
-.arrow path { fill: none; stroke: var(--pink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255, 46, 136, 0.8)); }
-.fan { position: relative; width: 100%; height: 100%; }
-.indexCard {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 8.5rem;
-  height: 10.5rem;
-  margin: -5.25rem 0 0 -4.25rem;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 0.25rem;
-  padding: 0.6rem;
-  border-radius: 14px;
-  background: linear-gradient(160deg, #2a0b52, #12042b);
-  box-shadow: 0 0 0 1px rgba(166, 225, 255, 0.45), 0 14px 30px rgba(0, 0, 0, 0.5);
-  text-align: center;
-  transform: translateX(var(--dx)) rotate(var(--r));
+.trackHeading {
+  font-size: clamp(1.22rem, 1.8vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
-.indexCard b { font-family: var(--font-display), sans-serif; font-weight: 400; font-size: 1.2rem; color: var(--aqua); }
-.indexCard span { font-size: 0.85rem; }
-.indexCard small { font-family: var(--font-vhs), monospace; font-size: 1.05rem; color: var(--ink-dim); }
-.orbit { --R: 88px; position: relative; width: 210px; height: 210px; perspective: 700px; }
-.orbitSlot { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; transform: rotate(var(--a)) translateY(calc(var(--R) * -1)) rotate(calc(var(--a) * -1)); }
-.orbitItem { display: block; }
-.coin {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 112px;
-  height: 112px;
-  margin: -56px 0 0 -56px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--chrome);
-  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.7), inset 0 0 0 8px rgba(34, 48, 108, 0.6), 0 0 30px rgba(0, 229, 255, 0.45), 0 0 60px rgba(255, 46, 136, 0.35);
-}
-.coin span { font-family: var(--font-display), sans-serif; font-size: 1.15rem; color: #22306c; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7); }
-.liveBadge {
-  padding: 0.1rem 0.55rem;
-  border: 1px solid rgba(25, 210, 124, 0.6);
-  border-radius: 6px;
-  background: rgba(25, 210, 124, 0.12);
+.trackBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.72rem;
+  border-radius: 999px;
   font-family: var(--font-vhs), monospace;
-  font-size: 0.95rem;
-  font-weight: 400;
-  letter-spacing: 0.06em;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.trackBadgeInvest {
+  border: 1px solid rgba(25, 210, 124, 0.55);
+  background: rgba(25, 210, 124, 0.12);
   color: var(--bull);
 }
-.list { list-style: none; margin: 0; padding: 0; width: min(100%, 15rem); display: grid; gap: 0.2rem; }
-.row { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 0.05rem 0.7rem; border-radius: 8px; background: rgba(255, 255, 255, 0.05); font-family: var(--font-vhs), monospace; font-size: 1.05rem; line-height: 1.5; }
-.row em { font-style: normal; font-size: 0.95rem; letter-spacing: 0.08em; }
-.out { color: var(--bear); opacity: 0.6; }
-.in { color: var(--bull); box-shadow: inset 0 0 0 1px rgba(25, 210, 124, 0.45); }
-.strike { position: absolute; left: 0.5rem; right: 3.2rem; top: 50%; height: 2px; background: var(--bear); transform-origin: left; }
-.note { margin-top: 0.4rem; font-size: 0.78rem; color: var(--ink-dim); }
-.closing { justify-self: center; }
+.trackBadgeCreate {
+  border: 1px solid rgba(255, 138, 61, 0.6);
+  background: rgba(255, 138, 61, 0.14);
+  color: #ffb87a;
+}
 
+/* 3-Node Horizontal Pipeline */
+.pipeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.15fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.85rem;
+}
+.node {
+  display: grid;
+  grid-template-rows: 98px auto 1fr;
+  justify-items: center;
+  align-content: start;
+  gap: 0.55rem;
+  padding: 1.05rem 1rem 1.1rem;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(9, 2, 24, 0.64);
+  text-align: center;
+}
+.nodeFocusInvest {
+  border-color: rgba(0, 229, 255, 0.34);
+  background: linear-gradient(180deg, rgba(0, 229, 255, 0.09), rgba(9, 2, 24, 0.76));
+  box-shadow: 0 0 28px rgba(0, 229, 255, 0.1);
+}
+.nodeFocusCreate {
+  border-color: rgba(255, 138, 61, 0.42);
+  background: linear-gradient(180deg, rgba(255, 46, 136, 0.12), rgba(9, 2, 24, 0.78));
+  box-shadow: 0 0 30px rgba(255, 46, 136, 0.16);
+}
+.diorama {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48rem;
+}
+.nodeTitle {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.nodeCaption {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-dim);
+  max-width: 24ch;
+}
+
+/* Node Visual 1 & 3 (Track 1): SOL Orb */
+.solOrb {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #2a105a, #0d0420 75%);
+}
+.solOrbIn {
+  box-shadow: inset 0 0 0 1.5px rgba(0, 229, 255, 0.7), 0 0 24px rgba(0, 229, 255, 0.35);
+}
+.solOrbOut {
+  box-shadow: inset 0 0 0 1.5px rgba(25, 210, 124, 0.75), 0 0 24px rgba(25, 210, 124, 0.38);
+}
+.solSvg {
+  width: 29px;
+  height: 24px;
+}
+
+.microTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-family: var(--font-vhs), monospace;
+  font-size: 0.88rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.microTagAqua {
+  background: rgba(0, 229, 255, 0.14);
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  color: var(--aqua);
+}
+.microTagBull {
+  background: rgba(25, 210, 124, 0.14);
+  border: 1px solid rgba(25, 210, 124, 0.48);
+  color: var(--bull);
+}
+.microTagPink {
+  background: rgba(255, 46, 136, 0.14);
+  border: 1px solid rgba(255, 46, 136, 0.45);
+  color: #ff8bc0;
+}
+
+/* Node Visual 2 (Track 1): Meme Basket Cluster */
+.basketCluster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+.chipRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.clusterChip {
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #0d0420, 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.clusterChip + .clusterChip {
+  margin-left: -7px;
+}
+.basketCore {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.24rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.18), rgba(255, 46, 136, 0.18));
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.22);
+}
+.basketTicker {
+  font-family: var(--font-display), sans-serif;
+  font-size: 0.92rem;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+.basketMeta {
+  font-family: var(--font-vhs), monospace;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: var(--aqua);
+}
+
+/* Node Visual 1 (Track 2): Meme Picker Tray */
+.pickTray {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pickChips {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.pickChipWrap {
+  position: relative;
+  display: inline-flex;
+}
+.pickCheck {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pink);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px #0d0420;
+}
+
+/* Node Visual 2 (Track 2): Mini Share Card */
+.miniCard {
+  width: min(100%, 212px);
+  display: grid;
+  gap: 0.48rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 46, 136, 0.44);
+  background: linear-gradient(145deg, rgba(255, 46, 136, 0.16), rgba(16, 5, 36, 0.92));
+  box-shadow: 0 8px 22px rgba(4, 1, 14, 0.52);
+}
+.miniCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.miniCardTicker {
+  font-family: var(--font-display), sans-serif;
+  font-size: 0.92rem;
+  color: #fff;
+}
+.miniCardGain {
+  font-family: var(--font-vhs), monospace;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  color: var(--bull);
+}
+.miniCardRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+.miniSocialPill {
+  padding: 0.14rem 0.42rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.miniZapPill {
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  background: var(--pink-deep);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Node Visual 3 (Track 2): 60% SOL Payout Meter */
+.payoutBox {
+  width: min(100%, 206px);
+  display: grid;
+  gap: 0.42rem;
+}
+.payoutHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.45rem;
+}
+.payoutPct {
+  font-family: var(--font-display), sans-serif;
+  font-size: 2.05rem;
+  line-height: 1;
+  color: #fff4fb;
+  text-shadow: 0 0 14px rgba(255, 138, 61, 0.7), 0 0 26px rgba(255, 46, 136, 0.55);
+}
+.payoutBadge {
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 138, 61, 0.65);
+  background: rgba(255, 138, 61, 0.16);
+  font-family: var(--font-vhs), monospace;
+  font-size: 0.86rem;
+  letter-spacing: 0.08em;
+  color: #ffc58f;
+}
+.splitBar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px;
+  gap: 2px;
+}
+.splitYou {
+  width: 60%;
+  border-radius: 999px 2px 2px 999px;
+  background: linear-gradient(90deg, var(--pink), var(--sunset));
+  box-shadow: 0 0 12px rgba(255, 46, 136, 0.65);
+}
+.splitProto {
+  width: 40%;
+  border-radius: 2px 999px 999px 2px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.splitLegend {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-vhs), monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.07em;
+}
+.legendYou {
+  color: #ffb87a;
+}
+.legendProto {
+  color: var(--ink-dim);
+}
+
+/* Flow Connectors */
+.connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0 0.15rem;
+}
+.connectorLabel {
+  font-family: var(--font-vhs), monospace;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: currentColor;
+}
+.connectorArrowH {
+  width: 58px;
+  height: 16px;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.connectorArrowV {
+  display: none;
+  width: 18px;
+  height: 28px;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.tone_aqua { color: var(--aqua); }
+.tone_bull { color: var(--bull); }
+.tone_pink { color: var(--pink); }
+.tone_sunset { color: var(--sunset); }
+
+/* Track Footer Bar */
+.trackFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding-top: 1.05rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.trackSummary {
+  flex: 1 1 26rem;
+  color: var(--ink-dim);
+  font-size: 0.96rem;
+  line-height: 1.5;
+}
+.trackCtaInvest {
+  border-color: rgba(0, 229, 255, 0.6);
+  color: #e9fcff;
+}
+.trackCtaInvest:hover {
+  border-color: var(--aqua);
+  box-shadow: 0 0 22px rgba(0, 229, 255, 0.42);
+}
+.trackCtaCreate {
+  flex: none;
+}
+
+.closing {
+  justify-self: center;
+}
+
+/* WHY AJEY BEATS THE TRENCHES */
 .versus {
   position: relative;
   padding: 5.5rem var(--gutter) 6rem;
@@ -254,12 +641,47 @@
 }
 
 @media (max-width: 899px) {
-  .section { min-height: 0; padding: 4.5rem var(--gutter); }
-  .steps { grid-template-columns: 1fr; gap: 3rem; }
-  .arrow { display: none; }
-  .versus { padding: 3.5rem var(--gutter) 4.5rem; }
-  .banter { grid-template-columns: 1fr; }
-  .ledger thead { display: none; }
+  .section {
+    padding: 4.2rem var(--gutter) 4rem;
+  }
+  .track {
+    padding: 1.25rem 1.15rem;
+  }
+  .pipeline {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+  .node {
+    grid-template-rows: auto auto auto;
+    padding: 1rem 0.9rem;
+  }
+  .diorama {
+    min-height: 80px;
+  }
+  .connector {
+    flex-direction: row;
+    gap: 0.5rem;
+    padding: 0.1rem 0;
+  }
+  .connectorArrowH {
+    display: none;
+  }
+  .connectorArrowV {
+    display: block;
+  }
+  .trackFoot {
+    justify-content: center;
+    text-align: center;
+  }
+  .versus {
+    padding: 3.5rem var(--gutter) 4.5rem;
+  }
+  .banter {
+    grid-template-columns: 1fr;
+  }
+  .ledger thead {
+    display: none;
+  }
   .ledger,
   .ledger tbody,
   .ledger tr,
@@ -294,6 +716,10 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-  .oldCell::before { color: #ff8ea2; }
-  .ajeyCell::before { color: var(--bull); }
+  .oldCell::before {
+    color: #ff8ea2;
+  }
+  .ajeyCell::before {
+    color: var(--bull);
+  }
 }

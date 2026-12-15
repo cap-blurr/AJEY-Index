@@ -125,7 +125,7 @@ export default function Hero() {
   return (
     <div className={s.pin} style={cssVars({ "--pin": "70svh" })}>
       <section id="top" className={s.hero} aria-labelledby="hero-title">
-        <div className={s.stage}>
+        <div className={s.stage} title="Click video to toggle sound">
           <div className={s.scroll} data-scroll>
             <div className={s.zoom} data-zoom>
               <Picture set="00-hero-golden-hour" alt={copy.hero.imageAlt} fill priority placeholder="blur" sizes="(max-aspect-ratio: 5/4) 134vw, 115vw" className={s.photo} />
@@ -250,11 +250,7 @@ export default function Hero() {
             </div>
             <p className={s.coverSub}>{copy.hero.coverSub}</p>
             <div className={s.coverActions}>
-              <button type="button" className={s.playButton} data-play-tape>
-                <PlayIcon />
-                <span>{copy.hero.playTape}</span>
-              </button>
-              <ButtonLink href="/app" variant="secondary" className={s.coverSecondary}>
+              <ButtonLink href="/app" className={s.coverPrimary}>
                 {copy.nav.cta}
                 <ArrowUpRightIcon />
               </ButtonLink>
