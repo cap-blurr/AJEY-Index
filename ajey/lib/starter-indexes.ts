@@ -166,7 +166,61 @@ export const MEME_NAME_SPINNER_POOL: Array<{
   { name: "Generational Cope ETF", ticker: "COPE", metaTag: "trench-hedge" },
   { name: "Ocean Drive Degens", ticker: "OCEAN", metaTag: "synthwave" },
   { name: "Touch Grass Later Index", ticker: "GRASS", metaTag: "chronically-on" },
+  { name: "No Sleep Solana Index", ticker: "NOSLP", metaTag: "24-7-trench" },
+  { name: "Neon Flamingo Fund", ticker: "FLMGO", metaTag: "vice-city" },
+  { name: "Whale Watching Basket", ticker: "WHALE", metaTag: "smart-money" },
+  { name: "Cope Free Zone", ticker: "NOCOP", metaTag: "calm-hands" },
+  { name: "Trench Survivor Fund", ticker: "SRVR", metaTag: "pump-grads" },
+  { name: "Full Send Collective", ticker: "SEND", metaTag: "momentum" },
+  { name: "Biscayne Bay Bull Run", ticker: "BSCYN", metaTag: "miami-bull" },
+  { name: "Degen Pension Plan", ticker: "PENSN", metaTag: "retirement" },
+  { name: "Ctrl Alt Pump Index", ticker: "CTRLP", metaTag: "breakout" },
+  { name: "Midnight Liquidity Rush", ticker: "RUSH", metaTag: "late-night" },
+  { name: "Anti Rug Insurance", ticker: "NORUG", metaTag: "diversified" },
+  { name: "Timeline Alpha Basket", ticker: "ALPHA", metaTag: "ct-radar" },
+  { name: "Bananas Only Portfolio", ticker: "NANAS", metaTag: "ape-mode" },
+  { name: "Paper Hands Rehab", ticker: "REHAB", metaTag: "diamond-grip" },
+  { name: "Solana Speedrun ETF", ticker: "SPEED", metaTag: "high-tps" },
+  { name: "Chart Watchers Anonymous", ticker: "CHART", metaTag: "candle-stare" },
+  { name: "Lambo Lease Syndicate", ticker: "LEASE", metaTag: "luxury-cope" },
+  { name: "Vice City Volatility", ticker: "VICE", metaTag: "high-beta" },
+  { name: "Moonshot Hedge Fund", ticker: "MOON", metaTag: "upside-pack" },
+  { name: "Certified Cult Classics", ticker: "CLSC", metaTag: "blue-chip" },
+  { name: "Rocket Fuel Reserve", ticker: "FUEL", metaTag: "breakout-meta" },
+  { name: "Golden Porky Picks", ticker: "PORKY", metaTag: "host-approved" },
+  { name: "Django Unchained Bags", ticker: "DJNGO", metaTag: "host-degen" },
+  { name: "Meme Index 5000", ticker: "MX500", metaTag: "broad-meme" },
 ];
+
+export function normalizeIndexName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+const STOP_WORDS = new Set(["THE", "TO", "OF", "AND", "FOR", "IN", "ON", "A", "AN", "INDEX", "BASKET", "FUND", "ETF"]);
+
+export function suggestTickerFromName(name: string): string {
+  const words = name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "INDEX";
+  const meaningful = words.filter((w) => !STOP_WORDS.has(w));
+  const pool = meaningful.length > 0 ? meaningful : words;
+  if (pool.length === 1) {
+    return pool[0].slice(0, 6);
+  }
+  if (pool.length === 2) {
+    const joined = `${pool[0].slice(0, 3)}${pool[1].slice(0, 3)}`;
+    return joined.slice(0, 6);
+  }
+  const acronym = pool.map((w) => w[0]).join("");
+  if (acronym.length >= 3) {
+    return acronym.slice(0, 6);
+  }
+  return pool.join("").slice(0, 6);
+}
 
 export function getStarterMetaBySymbol(symbol: string): StarterIndexPack | undefined {
   const upper = symbol.trim().toUpperCase();
@@ -188,9 +242,8 @@ export function buildVaultXShareUrl(params: {
   name: string;
   symbol: string;
   constituentCount: number;
-  creatorFeePct?: number;
   permalink: string;
 }): string {
-  const text = `Just bundled ${params.constituentCount} live Solana memes into ${params.name} ($${params.symbol}) on AjeyMarkets — earning ${params.creatorFeePct ?? 60}% creator fee share on every mint & Zap.\n\n1-click SOL Zap:`;
+  const text = `Trade ${params.constituentCount} live Solana memes in 1 click — ${params.name} ($${params.symbol}) is live on AjeyMarkets.\n\nSkip juggling wallets or getting rugged on 1 coin. Zap in with SOL and sell back to SOL anytime:`;
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(params.permalink)}`;
 }

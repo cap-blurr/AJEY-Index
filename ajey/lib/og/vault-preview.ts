@@ -11,6 +11,8 @@ import {
 import { STARTER_MEME_INDEXES } from "../starter-indexes.ts";
 
 const registry = registryJson as V2DeploymentRegistry;
+const PREVIEW_CACHE_TTL_MS = 60_000;
+const previewCache = new Map<string, { value: VaultSocialPreview; expiresAt: number }>();
 
 export type VaultSocialPreview = {
   id: string;
@@ -106,6 +108,12 @@ export function buildStaticVaultPreview(idParam: string): VaultSocialPreview {
 }
 
 export async function resolveLiveVaultPreview(idParam: string): Promise<VaultSocialPreview> {
+  const cacheKey = decodeURIComponent(idParam || "").trim().toLowerCase() || "default";
+  const cached = previewCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
   const base = buildStaticVaultPreview(idParam);
   if (!base.basketPda) return base;
 
@@ -179,23 +187,28 @@ export async function resolveLiveVaultPreview(idParam: string): Promise<VaultSoc
       symbol: decoded.symbol,
       tagline: isCanonicalStarter
         ? base.tagline
-        : `${decoded.constituents.length} Solana memes bundled in one non-custodial vault · Zap SOL in 1 click.`,
-      vibeBadge: decoded.tier === 0 ? "FLAGSHIP VAULT" : "CREATOR INDEX · 60% FEES",
+        : `${decoded.constituents.length} Solana memes bundled in one index · Buy with SOL, sell back to SOL anytime.`,
+      vibeBadge: decoded.tier === 0 ? "FLAGSHIP INDEX" : "SOLANA MEME INDEX",
       accent: isCanonicalStarter ? base.accent : "#ff2e88",
       constituentSymbols: symbols,
       constituentCount: decoded.constituents.length,
       navPerShareUsd: navUsd > 0 ? Number(navUsd.toFixed(4)) : base.navPerShareUsd,
       return24hPct: ret24h,
       creatorFeeSplitLabel:
-        decoded.tier === 0 ? "Flagship Protocol Vault" : "60% Creator / 40% Protocol",
+        decoded.tier === 0 ? "Flagship Protocol Vault" : "SOL In · SOL Out",
     };
   };
 
   try {
-    return await Promise.race([
+    const resolved = await Promise.race([
       work(),
-      new Promise<VaultSocialPreview>((resolve) => setTimeout(() => resolve(base), 3200)),
+      new Promise<VaultSocialPreview>((resolve) => setTimeout(() => resolve(base), 2800)),
     ]);
+    previewCache.set(cacheKey, {
+      value: resolved,
+      expiresAt: Date.now() + PREVIEW_CACHE_TTL_MS,
+    });
+    return resolved;
   } catch {
     return base;
   }

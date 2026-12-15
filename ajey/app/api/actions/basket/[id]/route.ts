@@ -131,7 +131,7 @@ export async function GET(
   }
 
   const baseHref = `/api/actions/basket/${encodeURIComponent(id)}`;
-  const iconUrl = `${origin}/api/og/vault/${encodeURIComponent(id)}`;
+  const iconUrl = `${origin}/og/vault/${encodeURIComponent(id)}`;
   return NextResponse.json(
     {
       type: "action",

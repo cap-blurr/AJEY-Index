@@ -48,6 +48,8 @@ export type LeaderboardBasket = {
   cumulativeVaultVolumeUsd: number;
   weightedDexVolume24hUsd: number;
   creatorTotalEarnedUsd: number;
+  creatorTotalEarnedSol?: number;
+  pendingCreatorSol?: number;
   protocolTotalEarnedUsd: number;
   initializedVaultAtas?: number;
   vaultReady?: boolean;
@@ -160,8 +162,12 @@ export default function Leaderboards({
   const stats = useMemo(() => {
     const totalVol = readyBaskets.reduce((s, b) => s + b.cumulativeVaultVolumeUsd, 0);
     const totalTvl = readyBaskets.reduce((s, b) => s + b.tvlUsd, 0);
-    const totalCreatorFees = readyBaskets.reduce((s, b) => s + b.creatorTotalEarnedUsd, 0);
-    return { totalVol, totalTvl, totalCreatorFees };
+    const totalCreatorFeesUsd = readyBaskets.reduce((s, b) => s + b.creatorTotalEarnedUsd, 0);
+    const totalCreatorFeesSol = readyBaskets.reduce(
+      (s, b) => s + (b.creatorTotalEarnedSol ?? 0),
+      0,
+    );
+    return { totalVol, totalTvl, totalCreatorFeesUsd, totalCreatorFeesSol };
   }, [readyBaskets]);
 
   function copyShareLink(b: LeaderboardBasket) {
@@ -216,8 +222,8 @@ export default function Leaderboards({
         </div>
         <div className="safety-kpi">
           <span>Creator Fees Earned (60%)</span>
-          <strong className="lab-pos">${stats.totalCreatorFees.toFixed(2)}</strong>
-          <small>Paid in redeemable vault shares</small>
+          <strong className="lab-pos">{stats.totalCreatorFeesSol.toFixed(4)} SOL</strong>
+          <small>≈ ${stats.totalCreatorFeesUsd.toFixed(2)} · Claimable in SOL</small>
         </div>
       </div>
 
@@ -340,7 +346,9 @@ export default function Leaderboards({
                       </div>
                       <div>
                         <span>Creator (60%)</span>
-                        <strong className="lab-pos">${b.creatorTotalEarnedUsd.toFixed(2)}</strong>
+                        <strong className="lab-pos">
+                          {(b.creatorTotalEarnedSol ?? 0).toFixed(4)} SOL
+                        </strong>
                       </div>
                     </div>
 
@@ -419,7 +427,10 @@ export default function Leaderboards({
                       </td>
                       <td className="num">{formatCompactUsd(b.cumulativeVaultVolumeUsd)}</td>
                       <td className="num">
-                        <strong className="lab-pos">${b.creatorTotalEarnedUsd.toFixed(2)}</strong>
+                        <strong className="lab-pos">
+                          {(b.creatorTotalEarnedSol ?? 0).toFixed(4)} SOL
+                        </strong>
+                        <div className="tok-sub">≈ ${b.creatorTotalEarnedUsd.toFixed(2)}</div>
                       </td>
                       <td className="num">
                         <div className="lb-row-btns">

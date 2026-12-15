@@ -31,8 +31,8 @@ export async function generateMetadata({
   const title = `Zap SOL into ${preview.name} ($${preview.symbol}) — AjeyMarkets`;
   const navStr =
     preview.navPerShareUsd !== null ? ` · $${preview.navPerShareUsd.toFixed(4)} NAV` : "";
-  const description = `1-click SOL Zap into ${preview.constituentCount} Solana memes (${preview.constituentSymbols.slice(0, 5).join(", ")})${navStr} — ${preview.creatorFeeSplitLabel}.`;
-  const ogImageUrl = `${origin}/api/og/vault/${encodeURIComponent(decodedId)}`;
+  const description = `Trade ${preview.constituentCount} Solana memes (${preview.constituentSymbols.slice(0, 5).join(", ")})${navStr} in 1 click — Buy with SOL, sell back to SOL anytime.`;
+  const ogImageUrl = `${origin}/og/vault/${encodeURIComponent(decodedId)}`;
 
   return {
     title,
@@ -48,6 +48,7 @@ export async function generateMetadata({
           url: ogImageUrl,
           width: 1200,
           height: 630,
+          type: "image/png",
           alt: `${preview.name} ($${preview.symbol}) on AjeyMarkets`,
         },
       ],

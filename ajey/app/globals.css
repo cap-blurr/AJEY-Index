@@ -9127,3 +9127,589 @@ td small {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   LOGOUT BUTTON, CREATE HEADS-UP, DISCOVER-STYLED VAULTS, DASHBOARD & ADMIN
+   ========================================================================== */
+
+.logout-landing-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink-dim);
+  background: rgba(24, 9, 52, 0.78);
+  border: 1px solid rgba(185, 140, 255, 0.28);
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.logout-landing-btn:hover {
+  color: #ffffff;
+  border-color: var(--pink);
+  background: rgba(255, 46, 136, 0.16);
+}
+
+.logout-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+/* Create Index: Ticker Mismatch Heads-Up & Post-Launch CTA */
+.post-launch-cta-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ticker-headsup-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.36);
+  color: var(--aqua);
+  font-size: 12.5px;
+}
+
+.ticker-headsup-banner strong {
+  color: #ffffff;
+}
+
+/* Direct Zap Pending SOL Fee Micro Pill */
+.fee-sol-micro-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(25, 210, 124, 0.13);
+  border: 1px solid rgba(25, 210, 124, 0.36);
+  color: var(--bull);
+  white-space: nowrap;
+}
+
+/* Discover-Styled Vault Directory Grid (/app/vaults & Dashboard Holdings) */
+.vault-browse-grid.discover-styled {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(328px, 1fr));
+  gap: 18px;
+}
+
+.vault-directory-card {
+  width: 100%;
+  flex: none;
+  min-height: 296px;
+}
+
+.vault-directory-card.owned {
+  border-color: rgba(25, 210, 124, 0.45);
+  box-shadow:
+    0 14px 32px rgba(4, 1, 14, 0.62),
+    0 8px 24px -8px rgba(25, 210, 124, 0.24);
+}
+
+.vault-dir-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(185, 140, 255, 0.14);
+}
+
+.vault-dir-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.vault-dir-zap-btn {
+  padding: 8px 13px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* User Dashboard (/app/dashboard) */
+.dashboard-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.dash-sol-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  color: var(--aqua);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.dash-connect-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 48px 24px;
+}
+
+.dash-connect-icon,
+.admin-gate-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--aqua);
+  background: radial-gradient(circle at 30% 30%, rgba(0, 229, 255, 0.26), rgba(13, 4, 32, 0.92));
+  border: 1px solid rgba(0, 229, 255, 0.45);
+  box-shadow: 0 12px 26px rgba(4, 1, 16, 0.65);
+}
+
+.dash-connect-btn {
+  margin-top: 6px;
+  padding: 12px 24px;
+  font-size: 14px;
+}
+
+.dash-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dash-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(166deg, rgba(26, 9, 58, 0.9), rgba(11, 4, 28, 0.96));
+  border: 1px solid rgba(185, 140, 255, 0.24);
+  box-shadow: 0 12px 28px rgba(4, 1, 14, 0.55);
+}
+
+.dash-kpi-card.highlight {
+  border-color: rgba(0, 229, 255, 0.45);
+}
+
+.dash-kpi-card.fee-ready {
+  border-color: rgba(25, 210, 124, 0.45);
+}
+
+.dash-kpi-card span {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.dash-kpi-card strong {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.dash-kpi-card small {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.dash-position-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(8, 2, 20, 0.72);
+  border: 1px solid rgba(185, 140, 255, 0.16);
+}
+
+.dash-position-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-position-metrics span {
+  font-size: 10.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dash-position-metrics strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.dash-empty-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 20px 22px;
+  border-radius: 12px;
+  background: rgba(10, 3, 24, 0.65);
+  border: 1px dashed rgba(185, 140, 255, 0.28);
+  color: var(--ink-dim);
+}
+
+.dash-creator-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dash-creator-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 15px 18px;
+  border-radius: 14px;
+  background: rgba(18, 6, 42, 0.86);
+  border: 1px solid rgba(185, 140, 255, 0.22);
+}
+
+.dash-creator-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+  flex: 1 1 260px;
+}
+
+.dash-creator-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dash-creator-title-line h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.dash-creator-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.dash-creator-fees {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.dash-creator-fees > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-creator-fees span {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dash-creator-fees strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.dash-creator-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dash-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dash-activity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(14, 5, 34, 0.78);
+  border: 1px solid rgba(185, 140, 255, 0.16);
+  text-decoration: none;
+  color: var(--ink);
+  transition: border-color 0.15s ease;
+}
+
+.dash-activity-row:hover {
+  border-color: var(--aqua);
+}
+
+.dash-activity-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.dash-activity-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--aqua);
+}
+
+/* ==========================================================================
+   SEPARATE PROTOCOL ADMIN & GUARDIAN PORTAL (/admin)
+   ========================================================================== */
+
+.admin-portal-root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.admin-portal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 4%;
+  border-bottom: 1px solid rgba(185, 140, 255, 0.22);
+  background: rgba(11, 4, 28, 0.92);
+  backdrop-filter: blur(12px);
+}
+
+.admin-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.admin-ops-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--aqua);
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+}
+
+.admin-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-signout-tag {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 46, 136, 0.2);
+  color: #ff8bc0;
+}
+
+.admin-portal-main {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px 4% 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.admin-login-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 40px 24px;
+}
+
+.admin-gate-copy {
+  max-width: 640px;
+  line-height: 1.55;
+}
+
+.admin-gate-wallets {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+/* Balanced 3 + 2 Role Keys Grid (zero empty gap on bottom row) */
+.admin-roles-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-role-card {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(16, 6, 38, 0.88);
+  border: 1px solid rgba(185, 140, 255, 0.22);
+}
+
+.admin-role-card:nth-child(4),
+.admin-role-card:nth-child(5) {
+  grid-column: span 3;
+}
+
+.admin-role-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-role-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.admin-role-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--aqua);
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+}
+
+.admin-role-pk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(8, 2, 20, 0.82);
+  border: 1px solid rgba(185, 140, 255, 0.18);
+  font-size: 12px;
+}
+
+.admin-role-pk-bar code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--aqua);
+  font-size: 11.5px;
+}
+
+.admin-role-perm,
+.admin-role-guard {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.admin-role-perm strong {
+  color: var(--bull);
+}
+
+.admin-role-guard strong {
+  color: #ffb84d;
+}
+
+@media (max-width: 1040px) {
+  .dash-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-roles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-role-card,
+  .admin-role-card:nth-child(4),
+  .admin-role-card:nth-child(5) {
+    grid-column: span 1;
+  }
+
+  .admin-role-card:nth-child(5) {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .dash-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-roles-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-role-card,
+  .admin-role-card:nth-child(4),
+  .admin-role-card:nth-child(5) {
+    grid-column: span 1;
+  }
+}

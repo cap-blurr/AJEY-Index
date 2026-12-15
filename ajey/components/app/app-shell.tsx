@@ -19,7 +19,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
-  FlaskConical,
+  LogOut,
   ShieldCheck,
   Wallet,
   X,
@@ -72,7 +72,7 @@ const PRIMARY_NAV = [
   { href: "/app/create", label: "Create", match: "/app/create" },
   { href: "/app/vaults", label: "Vaults", match: "/app/vaults" },
   { href: "/app/leaderboards", label: "Leaderboards", match: "/app/leaderboards" },
-  { href: "/app/security", label: "Security", match: "/app/security" },
+  { href: "/app/dashboard", label: "Dashboard", match: "/app/dashboard" },
 ] as const;
 
 type AppShellContextValue = {
@@ -128,8 +128,7 @@ function channelForPath(pathname: string): string {
   if (pathname.startsWith("/app/create")) return "CREATE INDEX";
   if (pathname.startsWith("/app/vaults")) return "VAULTS & TRADE";
   if (pathname.startsWith("/app/leaderboards")) return "LEADERBOARDS";
-  if (pathname.startsWith("/app/security")) return "AUDIT & SECURITY";
-  if (pathname.startsWith("/app/sandbox")) return "PAPER SANDBOX";
+  if (pathname.startsWith("/app/dashboard")) return "MY DASHBOARD";
   return "DISCOVER & METAS";
 }
 
@@ -735,13 +734,26 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  const inSandbox = pathname.startsWith("/app/sandbox");
+  const logoutToLanding = useCallback(async () => {
+    try {
+      await providerRef.current?.disconnect?.();
+    } catch {
+      // clear local session regardless
+    }
+    clearSavedWalletSession();
+    addressRef.current = "";
+    walletKindRef.current = null;
+    setAddress("");
+    setNeedsSwitchAuthKind(null);
+    setWalletModal(false);
+    router.push("/");
+  }, [router]);
 
   return (
     <AppShellContext.Provider value={value}>
       <VhsStrip channel={channelForPath(pathname)} />
       <header className="header app-header">
-        <Link className="brand-button" aria-label="AjeyMarkets home" href="/app/discover">
+        <Link className="brand-button" aria-label="AjeyMarkets landing page" href="/">
           <Logo />
         </Link>
 
@@ -775,14 +787,6 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
           >
             <Eye size={14} /> <span className="tool-label">API X-Ray</span>
           </button>
-
-          <Link
-            href={inSandbox ? "/app/discover" : "/app/sandbox"}
-            className={inSandbox ? "sandbox-drawer-btn active" : "sandbox-drawer-btn"}
-            title="Simulated paper trading & Meteora pools"
-          >
-            <FlaskConical size={14} /> <span className="tool-label">Sandbox</span>
-          </Link>
 
           <span className="network" title="Connected cluster: Solana Devnet">
             <i /> <span className="tool-label">Devnet</span>
@@ -823,6 +827,17 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
               <span>Connect wallet</span>
             )}
           </button>
+
+          <button
+            type="button"
+            className="logout-landing-btn"
+            onClick={() => void logoutToLanding()}
+            title={address ? "Disconnect wallet & return to landing page" : "Return to landing page"}
+            aria-label={address ? "Logout to landing page" : "Exit to landing page"}
+          >
+            <LogOut size={14} />
+            <span className="tool-label">{address ? "Logout" : "Home"}</span>
+          </button>
         </div>
       </header>
 
@@ -833,8 +848,9 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
           <p>Less single-coin risk. Still very much memecoins.</p>
           <div>
             <Link href="/">Landing</Link>
-            <Link href="/app/vaults">Vault Desk</Link>
-            <Link href="/app/security">5-Role Security</Link>
+            <Link href="/app/vaults">Vaults</Link>
+            <Link href="/app/dashboard">Dashboard</Link>
+            <Link href="/admin">Protocol Admin</Link>
             <span>
               <i className="live-dot" /> Solana Devnet
             </span>
@@ -932,22 +948,31 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  className="text-button full"
-                  onClick={async () => {
-                    try {
-                      await providerRef.current?.disconnect?.();
-                    } catch {
-                      // clear local session regardless
-                    }
-                    clearSavedWalletSession();
-                    setAddress("");
-                    setWalletModal(false);
-                  }}
-                >
-                  Disconnect wallet
-                </button>
+                <div className="dual-btn-row">
+                  <button
+                    type="button"
+                    className="secondary full"
+                    onClick={async () => {
+                      try {
+                        await providerRef.current?.disconnect?.();
+                      } catch {
+                        // clear local session regardless
+                      }
+                      clearSavedWalletSession();
+                      setAddress("");
+                      setWalletModal(false);
+                    }}
+                  >
+                    Disconnect wallet
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary full logout-modal-btn"
+                    onClick={() => void logoutToLanding()}
+                  >
+                    <LogOut size={14} /> Logout to Landing
+                  </button>
+                </div>
               </>
             ) : (
               <div className="wallet-options">

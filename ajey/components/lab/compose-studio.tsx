@@ -60,6 +60,8 @@ import {
   STARTER_MEME_INDEXES,
   buildVaultSharePermalink,
   buildVaultXShareUrl,
+  normalizeIndexName,
+  suggestTickerFromName,
   type StarterIndexPack,
 } from "@/lib/starter-indexes";
 import {
@@ -587,7 +589,9 @@ export default function ComposeStudio({
   const [btTraces, setBtTraces] = useState<XrayTraceItem[]>([]);
 
   const [showCustomize, setShowCustomize] = useState(false);
-  const [spinIdx, setSpinIdx] = useState(0);
+  const [existingIndexNames, setExistingIndexNames] = useState<string[]>([]);
+  const [lastSpunTicker, setLastSpunTicker] = useState<string | null>(null);
+  const [customNameEdited, setCustomNameEdited] = useState(false);
   const [deployBusy, setDeployBusy] = useState("");
   const [deployError, setDeployError] = useState("");
   const [launchedReceipt, setLaunchedReceipt] = useState<LaunchedVaultReceipt | null>(null);
@@ -596,6 +600,29 @@ export default function ComposeStudio({
   const submittingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const pendingDraftIdRef = useRef<{ sig: string; basketId: bigint } | null>(null);
+  const launchCardRef = useRef<HTMLElement | null>(null);
+
+  // Load existing on-chain index names to enforce unique index names
+  useEffect(() => {
+    let cancelled = false;
+    async function loadExistingNames() {
+      try {
+        const res = await fetch("/api/v2/baskets", { cache: "no-store" });
+        const json = (await res.json()) as { baskets?: Array<{ name?: string }> };
+        if (cancelled || !res.ok) return;
+        const names = (json.baskets ?? [])
+          .map((b) => normalizeIndexName(String(b.name ?? "")))
+          .filter(Boolean);
+        setExistingIndexNames(Array.from(new Set(names)));
+      } catch {
+        // non-fatal; server re-checks at launch time
+      }
+    }
+    void loadExistingNames();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Load 20 verified CoinGecko Solana memes for the Spin Wheel & Quick-Pick grid
   useEffect(() => {
@@ -754,10 +781,46 @@ export default function ComposeStudio({
     [btSummary, includeBestCoin, includeWorstCoin],
   );
 
+  const existingNameSet = useMemo(() => new Set(existingIndexNames), [existingIndexNames]);
+  const normalizedDraftName = normalizeIndexName(cleanDraft.name);
+  const isDuplicateIndexName = Boolean(
+    normalizedDraftName &&
+      existingNameSet.has(normalizedDraftName) &&
+      (!launchedReceipt || normalizeIndexName(launchedReceipt.name) !== normalizedDraftName),
+  );
+
+  const suggestedTicker = useMemo(
+    () => suggestTickerFromName(cleanDraft.name),
+    [cleanDraft.name],
+  );
+
+  const showTickerHeadsUp = useMemo(() => {
+    if (!customNameEdited || !normalizedDraftName) return false;
+    const currentTick = cleanDraft.ticker.trim().toUpperCase();
+    if (!currentTick) return true;
+    if (lastSpunTicker && currentTick === lastSpunTicker.toUpperCase()) return true;
+    const matchedSpin = MEME_NAME_SPINNER_POOL.find(
+      (p) => p.ticker.toUpperCase() === currentTick && normalizeIndexName(p.name) !== normalizedDraftName,
+    );
+    const matchedStarter = STARTER_MEME_INDEXES.find(
+      (s) => s.symbol.toUpperCase() === currentTick && normalizeIndexName(s.name) !== normalizedDraftName,
+    );
+    return Boolean(matchedSpin || matchedStarter);
+  }, [customNameEdited, normalizedDraftName, cleanDraft.ticker, lastSpunTicker]);
+
   function handleSpinMemeName() {
-    const next = (spinIdx + 1) % MEME_NAME_SPINNER_POOL.length;
-    setSpinIdx(next);
-    const chosen = MEME_NAME_SPINNER_POOL[next];
+    const currentNorm = normalizeIndexName(cleanDraft.name);
+    const unused = MEME_NAME_SPINNER_POOL.filter((item) => {
+      const norm = normalizeIndexName(item.name);
+      return norm !== currentNorm && !existingNameSet.has(norm);
+    });
+    const candidates =
+      unused.length > 0
+        ? unused
+        : MEME_NAME_SPINNER_POOL.filter((item) => normalizeIndexName(item.name) !== currentNorm);
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)] ?? MEME_NAME_SPINNER_POOL[0];
+    setLastSpunTicker(chosen.ticker);
+    setCustomNameEdited(false);
     onChangeDraft((d) => ({
       ...d,
       name: chosen.name,
@@ -765,7 +828,7 @@ export default function ComposeStudio({
       metaTag: chosen.metaTag,
       sleevePct: 0,
     }));
-    onNotify(`Rolled ticker: ${chosen.name} ($${chosen.ticker})`);
+    onNotify(`Rolled unique name: ${chosen.name} ($${chosen.ticker})`);
   }
 
   function handleToggleCoin(coin: BasketDraftItem) {
@@ -830,6 +893,17 @@ export default function ComposeStudio({
       setDeployError(`Pick or spin at least ${MIN_BASKET_CONSTITUENTS} memes first.`);
       return;
     }
+    const targetNameNorm = normalizeIndexName(cleanDraft.name || "Ajey Creator Basket");
+    if (!targetNameNorm) {
+      setDeployError("Enter a unique index name before launching.");
+      return;
+    }
+    if (existingNameSet.has(targetNameNorm)) {
+      setDeployError(
+        `"${cleanDraft.name.trim()}" is already live on Solana — pick a unique name or click Spin Name.`,
+      );
+      return;
+    }
 
     submittingRef.current = true;
     abortRef.current?.abort();
@@ -845,12 +919,24 @@ export default function ComposeStudio({
         sharedMintAltAddress?: string | null;
         testMints?: V2TestMintMeta[];
         baskets?: Array<{
+          name?: string;
           constituents: Array<{ mint: string; priceUsd: number }>;
         }>;
         error?: string;
       };
       if (!regRes.ok || !regJson.testMints?.length) {
         throw new Error(regJson.error || "Unable to load Devnet vault registry.");
+      }
+
+      // Live uniqueness check right before signing so duplicate index names are never deployed
+      const liveNames = (regJson.baskets ?? []).map((b) =>
+        normalizeIndexName(String(b.name ?? "")),
+      );
+      if (liveNames.includes(targetNameNorm)) {
+        setExistingIndexNames((prev) => Array.from(new Set([...prev, ...liveNames.filter(Boolean)])));
+        throw new Error(
+          `"${cleanDraft.name.trim()}" is already live on Solana — choose a unique index name or click Spin Name.`,
+        );
       }
 
       const livePxByDevnetMint = new Map<string, number>();
@@ -1027,6 +1113,9 @@ export default function ComposeStudio({
       }
 
       pendingDraftIdRef.current = null;
+      setExistingIndexNames((prev) =>
+        Array.from(new Set([...prev, normalizeIndexName(cleanName)])),
+      );
       setLaunchedReceipt({
         basketPda: created.basketPda.toBase58(),
         shareMint: created.shareMintPda.toBase58(),
@@ -1035,8 +1124,11 @@ export default function ComposeStudio({
         constituentCount: constituents.length,
         signature: createSig,
       });
+      setTimeout(() => {
+        launchCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 120);
       onNotify(
-        `Launched ${cleanName} ($${cleanSymbol}) on Solana! Share your link or Blink to earn 60% fees.`,
+        `Launched ${cleanName} ($${cleanSymbol}) on Solana! Share your link to let traders Zap in with SOL.`,
       );
     } catch (e) {
       setDeployError(formatSolanaTxError(e));
@@ -1087,11 +1179,19 @@ export default function ComposeStudio({
     onNotify("Exported vault recipe JSON.");
   }
 
+  const isJustLaunchedCurrent = Boolean(
+    launchedReceipt &&
+      normalizeIndexName(launchedReceipt.name) === normalizedDraftName &&
+      launchedReceipt.symbol.toUpperCase() === cleanDraft.ticker.trim().toUpperCase(),
+  );
+
   const canLaunchOnChain =
     telemetry.meetsMinimumCount &&
     telemetry.meetsMinEffectiveN &&
     telemetry.atomicNormal.fitsAtomicTx &&
     telemetry.rejectedCount === 0 &&
+    !isDuplicateIndexName &&
+    Boolean(normalizedDraftName) &&
     !deployBusy;
 
   const neededMore = Math.max(0, MIN_BASKET_CONSTITUENTS - cleanDraft.items.length);
@@ -1115,7 +1215,7 @@ export default function ComposeStudio({
 
       {/* CELEBRATORY VIRAL SHARE CARD WITH LIVE SOCIAL PREVIEW IMAGE */}
       {launchedReceipt && (
-        <section className="viral-launch-card" role="status">
+        <section ref={launchCardRef} className="viral-launch-card" role="status">
           <div className="viral-launch-grid">
             <div className="viral-launch-copy">
               <span className="verdict-pill admit">
@@ -1208,7 +1308,7 @@ export default function ComposeStudio({
             <div className="viral-og-preview-wrap">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`/api/og/vault/${encodeURIComponent(launchedReceipt.basketPda)}`}
+                src={`/og/vault/${encodeURIComponent(launchedReceipt.basketPda)}`}
                 alt={`Social link preview card for ${launchedReceipt.name}`}
                 className="viral-og-preview-img"
               />
@@ -1649,15 +1749,17 @@ export default function ComposeStudio({
         <div className="arcade-launch-bar">
           <div className="arcade-identity-inputs">
             <label className="lab-field grow">
-              <span>Index Name</span>
+              <span>Index Name (must be unique)</span>
               <input
                 type="text"
                 maxLength={32}
                 placeholder="e.g. Left Curve Legends"
                 value={cleanDraft.name}
-                onChange={(e) =>
-                  onChangeDraft((d) => ({ ...d, sleevePct: 0, name: e.target.value }))
-                }
+                onChange={(e) => {
+                  setCustomNameEdited(true);
+                  setDeployError("");
+                  onChangeDraft((d) => ({ ...d, sleevePct: 0, name: e.target.value }));
+                }}
               />
             </label>
             <label className="lab-field ticker-field">
@@ -1667,13 +1769,15 @@ export default function ComposeStudio({
                 maxLength={8}
                 placeholder="LEFT"
                 value={cleanDraft.ticker}
-                onChange={(e) =>
+                onChange={(e) => {
+                  setLastSpunTicker(null);
+                  setCustomNameEdited(false);
                   onChangeDraft((d) => ({
                     ...d,
                     sleevePct: 0,
                     ticker: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""),
-                  }))
-                }
+                  }));
+                }}
               />
             </label>
             <button
@@ -1685,20 +1789,83 @@ export default function ComposeStudio({
             </button>
           </div>
 
-          <button
-            type="button"
-            className="arcade-launch-cta"
-            onClick={() => void handleLaunchCustomVaultOnChain()}
-            disabled={!canLaunchOnChain && Boolean(address)}
-          >
-            <Sparkles size={17} />
-            {!address
-              ? `Connect Wallet to Launch $${cleanDraft.ticker || "INDEX"}`
-              : neededMore > 0
-                ? `Pick ${neededMore} More Meme${neededMore > 1 ? "s" : ""} to Launch`
-                : `Launch $${cleanDraft.ticker || "INDEX"} On-Chain (Keep 60% Fees)`}
-          </button>
+          {isJustLaunchedCurrent && launchedReceipt ? (
+            <div className="post-launch-cta-group">
+              <button
+                type="button"
+                className="arcade-launch-cta"
+                onClick={() => onOpenVaults(launchedReceipt.basketPda)}
+              >
+                <Zap size={17} /> View &amp; Zap ${launchedReceipt.symbol} Live{" "}
+                <ArrowRight size={16} />
+              </button>
+              <button
+                type="button"
+                className="meta-btn-secondary"
+                onClick={() => {
+                  setLaunchedReceipt(null);
+                  handleSpinMemeName();
+                }}
+              >
+                Build Another
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="arcade-launch-cta"
+              onClick={() => void handleLaunchCustomVaultOnChain()}
+              disabled={!canLaunchOnChain && Boolean(address)}
+            >
+              <Sparkles size={17} />
+              {!address
+                ? `Connect Wallet to Launch $${cleanDraft.ticker || "INDEX"}`
+                : isDuplicateIndexName
+                  ? "Pick a Unique Index Name"
+                  : neededMore > 0
+                    ? `Pick ${neededMore} More Meme${neededMore > 1 ? "s" : ""} to Launch`
+                    : `Launch $${cleanDraft.ticker || "INDEX"} On-Chain (Earn 60% SOL Fees)`}
+            </button>
+          )}
         </div>
+
+        {isDuplicateIndexName && (
+          <div className="compose-gate-warning" role="alert" style={{ marginTop: "12px" }}>
+            <AlertTriangle size={15} />
+            <span>
+              <strong>&ldquo;{cleanDraft.name.trim()}&rdquo;</strong> is already live on Solana.
+              Every index name must be unique.
+            </span>
+            <button
+              type="button"
+              className="meta-btn-secondary compact-fix-btn"
+              onClick={handleSpinMemeName}
+            >
+              <Dices size={13} /> Roll Unique Name
+            </button>
+          </div>
+        )}
+
+        {showTickerHeadsUp && !isDuplicateIndexName && (
+          <div className="ticker-headsup-banner" role="status">
+            <AlertTriangle size={14} />
+            <span>
+              Heads up: you entered a custom index name, but your ticker is still{" "}
+              <strong>${cleanDraft.ticker || "INDEX"}</strong> from a previous preset.
+            </span>
+            <button
+              type="button"
+              className="meta-btn-secondary compact-fix-btn"
+              onClick={() => {
+                setLastSpunTicker(null);
+                setCustomNameEdited(false);
+                onChangeDraft((d) => ({ ...d, sleevePct: 0, ticker: suggestedTicker }));
+              }}
+            >
+              Use ${suggestedTicker}
+            </button>
+          </div>
+        )}
 
         {!telemetry.meetsMinEffectiveN && telemetry.meetsMinimumCount && (
           <div className="compose-gate-warning" role="status" style={{ marginTop: "12px" }}>

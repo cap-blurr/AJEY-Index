@@ -29,7 +29,6 @@ export default function VaultsPage() {
       }
       onConnectWallet={openWalletModal}
       signTransaction={signTransaction}
-      onOpenLegacyLending={() => router.push("/app/sandbox?tab=v1")}
       onNotify={notify}
     />
   );

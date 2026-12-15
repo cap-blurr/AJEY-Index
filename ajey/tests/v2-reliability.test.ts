@@ -577,15 +577,15 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
     );
     assert.match(
       vaultPageSrc,
-      /\/api\/og\/vault\//,
-      "vault detail generateMetadata must point to /api/og/vault/[id]",
+      /\/og\/vault\//,
+      "vault detail generateMetadata must point to /og/vault/[id]",
     );
 
     const blinkSrc = readFileSync("app/api/actions/basket/[id]/route.ts", "utf8");
     assert.match(
       blinkSrc,
-      /\/api\/og\/vault\//,
-      "Solana Blink icon must use dynamic /api/og/vault/[id] preview image",
+      /\/og\/vault\//,
+      "Solana Blink icon must use dynamic /og/vault/[id] preview image",
     );
 
     const ogMod = (await import("../lib/og/vault-preview.ts")) as {
@@ -918,6 +918,11 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
       "runner-meme-card",
       "runner-logo-halo",
       "runner-add-cta",
+      "logout-landing-btn",
+      "ticker-headsup-banner",
+      "dash-kpi-grid",
+      "admin-portal-root",
+      "admin-roles-grid",
     ]) {
       assert.equal(
         new RegExp(`\\.${cls}\\b`).test(css),
@@ -925,5 +930,62 @@ describe("v2 Solana HTTP confirmation, RPC chunking & wallet isolation", () => {
         `Missing .${cls} style definition in app/globals.css`,
       );
     }
+  });
+
+  it("enforces SOL-in/SOL-out trade flow, SOL creator fees, OG crawler allowlist, unique names, Dashboard & separate /admin", () => {
+    // 1. robots.txt allows social preview crawlers to fetch OG images
+    const robotsSrc = readFileSync("app/robots.ts", "utf8");
+    assert.match(robotsSrc, /\/og\//, "robots.ts must allow /og/ for Twitterbot & WhatsApp");
+    assert.match(robotsSrc, /\/api\/og\//, "robots.ts must allow /api/og/");
+
+    // 2. OG card renderer sets explicit Content-Length and non-wrapping Zap SOL button
+    const ogRenderSrc = readFileSync("lib/og/render-vault-card.tsx", "utf8");
+    assert.match(ogRenderSrc, /Content-Length/, "OG image must return Content-Length for WhatsApp/X");
+    assert.match(ogRenderSrc, /flexShrink:\s*0/, "Zap SOL CTA pill must not squish/wrap in Satori");
+
+    // 3. Buyer-focused X share copy (no creator fee bragging) & 30+ unique spin names
+    const xUrl = starterLib.buildVaultXShareUrl({
+      name: "Cat Cabal",
+      symbol: "CATCBL",
+      constituentCount: 6,
+      permalink: "https://ajeymarkets.vercel.app/zap/catcbl",
+    });
+    const decodedX = decodeURIComponent(xUrl);
+    assert.equal(decodedX.includes("earning 60%"), false, "X share text must focus on buyer CTA");
+    assert.match(decodedX, /Zap in with SOL/i);
+    assert.ok(starterLib.MEME_NAME_SPINNER_POOL.length >= 30, "Spin pool must have >= 30 varied names");
+    assert.equal(starterLib.normalizeIndexName("  Larper   to Lambo "), "larper to lambo");
+    assert.equal(starterLib.suggestTickerFromName("Solana Rocket Club"), "SRC");
+
+    // 4. Atomic SOL-out sell & SOL creator fee claim routes use HTTP-only confirmation
+    for (const route of [
+      "app/api/devnet/v2-zap-sell/route.ts",
+      "app/api/devnet/v2-claim-creator-sol/route.ts",
+      "lib/server/v2-unwind.ts",
+    ]) {
+      const src = readFileSync(route, "utf8");
+      assert.equal(
+        /\bsendAndConfirmTransaction\s*\(/.test(src),
+        false,
+        `${route} must not call WebSocket sendAndConfirmTransaction`,
+      );
+    }
+
+    // 5. VaultDesk focuses purely on SOL-in / SOL-out (zero Atomic Mint / Faucet clutter)
+    const vaultDeskSrc = readFileSync("components/lab/vault-desk.tsx", "utf8");
+    assert.equal(vaultDeskSrc.includes("Atomic Mint"), false, "Atomic Mint must be removed from VaultDesk");
+    assert.equal(vaultDeskSrc.includes("Devnet Faucet"), false, "Devnet Faucet must be removed from VaultDesk");
+    assert.match(vaultDeskSrc, /\/api\/devnet\/v2-zap-sell/, "VaultDesk Sell must call atomic SOL-out route");
+
+    // 6. Navigation: Dashboard replaces Security, Sandbox removed, Logout/Home exits to "/"
+    const shellSrc = readFileSync("components/app/app-shell.tsx", "utf8");
+    assert.equal(shellSrc.includes("/app/sandbox"), false, "Sandbox link must be removed from AppShell");
+    assert.match(shellSrc, /\/app\/dashboard/, "AppShell must link to /app/dashboard");
+    assert.match(shellSrc, /logoutToLanding/, "AppShell must provide logout back to landing page");
+
+    // 7. Separate /admin console exists outside (app)
+    const adminSrc = readFileSync("components/admin/admin-portal.tsx", "utf8");
+    assert.match(adminSrc, /Emergency Mint Pause/, "/admin portal must host Emergency Mint Pause");
+    assert.match(adminSrc, /5 Separated Role Keys/, "/admin portal must host 5 Separated Role Keys");
   });
 });

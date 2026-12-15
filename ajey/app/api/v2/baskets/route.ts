@@ -200,6 +200,7 @@ export async function GET(req: NextRequest) {
     const shareMints = decodedBaskets.map((b) => new PublicKey(b.shareMint));
     const treasuryPk = new PublicKey(decodedConfig.treasury);
     const hostFeePk = new PublicKey(resolvedHostRecipient);
+    const keeperPk = new PublicKey(decodedConfig.riskKeeper);
 
     // Query share mint supplies + treasury fee ATAs + every vault's constituent ATAs (chunked <=100 per RPC call!)
     const treasuryFeeAtas = decodedBaskets.map((b) =>
@@ -215,7 +216,7 @@ export async function GET(req: NextRequest) {
       vaultAtaOffsets.push({ start, count: b.constituents.length });
     }
 
-    const [batchAccs, vaultAtaInfos, treasurySolBal, hostSolBal] = await Promise.all([
+    const [batchAccs, vaultAtaInfos, treasurySolBal, hostSolBal, keeperSolBal] = await Promise.all([
       shareMints.length
         ? getMultipleAccountsInfoChunked(connection, [...shareMints, ...treasuryFeeAtas], 100)
         : Promise.resolve([]),
@@ -224,6 +225,7 @@ export async function GET(req: NextRequest) {
         : Promise.resolve([]),
       connection.getBalance(treasuryPk),
       connection.getBalance(hostFeePk),
+      connection.getBalance(keeperPk),
     ]);
 
     const bCount = decodedBaskets.length;
@@ -542,6 +544,13 @@ export async function GET(req: NextRequest) {
         (Number(harvestedTreasuryShares) / Number(SHARE_SCALE)) * navPerShareUsd;
       const pendingCreatorUsd = pendingWhole * creatorSplitFrac * navPerShareUsd;
       const pendingTreasuryUsd = pendingWhole * (1 - creatorSplitFrac) * navPerShareUsd;
+      const safeSolPx = Math.max(solPriceUsd, 1);
+      const pendingCreatorSol = Number((pendingCreatorUsd / safeSolPx).toFixed(6));
+      const harvestedCreatorSol = Number((harvestedCreatorUsd / safeSolPx).toFixed(6));
+      const creatorTotalEarnedSol = Number(
+        ((harvestedCreatorUsd + pendingCreatorUsd) / safeSolPx).toFixed(6),
+      );
+      const pendingFeesUsd = Number((pendingWhole * navPerShareUsd).toFixed(4));
 
       totalHarvestedCreatorUsd += harvestedCreatorUsd;
       totalHarvestedTreasuryUsd += harvestedTreasuryUsd;
@@ -606,6 +615,11 @@ export async function GET(req: NextRequest) {
         cumulativeVaultVolumeUsd,
         weightedDexVolume24hUsd: Math.round(weightedDexVolume24hUsd),
         creatorTotalEarnedUsd: Number((harvestedCreatorUsd + pendingCreatorUsd).toFixed(2)),
+        creatorTotalEarnedSol,
+        pendingCreatorUsd: Number(pendingCreatorUsd.toFixed(4)),
+        pendingCreatorSol,
+        harvestedCreatorSol,
+        pendingFeesUsd,
         protocolTotalEarnedUsd: Number((harvestedTreasuryUsd + pendingTreasuryUsd).toFixed(2)),
         coingeckoDepthCapUsd: Number.isFinite(minImpliedDepthCapUsd)
           ? Math.round(minImpliedDepthCapUsd)
@@ -675,9 +689,17 @@ export async function GET(req: NextRequest) {
           treasurySolLamports: String(treasurySolBal),
           hostFeeAddress: resolvedHostRecipient,
           hostFeeSolLamports: String(hostSolBal),
+          keeperReserveAddress: decodedConfig.riskKeeper,
+          keeperReserveSolLamports: String(keeperSolBal),
           totalHarvestedCreatorUsd: Number(totalHarvestedCreatorUsd.toFixed(2)),
+          totalHarvestedCreatorSol: Number(
+            (totalHarvestedCreatorUsd / Math.max(solPriceUsd, 1)).toFixed(6),
+          ),
           totalHarvestedTreasuryUsd: Number(totalHarvestedTreasuryUsd.toFixed(2)),
           totalPendingFeesUsd: Number(totalPendingFeesUsd.toFixed(2)),
+          totalPendingCreatorSol: Number(
+            baskets.reduce((acc, b) => acc + b.pendingCreatorSol, 0).toFixed(6),
+          ),
         },
         hostFeeRecipient: resolvedHostRecipient,
         hostFeeBps: registry.hostFeeBps ?? 30,

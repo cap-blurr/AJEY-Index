@@ -20,9 +20,10 @@ export const metadata: Metadata = {
     siteName: "AjeyMarkets",
     images: [
       {
-        url: "/api/og/vault/app",
+        url: "/og/vault/app",
         width: 1200,
         height: 630,
+        type: "image/png",
         alt: "AjeyMarkets — Solana Meme Index Markets",
       },
     ],
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESC,
-    images: ["/api/og/vault/app"],
+    images: ["/og/vault/app"],
   },
 };
 
